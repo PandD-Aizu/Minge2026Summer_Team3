@@ -1,0 +1,147 @@
+using System;
+using _Project.Scripts.Core;
+using _Project.Scripts.InteractableObject;
+using Controller;
+using R3;
+using VContainer.Unity;
+
+namespace Campfire
+{
+    /// <summary>焚火の接近・選択・確認と共有時計の早送りを接続する</summary>
+    public sealed class CampfirePresenter : IInitializable, ITickable, IDisposable
+    {
+        private readonly CampfireView _view;
+        private readonly InteractableConnector _connector;
+        private readonly PlayerInputReader _input;
+        private readonly Input.MenuInputService _menu;
+        private readonly ClockController _clock;
+        private readonly GameProgress _progress;
+        private readonly CompositeDisposable _subscriptions = new();
+        private IDisposable _inputBlock;
+        private IDisposable _clockPause;
+        private int? _pendingHour;
+        private bool _committing;
+        private bool _disposed;
+        public bool IsOpen { get; private set; }
+
+        /// <summary>焚火の画面と接近判定、シーンの入力、Rootの共有時計を受け取る</summary>
+        /// <param name="view">休憩先と確認の表示先</param>
+        /// <param name="connector">焚火への接近判定</param>
+        /// <param name="input">同じシーンのプレイヤー入力</param>
+        /// <param name="menu">ほかのメニューとの入力排他制御</param>
+        /// <param name="clock">画面表示中の自然進行停止</param>
+        /// <param name="progress">実際に早送りする共有ゲーム進行</param>
+        /// <example>CampStageLifetimeScopeのEntryPointとして登録する</example>
+        public CampfirePresenter(CampfireView view, InteractableConnector connector,
+            PlayerInputReader input, Input.MenuInputService menu, ClockController clock, GameProgress progress)
+        {
+            _view = view;
+            _connector = connector;
+            _input = input;
+            _menu = menu;
+            _clock = clock;
+            _progress = progress;
+        }
+
+        /// <summary>Jインタラクト、画面選択、離脱と無効化を購読する</summary>
+        /// <example>CampStageの初期化時にVContainerが呼ぶ</example>
+        public void Initialize()
+        {
+            _view.Hide();
+            _subscriptions.Add(_input.OnInteractPressed.Subscribe(_ => Open()));
+            _subscriptions.Add(_view.Clicked.Subscribe(HandleSelection));
+            _subscriptions.Add(_view.Disabled.Subscribe(_ => Close()));
+            _subscriptions.Add(_connector.OnPlayerNearbyChanged.Subscribe(nearby =>
+            {
+                if (!nearby) Close();
+            }));
+        }
+
+        /// <summary>接近中のJ入力で休憩先を開き、背後の操作と自然進行を止める</summary>
+        /// <example>PlayerInputReaderのOnInteractPressedから呼ぶ</example>
+        private void Open()
+        {
+            if (_disposed || IsOpen || !_view.isActiveAndEnabled || !_connector.isActiveAndEnabled
+                || !_connector.IsPlayerNearby || !_input.CanStartGameplayAction
+                || _menu.WasReleasedThisFrame || !_menu.TryAcquire(this)) return;
+
+            IsOpen = true;
+            _pendingHour = null;
+            _inputBlock = _input.BlockGameplayInput();
+            _clockPause = _clock.Pause();
+            _view.ShowChoices();
+        }
+
+        /// <summary>休憩先の選択、最終確認、取り消しを現在の画面に応じて処理する</summary>
+        /// <param name="index">先頭からのボタン番号 2は終了または戻る</param>
+        /// <example>最終確認の0番だけが時計を更新する</example>
+        private void HandleSelection(int index)
+        {
+            if (_disposed || !IsOpen || _committing) return;
+            if (!_pendingHour.HasValue)
+            {
+                if (index == 2) Close();
+                else if (index is 0 or 1)
+                {
+                    _pendingHour = index == 0 ? 7 : 19;
+                    _view.ShowConfirmation(_pendingHour.Value);
+                }
+                return;
+            }
+
+            if (index is 1 or 2)
+            {
+                _pendingHour = null;
+                _view.ShowChoices();
+                return;
+            }
+            if (index != 0) return;
+
+            // 更新通知が別の進行処理を起こしても、連打による二重の早送りを防ぐ
+            _committing = true;
+            try
+            {
+                int hour = _pendingHour.Value;
+                bool atTarget = _progress.GameSeconds.CurrentValue % (24f * 3600f) == hour * 3600f;
+                _progress.AdvanceGameTimeHours(hour, atTarget);
+            }
+            finally
+            {
+                Close();
+                _committing = false;
+            }
+        }
+
+        /// <summary>外部からパネルや焚火を無効化した場合にも所有権を返す</summary>
+        /// <example>開いている間に対象が消えた場合は休憩を取り消す</example>
+        public void Tick()
+        {
+            if (IsOpen && (!_view.IsVisible || !_connector.isActiveAndEnabled)) Close();
+        }
+
+        /// <summary>画面を閉じ、自分の入力制限と時計停止だけを解除する</summary>
+        /// <example>取り消し・確定・離脱・破棄時に共通で呼ぶ</example>
+        private void Close()
+        {
+            if (!IsOpen) return;
+            IsOpen = false;
+            _pendingHour = null;
+            if (_view != null) _view.Hide();
+            _clockPause?.Dispose();
+            _clockPause = null;
+            _inputBlock?.Dispose();
+            _inputBlock = null;
+            _menu.Release(this);
+        }
+
+        /// <summary>購読と開いた画面の所有権をシーン終了時に解放する</summary>
+        /// <example>CampStageのLifetimeScope破棄時に呼ばれる</example>
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _subscriptions.Dispose();
+            Close();
+        }
+    }
+}

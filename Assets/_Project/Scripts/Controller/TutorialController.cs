@@ -192,12 +192,12 @@ namespace Controller
             _stepChanged.OnNext(next);
         }
 
-        /// <summary>チュートリアル中は自然な時間進行を止め、完了後に自分の停止要求を解除する</summary>
+        /// <summary>案内中は時計を止め、夜釣り開始から帰還までと完了後は自分の停止要求を解除する</summary>
         /// <example>初期化時とSetStepから呼び、他の会話や画面の停止要求は維持する</example>
         private void UpdateClockPause()
         {
-            // 釣りや移動にかける時間によらず、出来事による明示的な時刻更新だけを使う
-            if (IsCompleted)
+            // 夜の釣果確定後も時間を進め、会話など他の所有者の停止要求は維持する
+            if (IsCompleted || CurrentStep is TutorialStep.CatchNightFish or TutorialStep.ReturnFromNightFishing)
             {
                 _clockPause?.Dispose();
                 _clockPause = null;

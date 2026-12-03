@@ -107,6 +107,9 @@ public static class QuotaDeadlineChecks
         {
             _tutorial = new TutorialController(Progress, new ClockController());
             _view = Object.Instantiate(AssetDatabase.LoadAssetAtPath<QuotaView>("Assets/_Project/Prefab/Canvas/QuotaCanvas.prefab"));
+            // Edit Modeでも、Presentより先に表示参照を初期化する
+            typeof(QuotaView).GetMethod("Awake", System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.NonPublic).Invoke(_view, null);
             _data = new[] { CreateQuota(1), CreateQuota(2), CreateQuota(3) };
             Presenter = new QuotaPresenter(_tutorial, _view, Service, _data, Progress);
             Application.logMessageReceived += CaptureLog;

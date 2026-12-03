@@ -1,11 +1,8 @@
-using System;
-using System.Threading;
-using LitMotion;
-using LitMotion.Extensions;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
-using Cysharp.Threading.Tasks;
+using VContainer;
 
 namespace Quota
 {
@@ -19,18 +16,50 @@ namespace Quota
         [SerializeField] private UnityEngine.UI.Slider _progressSlider;
         private Canvas _canvas;
         private RectTransform _panelRectTransform;
+        private Input.MenuInputService _menuInput;
+        private bool _awaitingConfirmation;
+        private bool _waitForAdvanceKeyRelease;
+
+        /// <summary>中央表示中のゲーム操作を制限する共有サービスを受け取る</summary>
+        /// <param name="menuInput">メニュー入力の所有権を管理するサービス</param>
+        /// <example>RootのLifetimeScopeがPrefab生成時に注入する</example>
+        [Inject]
+        public void Construct(Input.MenuInputService menuInput) => _menuInput = menuInput;
 
         /// <summary>初期表示を閉じ、シーンごとの表示を監視する</summary>
         /// <example>UnityがCanvasを生成したときに呼ぶ</example>
         private void Awake()
         {
             _canvas = GetComponent<Canvas>();
+            _panelRectTransform = _progressPanel.GetComponent<RectTransform>();
             Hide();
             UpdateSceneVisibility(default, SceneManager.GetActiveScene());
             SceneManager.activeSceneChanged += UpdateSceneVisibility;
-            _panelRectTransform = _progressPanel.GetComponent<RectTransform>();
+        }
 
-            UIAnimation();
+        /// <summary>中央表示中はJキーの新しい押下で右上の常設表示へ切り替える</summary>
+        /// <example>会話終了のJキーを離し、もう一度Jキーを押すと切り替わる</example>
+        private void Update()
+        {
+            if (!_awaitingConfirmation) return;
+            if (!_canvas.enabled || !_progressPanel.activeInHierarchy)
+            {
+                _menuInput?.Release(this);
+                return;
+            }
+            if (_menuInput != null && !_menuInput.TryAcquire(this)) return;
+
+            var keyboard = Keyboard.current;
+            if (keyboard == null) return;
+
+            // ノルマ発表に使われたJキーでは閉じず、次の押下を待つ
+            if (_waitForAdvanceKeyRelease)
+            {
+                if (!keyboard.jKey.isPressed) _waitForAdvanceKeyRelease = false;
+                return;
+            }
+
+            if (keyboard.jKey.wasPressedThisFrame) ShowCompact();
         }
 
         /// <summary>タイトルや設定画面でゲーム中のノルマ表示を隠す</summary>
@@ -38,19 +67,39 @@ namespace Quota
         private void UpdateSceneVisibility(Scene previous, Scene current)
         {
             _canvas.enabled = current.name is not ("Title" or "Option" or "IntroScene");
+            if (!_canvas.enabled) _menuInput?.Release(this);
         }
 
         /// <summary>Canvasを破棄するときにシーンの監視を解除する</summary>
         /// <example>UnityがPlayモード終了時に呼ぶ</example>
-        private void OnDestroy() => SceneManager.activeSceneChanged -= UpdateSceneVisibility;
+        private void OnDestroy()
+        {
+            SceneManager.activeSceneChanged -= UpdateSceneVisibility;
+            _menuInput?.Release(this);
+        }
+
+        /// <summary>外部からCanvasを無効化した場合も入力の所有権を返す</summary>
+        /// <example>親オブジェクトを非表示にしたときにUnityが呼ぶ</example>
+        private void OnDisable() => _menuInput?.Release(this);
 
         /// <summary>新しい目標と期限を現在のノルマとして表示する</summary>
+        /// <param name="goal">達成すべき目標の説明</param>
+        /// <param name="deadline">期限の説明</param>
+        /// <example>Present("魚を1匹釣る", "明日の朝まで")で中央に表示する</example>
         public void Present(string goal, string deadline)
         {
             _goal.text = goal;
             _deadline.text = $"期限　{deadline}";
 
-            UIAnimation().Forget();
+            // 前のノルマが右上にあっても、新しいノルマは中央で確認を待つ
+            _panelRectTransform.anchorMin = _panelRectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            _panelRectTransform.pivot = new Vector2(0.5f, 0.5f);
+            _panelRectTransform.anchoredPosition = Vector2.zero;
+            _panelRectTransform.localScale = new Vector3(2, 2, 1);
+            _awaitingConfirmation = true;
+            _waitForAdvanceKeyRelease = Keyboard.current?.jKey.isPressed ?? false;
+            _progressPanel.SetActive(true);
+            if (_canvas.enabled && isActiveAndEnabled) _menuInput?.TryAcquire(this);
         }
 
         /// <summary>進捗の数字とバーを更新する</summary>
@@ -65,38 +114,23 @@ namespace Quota
 
         /// <summary>現在のノルマ表示を閉じる</summary>
         /// <example>チュートリアル完了時に呼ぶ</example>
-        public void Hide() => _progressPanel.SetActive(false);
-
-        private async UniTaskVoid UIAnimation()
+        public void Hide()
         {
-            var start = new Vector3(0, 140, 0);
-            var end = new Vector3(400, 450, 0);
-
-            var startScale = new Vector3(2, 2, 1);
-            var endScale = new Vector3(1, 1, 1);
-
-            _progressPanel.SetActive(true);
-
-
-            LMotion.Create(startScale, endScale, 0.5f)
-                .WithEase(Ease.InOutBounce)
-                .BindToLocalScale(_panelRectTransform);
-
-            await UniTask.Delay(5000, cancellationToken:destroyCancellationToken);
-
-            LSequence.Create()
-                .Append(LMotion.Create(start, end, 1)
-                    .WithEase(Ease.InQuad)
-                    .Bind(position => _panelRectTransform.anchoredPosition = position))
-                .Join(LMotion.Create(startScale, endScale, 1)
-                    .WithEase(Ease.InQuad)
-                    .BindToLocalScale(_panelRectTransform))
-                .Run();
-
-            // X:410 Y:80
-            // X:0 Y:-400 Scale:2
+            _awaitingConfirmation = false;
+            _menuInput?.Release(this);
+            _progressPanel.SetActive(false);
         }
 
-
+        /// <summary>中央の拡大表示を消し、画面右上に通常サイズで表示する</summary>
+        /// <example>中央表示を確認するJキーの押下時に呼ぶ</example>
+        private void ShowCompact()
+        {
+            _awaitingConfirmation = false;
+            _panelRectTransform.anchorMin = _panelRectTransform.anchorMax = Vector2.one;
+            _panelRectTransform.pivot = Vector2.one;
+            _panelRectTransform.anchoredPosition = new Vector2(-32, -32);
+            _panelRectTransform.localScale = Vector3.one;
+            _menuInput?.Release(this);
+        }
     }
 }

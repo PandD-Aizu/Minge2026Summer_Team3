@@ -18,7 +18,7 @@ public static class ClockControllerChecks
     {
         ValidateOwnership();
         ValidateTutorial();
-        return "PASS: 停止の重複、二重解除、解除順序、チュートリアル全段階の停止、出来事による時刻更新、重複通知、完了時再開、破棄時解除";
+        return "PASS: 停止の重複、二重解除、解除順序、昼と案内中の停止、夜釣りと釣果後の再開、出来事による時刻更新、重複通知、完了時再開、破棄時解除";
     }
 
     /// <summary>停止の解除順序と二重Disposeが他の所有者に影響しないことを検証する</summary>
@@ -95,10 +95,20 @@ public static class ClockControllerChecks
         Check(clock.IsPaused && progress.GameSeconds.CurrentValue == nightSeconds, "夜釣りへの移動中に時刻が変わった");
         tutorial.NotifyEnteredFishingStage();
         Check(clock.IsPaused && progress.GameSeconds.CurrentValue == nightSeconds, "初回遭遇中に時刻が変わった");
-        tutorial.NotifyUpperBeingSeen();
-        Check(clock.IsPaused && progress.GameSeconds.CurrentValue == nightSeconds, "夜釣り中に時刻が変わった");
+
+        // 夜釣り開始時も、会話など他の所有者の停止要求は維持する
+        using (clock.Pause())
+        {
+            tutorial.NotifyUpperBeingSeen();
+            Check(clock.IsPaused, "夜釣り開始で他の停止要求を解除した");
+        }
+        Check(!clock.IsPaused && progress.GameSeconds.CurrentValue == nightSeconds,
+            "夜釣り開始後もチュートリアルの停止が残る");
         tutorial.NotifyFishCaught();
-        Check(clock.IsPaused && progress.GameSeconds.CurrentValue == nightSeconds, "夜釣り後の帰還中に時刻が変わった");
+        Check(!clock.IsPaused && progress.GameSeconds.CurrentValue == nightSeconds,
+            "夜の魚を釣った後にチュートリアルの停止が復活した");
+        Check(!tutorial.NotifyFishCaught() && !clock.IsPaused,
+            "夜の釣果の重複通知で停止状態が変わった");
         tutorial.NotifyReturnedToCollection();
         float dawnSeconds = progress.GameSeconds.CurrentValue;
         Check(clock.IsPaused && dawnSeconds == 28f * 3600f && progress.CurrentDay.CurrentValue == 0
@@ -174,14 +184,14 @@ public static class ClockControllerChecks
             ticker.Tick();
             Check(progress.GameSeconds.CurrentValue > before, "停止解除後に時計が再開しない");
 
-            await ValidateFrozenTutorialAsync();
+            await ValidateTutorialClockAsync();
 
             Time.timeScale = 0f;
             await UniTask.NextFrame();
             before = progress.GameSeconds.CurrentValue;
             ticker.Tick();
             Check(Time.deltaTime == 0f && progress.GameSeconds.CurrentValue == before, "ポーズ中に時計が進んだ");
-            PlayResult = "PASS: 実フレーム進行、60倍速、チュートリアル中の時刻固定、完了後再開、timeScale=0で停止";
+            PlayResult = "PASS: 実フレーム進行、60倍速、昼釣り中の時刻固定、夜釣りと釣果後の自然進行、会話中の停止と再開、帰還後の停止、完了後再開、timeScale=0で停止";
         }
         finally
         {
@@ -189,10 +199,10 @@ public static class ClockControllerChecks
         }
     }
 
-    /// <summary>実フレームが進んでも昼釣りの時刻を保ち、完了後に他の停止がなければ再開することを検証する</summary>
-    /// <returns>停止中と完了後の複数フレームの検証まで待つUniTask</returns>
+    /// <summary>昼は停止し、夜釣りと釣果後は進み、会話・帰還時は停止することを実フレームで検証する</summary>
+    /// <returns>チュートリアル各区間と完了後の複数フレームの検証まで待つUniTask</returns>
     /// <example>ValidatePlayAsyncからtimeScale=1の状態で呼ぶ</example>
-    private static async UniTask ValidateFrozenTutorialAsync()
+    private static async UniTask ValidateTutorialClockAsync()
     {
         using var progress = new GameProgress();
         var clock = new ClockController();
@@ -215,8 +225,37 @@ public static class ClockControllerChecks
         tutorial.NotifyRadioInteracted();
         tutorial.NotifyEnteredFishingStage();
         tutorial.NotifyUpperBeingSeen();
+
+        // 夜釣り中は各フレームで進み、会話側の停止中だけ固定する
+        for (int i = 0; i < 5; i++)
+        {
+            float before = progress.GameSeconds.CurrentValue;
+            await UniTask.NextFrame();
+            ticker.Tick();
+            Check(progress.GameSeconds.CurrentValue > before, "夜釣り中に自然進行しない");
+        }
+        using (clock.Pause())
+        {
+            float before = progress.GameSeconds.CurrentValue;
+            await UniTask.NextFrame();
+            ticker.Tick();
+            Check(progress.GameSeconds.CurrentValue == before, "夜釣り中の会話側の停止が無効になった");
+        }
+
+        // 釣果確定後も、キャンプへ戻るまで時計を進め続ける
         tutorial.NotifyFishCaught();
+        for (int i = 0; i < 5; i++)
+        {
+            float before = progress.GameSeconds.CurrentValue;
+            await UniTask.NextFrame();
+            ticker.Tick();
+            Check(progress.GameSeconds.CurrentValue > before, "夜の魚を釣った後に自然進行が停止した");
+        }
         tutorial.NotifyReturnedToCollection();
+        float returnedSeconds = progress.GameSeconds.CurrentValue;
+        await UniTask.NextFrame();
+        ticker.Tick();
+        Check(progress.GameSeconds.CurrentValue == returnedSeconds, "帰還後のラジオ案内待ちで自然進行した");
 
         using (clock.Pause())
         {

@@ -414,12 +414,14 @@ Assets/AGENTS.mdの0-1で境界と正本を確認する
 | TIME-01 | 条件付き | 現行の時間方式を変更しない作業では9-5aの換算と初期値を保つ　時間仕様の変更は別途明示する |
 | TIME-02 | 確定 | チュートリアル中は0日目・0週目とし、完了後の朝を本編1日目・1週目とする　本編の日付・週は累積ゲーム時間と本編開始日の差から計算する |
 | TIME-03 | 確定 | 時刻・日付・週・時間帯は累積秒を正本とし、確認用ボタンも時計の時刻を変更する　指定時刻が同じ時間帯でも進め、完全な同時刻なら変更せず、過ぎた時刻は翌日とする　翌日を明示した場合は必ず翌日の指定時刻を選ぶ　経過時間指定と到達時刻指定を別APIにする |
-| TIME-04 | 確定 | タイトル・会話・買い物中は時計の自動進行を止める　チュートリアルは釣り・移動を含む全段階で自動進行を停止し、出来事に応じて時刻を進める　完了時にチュートリアルの停止要求を解除し、他の停止要求もすべて解除されたら再開する |
+| TIME-04 | 確定 | タイトル・会話・買い物中は時計の自動進行を止める　チュートリアルの夜釣り中と釣果確定後からキャンプ帰還までは自動進行を許可し、それ以外の未完了段階は停止して出来事に応じて時刻を進める　夜釣り開始時と完了時は自分の停止要求だけを解除し、他の停止要求もすべて解除されたら再開する |
 | TIME-05 | 部分確定 | 本編の日付は0時に更新する　チュートリアル完了後は本編開始処理で朝へ進める　朝7:00は既存の昼開始時刻に合わせた実装上の設定とする　毎朝の業務処理・掟更新は未接続 |
+| TIME-06 | 確定 | CampStageの焚火をJキーで調べ、次の朝7:00または次の夜19:00まで休憩できる　message_window上で休憩先を選び、最終確認で肯定した場合だけ共有時計を進める　同時刻の場合は翌日とし、取り消しでは時刻を変更しない　既存の自然進行条件を維持し、焚火表示中は自分の停止要求を保持する |
 
 2026-11-19 JSTのユーザー依頼に基づき、チュートリアル終了後の朝を本編1週目・1日目とするようTIME-02・TIME-05を更新した
 TIME-04・TIME-05の出所は2026-10-29 JSTの本チャットでの提案採用とClockController作成依頼である
 TIME-04のチュートリアル部分は、同日JSTの「自然進行を止め、出来事で時刻を進める」提案へのユーザーの採用回答で更新した
+2026-12-03 JSTのユーザー依頼により、CatchNightFishとReturnFromNightFishingはチュートリアル中でも自然進行するようTIME-04を更新した
 時計停止は自動進行への制限とし、進行イベントによる明示的な時間更新を妨げない
 ポーズでは既存のTime.timeScale=0とTime.deltaTimeによる停止を維持する
 TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づく実装上の判断として採用した
@@ -434,7 +436,7 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 【確定：TUT-03】帰還後に「そういえばノルマがあるからね」という内容を告げ、掟確定後に交換と強化へ案内する　完成台詞の表記は暫定とする
 【確定：TUT-04】購入・売却・強化・調合の全実行を必須にせず、最初の魚を売った場合や薬を作らない場合も再出発できる
 【確定：TUT-05】通常の日に初回専用の強制撤退を繰り返さない
-【確定：TUT-06】初回の案内と昼釣りは初期7:00を保ち、昼釣り完了時に17:00、キャンプ帰還時に19:00へ進める　以後も完了まで自然進行を停止する　現行の夜釣り帰還を明け方へ進める経路では、時計も現行の明け方境界である翌4:00へ進める　この時間制御の変更だけでTUT-01の未接続の流れを実装済みと扱わない
+【確定：TUT-06】初回の案内と昼釣りは初期7:00を保ち、昼釣り完了時に17:00、キャンプ帰還時に19:00へ進める　夜釣り開始後と釣果確定後は帰還まで自然進行し、その他の案内中は停止する　現行の夜釣り帰還を明け方へ進める経路では、時計も現行の明け方境界である翌4:00へ進める　この時間制御の変更だけでTUT-01の未接続の流れを実装済みと扱わない
 
 ### 8-4. 通常の一日と掟
 
@@ -454,6 +456,7 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 | ALC-02 | 部分確定 | ポーション使用で敵に見つかりにくくなる　反映先・量・期間・重ねがけはTBD-04 |
 | QUOTA-01 | 部分確定 | TUT-03の時点でノルマを提示する　数量・期限・納品方法・未達成時の結果はTBD-01 |
 | QUOTA-02 | 暫定 | 売却・調合とノルマ納品は別操作とする　納品契約を確定するまでは売買成功通知でノルマを達成させない |
+| QUOTA-03 | 確定 | ノルマ発表は中央の拡大表示でJキー入力を待ち、次の押下で中央表示を消して右上へ通常サイズで表示する　時間経過による自動縮小・移動は行わない　発表に使ったJキーの長押しでは確認済みにしない |
 
 #### 8-5a. 強化と調合の実装契約（2026-11-12 JST）
 
@@ -1338,6 +1341,127 @@ Unity ConsoleのErrorは確認されなかった　既存DOTweenのPluginImporte
 | Assets/_Project/Scenes/CampStage.unity | 1157bf4e196c9ffec0a138e4bdffcb012a2c6766425a6947970cf9f2cc8bebd6 | 2026-11-23 JST | ClockCanvasとCoastalAudioのPrefabインスタンスを保存 | 更新 |
 | Assets/_Project/Scenes/FishingStage.unity | 7f0f7a5d4898abbd43dfa042072daad345abd1b7101982a8438bf56260e8bbfb | 2026-11-23 JST | CoastalAudioを共有Prefabへ置換し距離設定Overrideを保存 | 更新 |
 
+#### 9-2w. ノルマ発表のJキー確認と右上表示（QUOTA-03）
+
+2026-11-26 JST、ユーザー依頼により5秒後の自動移動を廃止し、発行ごとに中央で2倍表示してJキー確認後に右上へ等倍で切り替えるよう変更した
+右上は端から32 Canvas単位とし、上右のアンカーとピボットにより画面サイズに追従する
+Awakeでの未発行表示と二重演出を取り除き、Hide後に遅延処理が再表示する経路もなくした
+中央表示中は既存MenuInputServiceを利用し、確認・Hide・Canvas非表示・無効化・破棄時に自分の入力所有権を返す
+既存のQuotaDeadlineChecksはEdit ModeでもPresent前にAwakeを呼び、表示参照を初期化するよう追従させた
+
+基準HEADは `ee3a8e2d8595cc4b67844a76b59ea9e516b99070`、branchは `aya/feature/add-quotaSystem-131`
+作業前のQuotaView.cs SHA-256は `821ea6e4cc2f04e267e5a694f7192a2f0787c99cc440067c05a62ce6056c0c89`
+既存変更のTradeFont.assetとDevelop/Quota.unityは編集せず、stage・commit・pushも行っていない
+Unityは6000.6.0f1、uGUIは既存CanvasとPrefabを維持し、パッケージ・環境設定の変更は行っていない
+参照した同梱資料はuGUIのUIBasicLayout.md・class-RectTransform.md、Input SystemのKeyboard.cs・ButtonControl.cs
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| 静的確認 | 合格　Presentの呼び出し、RootのPrefab登録とMenuInputService、DialogueUIViewのJキー処理、PrefabのSerialized参照を照合した |
+| Unityコンパイル | 初回の制限外batch実行でスクリプトのコンパイルとAssembly Reloadまで完了　その後の入力検証は不合格であり、実行全体の成功を意味しない |
+| 入力検証 | 初回QuotaViewChecks.Runは右上切替のassertで不合格　検証用EventSystemのEdit Mode初期化不足と終了時のDestroyエラーを確認し、初期化・後始末と仮想J入力の診断を追加した　切替assertとの因果関係と修正後の結果は未確認 |
+| 再実行 | 未確認　再試行はUnityのライセンスエラーで終了コード198となり、検証メソッド実行前に停止した　初回の制限内起動もライセンスのシステム情報取得で失敗した |
+| C#単体コンパイル | 合格　同梱Unity参照DLLに対するRoslyn/C#9のコンパイルを実施した　SerializeFieldの未代入警告5件はPrefabから注入される既存フィールド　Unityの実動作確認とは区別する |
+| Play・見た目・期限回帰 | 未確認　有効なライセンスでTools/Quota/Validate Presentation InputとValidate Morning Deadlineを実行し、CampStageで会話終了のJ長押し→離す→J再押下、中央待機、右上表示と背後操作抑止を確認する　Play Modeの画面確認は残る |
+| 差分 | 対象ファイルのgit diff --checkを実施　シーンとPrefabは変更していない |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Scripts/View/QuotaView.cs | b4fec6316d11087ff5256aa6ddc414b7504f074882c932c59a7ae03b65a060de | 2026-11-26 JST | 中央待機、J確認、右上切替と入力所有権の解除 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaViewChecks.cs | cb5734649c4d97eff9e44381a9c6aa4ce0185670cd2b027ea2e02c16dfb24936 | 2026-11-26 JST | 実Prefabの入力・表示・所有権の検証　修正後実行は未確認 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaViewChecks.cs.meta | 457745a1781f0c8177ce9f8d6e7ed5905216213c5bd3dcf7f7517a3fb58f25cc | 2026-11-26 JST | Unityが生成したGUIDを保持 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs | 9e5139475860c8997ad6469ecbc4212d750536c645909e179fbc792387624390 | 2026-11-26 JST | Edit ModeでViewを初期化する検証準備に追従 | 改修済 |
+| Assets/_Project/Prefab/Canvas/QuotaCanvas.prefab | 3959dd142dd54989f20c92d9f1c6bdba851385c8ae212ab1bfe88d773134ccd6 | 2026-11-26 JST | 既存のPanelとTMPとSliderの参照を維持 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/DialogueUIView.cs | 9293a01fea1a8a9e95b0ed09d1b3efe4a8b44e1270bfbc4e94ef673bf40eac0b | 2026-11-26 JST | 発表時に押されていたJを次の確認に使わない既存方針 | 分析済 |
+| Assets/_Project/Scripts/Input/MenuInputService.cs | 5b7565b27fbdbf11bb86c7182b41f7d65762fcc92fd57bc7f2e4f9663ee707de | 2026-11-26 JST | 入力所有権の排他と解除フレームの既存契約 | 分析済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs | d7e7949ec71f7d10d9abd4e99cf244be83ca6db3d993193e397ab76ff76582b8 | 2026-11-26 JST | Rootの共有Viewとメニューサービス登録を確認 | 分析済 |
+
+#### 9-2x. 夜釣りチュートリアル中の時計の自然進行（TIME-04・TUT-06）
+
+2026-12-03 JST、ユーザー依頼により、夜釣り開始後と釣果確定後からキャンプ帰還まで時計が自然進行するよう変更した
+TutorialController.UpdateClockPauseの解除条件にCatchNightFishとReturnFromNightFishingを追加した
+自分の停止要求だけを解除するため、会話・買い物・ポーズによる既存の停止は維持する
+キャンプ帰還後の案内ではチュートリアルの停止を再取得する　夜釣り前の移動・初回遭遇、昼釣りは引き続き停止する
+現在の段階遷移と帰還時の明示的な4時への更新、時間倍率60、日付計算、ノルマ期限は変更していない
+
+基準HEADは `ee3a8e2d8595cc4b67844a76b59ea9e516b99070`、branchは `aya/feature/add-quotaSystem-131`
+作業前のTutorialController.cs SHA-256は `653002c2222e0cd99e630ab943df139ea06e04aae17e33ab7af0662142b6afdf`
+作業前のClockControllerChecks.cs SHA-256は `46b1d1e8952c0178bea72cce25269d6005aeb1b82cba659f3d98ab1ce58a8bf7`
+既存のノルマ表示関連の未コミット変更、TradeFont.asset、Develop/Quota.unityは保持し、stage・commit・pushは行っていない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| テスト先行 | ClockControllerChecksの期待値を先に変更し、旧実装で「夜釣り開始後もチュートリアルの停止が残る」を再現した |
+| Unityコンパイル | 6000.6.0f1の対象Editorで成功　製品コード変更後はエラー0、既存の非推奨API警告など26件　最終のEdit Modeコンパイルはup_to_date・エラー0 |
+| 時計所有権・段階 | ClockControllerChecks.Runが合格　夜釣り開始時の外部停止維持、解除後再開、釣果後の継続、重複釣果通知、帰還後停止と既存段階を確認 |
+| 実フレーム | ClockControllerChecks.StartPlayChecksのPlayResultが合格　夜釣り中と釣果後の各5フレームで時刻増加、会話側の停止と解除後再開、帰還後停止、昼釣り固定、完了後再開、timeScale=0停止を確認　独立した進行データでGameClock.Tickを呼んだ検証 |
+| 日付回帰 | GameTimeChecks.Runが合格　0週目、本編開始朝、指定時刻、翌日指定、日週境界、不正入力、通知順と破棄後更新を確認 |
+| Editor接続 | 制限内CLIはSTATUS_ALL_UNREACHABLE、対象を固定した制限外CLIでは接続成功　CLI更新とPipeline更新は行っていない |
+| Playセッション | 作業開始時はCampStageのPlay中　Play中の再コンパイルで既存のInteractableConnector・WeatherAtmosphere・RadioTalkingAnimationの未初期化例外が発生したため、Playを終了し、Edit Modeでコンパイルを完了して再起動した　再起動後も時計の段階検証と実フレーム検証が合格　最終はCampStageのPlay中・timeScale=1・コンパイル中ではないことを確認した　通し操作による夜釣りの再現は未実施 |
+| Console | 開始前からPipeline旧コマンド名editor statusのエラーが1件存在　Play再コンパイル後の例外増加を既存扱いにせず上行へ記録した　再起動後の最終サンプルではconsoleErrors=0・consoleWarnings=4　コンソールの消去操作は行っていない |
+| 差分 | 対象ファイルのgit diff --checkが合格　シーン・Prefab・設定・外部資産は変更していない |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Scripts/Controller/TutorialController.cs | 747c4665e3623d7c8b42818dd150a4b41e56e721c425ef0ee0ab25cdbbea0f90 | 2026-12-03 JST | 夜釣りと釣果後の停止解除条件を追加 | 改修済 |
+| Assets/_Project/Scripts/Editor/ClockControllerChecks.cs | 1efaa6b5f266eff119afbdf1d38101206464b84ac099a1bac0ab0b3733f1ad20 | 2026-12-03 JST | 所有権・段階・実フレームの回帰を更新 | 改修済 |
+| Assets/_Project/Scripts/Controller/ClockController.cs | 32522ff968434dc472812f2ee43b15cc881739e57354f4cc6ecb974b669e60fd | 2026-12-03 JST | 自分の停止要求だけ解除する既存契約 | 分析済 |
+| Assets/_Project/Scripts/Core/GameClock.cs | 77139a2fbbe2bb3f82969f4056414cc19d12cbde42fb24e9a8d82e0c1bf5c220 | 2026-12-03 JST | 停止解除後のdeltaTime×60とポーズ時の停止を確認 | 分析済 |
+| Assets/_Project/Scripts/Controller/TutorialStep.cs | 3e0a7fbf4a2102726ac56141cfc3394c81ab4a71fa3aa32c6702778820f08a96 | 2026-12-03 JST | 夜釣りと釣果後の段階と保存済みEnum値を維持 | 分析済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | 2c11e0ca2e459f09cd1af324451c8a4e6c881d0f17b1a131dc3a7ce291c65785 | 2026-12-03 JST | 累積秒と明示的な時刻更新の契約を維持 | 分析済 |
+
+#### 9-2y. 焚火の休憩先選択と時間早送り（TIME-06）
+
+2026-12-03 JST、ユーザー依頼によりCampStageへCubeの仮焚火と、message_windowを使った休憩先選択・最終確認を追加した
+自然進行の条件と上位存在の遭遇進行は変更せず、停止中も既存のGameProgress.AdvanceGameTimeHoursで明示的に時刻を進める
+焚火は座標(-3,0,-4)、小屋前のRadioと接近範囲が重ならない位置に配置した
+Radio用InteractionPromptの接近判定・Jマークを再利用し、複製先のDialogueTriggerを外して焚火専用Prefabとした
+CampfirePresenterはCampStageLifetimeScopeから共有時計・メニューと同じシーンのPlayerInputReaderへ接続する
+Jで開き、WASDまたは方向キーで選び、Jまたはボタンクリックで決定する　Escは確認から選択へ戻り、選択から閉じる
+確認は「いいえ、戻る」を初期選択とし、開いたJや選択したJの長押しを次の画面へ持ち越さない
+朝は既存の昼開始に合わせて7時、夜は19時とし、現在と同時刻なら必ず翌日の到来を選ぶ
+取り消し・非表示・対象の無効化・シーン破棄では入力所有権と自分の時計停止だけを解除する
+所持品や進行段階の更新、休憩コスト、セーブ形式・時間倍率・既存ノルマ判定は変更していない
+
+UIは既存uGUIとKleeOne-Regular SDFを使用し、1600×340の紙の窓に濃い茶色の文字と暖色の選択面を合わせた
+同梱uGUI資料のUIBasicLayout.md・class-RectTransform.md・script-Button.md・HOWTO-UIMultiResolution.md・script-CanvasScaler.md・script-VerticalLayoutGroup.mdを参照した
+シーンとPrefabの生成・保存はUnity EditorのAPIで行い、YAMLの手編集は行っていない
+生成・検証用スクリプトはTemp/CampfireBuilder.cs・Temp/CampfireChecks.cs・Temp/CampfireInputChecks.cs・Temp/CampfirePolish.csへ置き、製品側へ検証コードを混ぜていない
+既存のノルマ表示・時計修正・TradeFont・Develop/Quotaの未コミット変更を保持し、stage・commit・pushは行っていない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | Unity 6000.6.0f1の対象Editorで合格　新規View・PresenterとCampStageLifetimeScopeをEdit Modeでコンパイルし、最終もup_to_date・エラーなしを確認した |
+| 確認と境界 | 実CampfireCanvas.prefabと独立データを用いたPlay検証が合格　範囲外拒否、確認前は時刻不変、いいえ初期選択、取消、朝夜8境界、同時刻は翌日、二重確定拒否を確認 |
+| 所有権 | 他メニュー表示中の開始拒否、外部非表示・焚火無効化・Presenter破棄での解放、他所有者の時計停止維持が合格 |
+| 実シーン入力 | CampStageで接近を検出し、Input SystemへJ/W/Sの押下と解放を送ってメニューを操作　Jで開く、いいえで戻る、夜を選び19時へ進む、開き直して翌朝7時へ進むことを確認した |
+| 画面 | 1920×1080の実ゲーム背景で選択と確認を撮影　見出しの文字領域不足を48から64へ修正し、操作案内をWASDと方向キーへ統一した　最終の両画面でTMPのoverflowなし・EventSystemは1つを確認した |
+| 証拠 | 最終画面はTemp/UIReview/CampfireChoicesFinal.pngとCampfireConfirmationFinal.png　キャプチャコマンドが一時的にAssetsへ保存したPNGは確認後Tempへ移動し、製品アセットに含めていない |
+| 最終状態・Console | CampStageのPlay中、焚火の近くでCanStartGameplayAction=true・メニューは閉じた状態　最終サンプルのconsoleErrors=0・consoleWarnings=4・compilationFailed=false　Console消去操作は行っていない |
+| シーン差分 | 焚火とCanvasのPrefabインスタンス、および2つのScope参照を保存　保存時に混ざった追従カメラの一時姿勢はEditor経由で元へ戻した |
+| Playセッション | コード編集前にPlayを終了して初期化例外を避け、保存後にPlayで確認した　実シーンの時間操作テストでは共有時計を19時と翌7時へ更新した　検証のためPlayを再起動しており、それ以前の未保存の進行は維持していない |
+| 差分 | 製品C#と文書のgit diff --checkを確認　Unity生成Sceneの空m_Name行には既存と同形式の末尾空白があり、生成書式として手修正していない |
+| 限界 | 確認した画面解像度は1920×1080　実機ビルドと全チュートリアル通し操作、上位存在の遭遇通知の接続は今回の対象外 |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Scripts/View/CampfireView.cs | 3bc384a71b19a69df0059386eae0d28f8808dcbfe9558c2955c502d787d7acb6 | 2026-12-03 JST | 休憩先・確認の表示と入力持ち越しの防止 | 改修済 |
+| Assets/_Project/Scripts/View/CampfireView.cs.meta | e0c83de4afb88cd14203e0b1b8de510c620d43351f3963556a24aae01322c09a | 2026-12-03 JST | Unity生成GUIDを保持 | 改修済 |
+| Assets/_Project/Scripts/Controller/CampfirePresenter.cs | 181d7694fe296aedcce45f17c244b6658b13829a09848950065588825b8e9ec4 | 2026-12-03 JST | 接近・確認・共有時計の更新と所有権の解放 | 改修済 |
+| Assets/_Project/Scripts/Controller/CampfirePresenter.cs.meta | 1e64c18b8a075ccb2eec05f002f755a44ae33a3c182be484f992ab3930186af4 | 2026-12-03 JST | Unity生成GUIDを保持 | 改修済 |
+| Assets/_Project/Scripts/LifetimeScopes/CampStageLifetimeScope.cs | a1b19ebe6ca674fce7f6f2c69474e682c5938bb87513d720f22af2e70bb301f2 | 2026-12-03 JST | 焚火のView・Connector・Presenterをシーンへ登録 | 改修済 |
+| Assets/_Project/Scenes/CampStage.unity | 8e1b7a73563207652049499a7d5d4b5485d9e1c8d667ca2e79d622c4045ef3ec | 2026-12-03 JST | 小屋前の仮焚火とCanvasのPrefabを配置・保存 | 改修済 |
+| Assets/_Project/Prefab/Campfire.prefab | a0882c7851118e1ba8b56a9beff154e38b0a51283a399770c2180eb4c29900aa | 2026-12-03 JST | Cubeと既存の接近判定・Jマーク | 改修済 |
+| Assets/_Project/Prefab/Campfire.prefab.meta | f29ea5e44998ca73628f974b5f942a6a4e2672728a8c79af43a09d3722996b39 | 2026-12-03 JST | Unity生成GUIDを保持 | 改修済 |
+| Assets/_Project/Prefab/CampfirePlaceholder.mat | 250606413402b94b3ccb573de84ac45d8b6eca88c5b8b38a7fe077e39c12524c | 2026-12-03 JST | 仮焚火を識別できる暖色のCube用素材 | 改修済 |
+| Assets/_Project/Prefab/CampfirePlaceholder.mat.meta | 21438771ada19c16d05282283020505602ea0a8d38876c00671f077ab702aac3 | 2026-12-03 JST | Unity生成GUIDを保持 | 改修済 |
+| Assets/_Project/Prefab/Canvas/CampfireCanvas.prefab | d9b90beb58bd91e160a53c5918be157a49b1c816fd9f57bcb56d6ca2fb35878d | 2026-12-03 JST | message_windowの選択・確認と既存日本語フォント | 改修済 |
+| Assets/_Project/Prefab/Canvas/CampfireCanvas.prefab.meta | d9838812a383c763397f02bbdf2c6d2169a9a6ae98cbe4a9ed83649a235da61f | 2026-12-03 JST | Unity生成GUIDを保持 | 改修済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | 2c11e0ca2e459f09cd1af324451c8a4e6c881d0f17b1a131dc3a7ce291c65785 | 2026-12-03 JST | 既存の到達時刻指定APIを利用 | 分析済 |
+| Assets/_Project/Graphics/G_UI/message_window.png | af2a819732b4c7fb995f2b50c4379c421eda8c97bca09a8778e3b6f9381635aa | 2026-12-03 JST | ユーザー指定の既存背景画像を利用 | 分析済 |
+| Assets/_Project/Scripts/InteractableObject/InteractableConnector.cs | d3f0859d786159aa318c4d00b34105b1b92ac789de45011ca96f56fdffe59e9b | 2026-12-03 JST | Radioと同じ接近判定を利用 | 分析済 |
+| Assets/_Project/Scripts/Input/MenuInputService.cs | 5b7565b27fbdbf11bb86c7182b41f7d65762fcc92fd57bc7f2e4f9663ee707de | 2026-12-03 JST | 既存のメニュー排他と解除フレームを維持 | 分析済 |
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -1473,3 +1597,18 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 
 【朝の期限判定後の文書QA】2026-11-19 JST、9-2uの6ファイルのSHA-256を生バイトと照合し、対象集合のSHA-256は cb29403e3f82a6cae077c073831c359abf1600af3c98fce2a24996688d0e8107
 9-8より前の朝の期限判定後本文SHA-256: d7459067fdde111deab59b2ce5d2abc57befd943bec19a73a2bc9efaf90fb194
+
+【ノルマ発表のJキー確認の文書QA】2026-11-26 JST、9-2wの8ファイルの生バイトSHA-256一致と件数を検算した
+対象集合SHA-256: `8b39fdf6626c24c41b1db12a3c9a555991d5b5475dca3adf1163df8aeb45388a`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `be0c34e641c9b8b4048124a3f17878d1b1a4d35259629ef9daec02ae10869206`
+独立レビューは未実施　入力検証の初回不合格と再試行のライセンス制限、Play Modeの未確認を9-2wに明記した
+
+【夜釣りの自然進行の文書QA】2026-12-03 JST、9-2xの6ファイルのSHA-256を生バイトと照合し、件数・対象集合と差分を検算した
+対象集合SHA-256: `0f09dacd06894396bd3fef2f8355af060252abc1a5d24420f64edbe6627cc5e0`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `30577bebe04c5772710775079ecbcfcc7adca63d75d5d0fea49fce78ec428175`
+独立レビューは未実施　Play中の再コンパイルによる初期化例外と復旧、独立データでの検証範囲を9-2xに記録した
+
+【焚火の休憩の文書QA】2026-12-03 JST、9-2yの16ファイルの生バイトSHA-256と件数を照合した
+対象集合SHA-256: `ccd8cbcdcdb718a5dbdb41ffbfb9849806b23c3a8c98534ba6675b9e7314fcf9`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `89c33c607d1e39f49193b7ae8c71e8c9ef3d1aa3ee919ba22d6f1fa98db428ba`
+独立レビューは未実施　実Prefabの境界検証、実シーンのキー操作と画面確認、および既存未コミット変更との作業境界を9-2yに記録した
