@@ -414,14 +414,16 @@ Assets/AGENTS.mdの0-1で境界と正本を確認する
 | TIME-01 | 条件付き | 現行の時間方式を変更しない作業では9-5aの換算と初期値を保つ　時間仕様の変更は別途明示する |
 | TIME-02 | 確定 | チュートリアル中は0日目・0週目とし、完了後の朝を本編1日目・1週目とする　本編の日付・週は累積ゲーム時間と本編開始日の差から計算する |
 | TIME-03 | 確定 | 時刻・日付・週・時間帯は累積秒を正本とし、確認用ボタンも時計の時刻を変更する　指定時刻が同じ時間帯でも進め、完全な同時刻なら変更せず、過ぎた時刻は翌日とする　翌日を明示した場合は必ず翌日の指定時刻を選ぶ　経過時間指定と到達時刻指定を別APIにする |
-| TIME-04 | 確定 | タイトル・会話・買い物中は時計の自動進行を止める　チュートリアルの夜釣り中と釣果確定後からキャンプ帰還までは自動進行を許可し、それ以外の未完了段階は停止して出来事に応じて時刻を進める　夜釣り開始時と完了時は自分の停止要求だけを解除し、他の停止要求もすべて解除されたら再開する |
+| TIME-04 | 確定 | タイトル・会話・買い物中は時計の自動進行を止める　毎朝のラジオ確認後は、チュートリアル中も自然進行する　進行イベントの明示的な時刻更新は維持し、他の所有者の停止要求は解除しない |
 | TIME-05 | 部分確定 | 本編の日付は0時に更新する　チュートリアル完了後は本編開始処理で朝へ進める　朝7:00は既存の昼開始時刻に合わせた実装上の設定とする　毎朝の業務処理・掟更新は未接続 |
 | TIME-06 | 確定 | CampStageの焚火をJキーで調べ、次の朝7:00または次の夜19:00まで休憩できる　message_window上で休憩先を選び、最終確認で肯定した場合だけ共有時計を進める　同時刻の場合は翌日とし、取り消しでは時刻を変更しない　既存の自然進行条件を維持し、焚火表示中は自分の停止要求を保持する |
+| TIME-07 | 確定 | 毎朝7:00から次の朝7:00までをラジオ確認の1区間とし、その朝のラジオ会話を正常終了するまで時計の自然進行を止める　未確認のままCampStageから釣り場へ出ようとした場合は「まずはラジオに話しかけないとかな」とDialogueを出し、シーンを移動しない　焚火による時間更新は許可し、翌朝には確認待ちを復活させる |
 
 2026-11-19 JSTのユーザー依頼に基づき、チュートリアル終了後の朝を本編1週目・1日目とするようTIME-02・TIME-05を更新した
 TIME-04・TIME-05の出所は2026-10-29 JSTの本チャットでの提案採用とClockController作成依頼である
 TIME-04のチュートリアル部分は、同日JSTの「自然進行を止め、出来事で時刻を進める」提案へのユーザーの採用回答で更新した
 2026-12-03 JSTのユーザー依頼により、CatchNightFishとReturnFromNightFishingはチュートリアル中でも自然進行するようTIME-04を更新した
+同日の追加依頼により、TIME-04を毎朝のラジオ確認後に自然進行する方式へ置き換え、TIME-07を追加した　0時の日付更新とチュートリアル中のDay 0は維持する
 時計停止は自動進行への制限とし、進行イベントによる明示的な時間更新を妨げない
 ポーズでは既存のTime.timeScale=0とTime.deltaTimeによる停止を維持する
 TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づく実装上の判断として採用した
@@ -436,7 +438,9 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 【確定：TUT-03】帰還後に「そういえばノルマがあるからね」という内容を告げ、掟確定後に交換と強化へ案内する　完成台詞の表記は暫定とする
 【確定：TUT-04】購入・売却・強化・調合の全実行を必須にせず、最初の魚を売った場合や薬を作らない場合も再出発できる
 【確定：TUT-05】通常の日に初回専用の強制撤退を繰り返さない
-【確定：TUT-06】初回の案内と昼釣りは初期7:00を保ち、昼釣り完了時に17:00、キャンプ帰還時に19:00へ進める　夜釣り開始後と釣果確定後は帰還まで自然進行し、その他の案内中は停止する　現行の夜釣り帰還を明け方へ進める経路では、時計も現行の明け方境界である翌4:00へ進める　この時間制御の変更だけでTUT-01の未接続の流れを実装済みと扱わない
+【確定：TUT-06】初回ラジオ確認前は初期7:00を保ち、確認後は自然進行する　昼釣り完了時に17:00、キャンプ帰還時に19:00、夜釣り帰還時に翌4:00へ進める既存の明示的更新は維持する　この時間制御の変更だけでTUT-01の未接続の流れを実装済みと扱わない
+
+【暫定：TUT-07】2026-12-03 JSTのユーザー回答により、未接続のSeeUpperBeing待ちを一旦通さず夜釣りの釣果待ちへ進める　段階の列挙値は保持する　夜釣り帰還後のラジオを終了するとチュートリアル完了とし、朝7:00のDay 1・Week 1へ移る
 
 ### 8-4. 通常の一日と掟
 
@@ -457,6 +461,10 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 | QUOTA-01 | 部分確定 | TUT-03の時点でノルマを提示する　数量・期限・納品方法・未達成時の結果はTBD-01 |
 | QUOTA-02 | 暫定 | 売却・調合とノルマ納品は別操作とする　納品契約を確定するまでは売買成功通知でノルマを達成させない |
 | QUOTA-03 | 確定 | ノルマ発表は中央の拡大表示でJキー入力を待ち、次の押下で中央表示を消して右上へ通常サイズで表示する　時間経過による自動縮小・移動は行わない　発表に使ったJキーの長押しでは確認済みにしない |
+| QUOTA-04 | 部分確定 | ノルマ期限の朝7:00だけ判定を固定して暗転し、QUOTA-05のラジオDialogueへ進む　練習ノルマは翌朝、本編は7日後の朝を期限とする　達成時は会話後に数量をmessage_window上へ表示し、Jまたは確認ボタンで閉じて次の設定済みノルマを発行する　再挑戦やタイトルへ戻る導線は未確定 |
+| QUOTA-05 | 確定 | 暗転完了後はラジオのDialogueだけを出し「ノルマの確認をしようネ」から開始する　達成なら「ノルマクリアだネ、おめでとう」→「本当によかった、よかった」→結果画面へ進む　未達成なら「..............」→「ノルマ失敗だヨ.....」→「.....本当に残念だ...」→「..............」→壊れた最後の台詞→GAME OVERへ進み、通常操作と時間を停止したままにする　台詞は既存Dialogueと同じくJで送る |
+
+2026-12-03 JSTの追加依頼によりQUOTA-05を採用した　最後の台詞は「本当二残念,ザンね.んダ」を字形・位置・色の乱れで表し、フォントにない結合文字による欠字を避ける
 
 #### 8-5a. 強化と調合の実装契約（2026-11-12 JST）
 
@@ -1462,11 +1470,122 @@ UIは既存uGUIとKleeOne-Regular SDFを使用し、1600×340の紙の窓に濃�
 | Assets/_Project/Scripts/InteractableObject/InteractableConnector.cs | d3f0859d786159aa318c4d00b34105b1b92ac789de45011ca96f56fdffe59e9b | 2026-12-03 JST | Radioと同じ接近判定を利用 | 分析済 |
 | Assets/_Project/Scripts/Input/MenuInputService.cs | 5b7565b27fbdbf11bb86c7182b41f7d65762fcc92fd57bc7f2e4f9663ee707de | 2026-12-03 JST | 既存のメニュー排他と解除フレームを維持 | 分析済 |
 
+#### 9-2z. 毎朝のラジオ開始・暫定チュートリアル完了・期限朝のノルマ結果（TIME-07・TUT-07・QUOTA-04）
+
+【依頼と判断】2026-12-03 JSTのユーザー依頼と追加回答を反映した
+Day 0の原因はチュートリアル完了待ちであり、7時の日付更新へ変更しない
+SeeUpperBeingの未接続待ちを一旦通さず、夜の釣果から帰還後のラジオへ進む　列挙値と既存通知APIは保持する
+未接続だった夜釣り帰還後のラジオを追加し、正常終了で本編Day 1・Week 1の朝7時へ進む
+
+DayStartControllerをRootに追加し、朝7時単位のラジオ確認と自分の時計停止を所有する
+その朝のラジオ会話後は、チュートリアル中も他の停止要求がなければ自然進行する
+通常朝のラジオは繰り返し可能とし、開始時と終了時の朝が異なる会話では確認済みにしない
+CampStageの釣り場行き出口2つへ確認待ちの判定を接続し、未確認なら指定のDialogueだけを表示する
+
+QuotaPresenterは期限朝7時に判定と数量を固定して一度だけ通知し、確認前に次の目標で置き換えない
+新規QuotaResultCanvasは暗転とmessage_window、達成・未達成、数量、Jまたはボタンの確認を表示する
+表示中は時計停止とメニュー所有権を保持し、入力マップとtimeScaleを復元してから次のノルマ発行を許可する
+既存SO_Week1_Quotaの魚50匹をRootの1週目へ接続した　2週目以降の未設定枠はそのままとする
+未達成後の演出とゲーム終了導線、セーブ形式は今回追加していない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル・境界 | 対象Editorでコンパイル成功　ClockControllerChecks・GameTimeChecks・QuotaDeadlineChecksが合格　翌朝待ち、0時の確認維持、重複確認、他所有者の停止保持、期限前後、判定通知の一度性を含む |
+| 実フレーム | 独立データのClockControllerChecksのPlay確認が合格　ラジオ前の固定、確認後の昼夜の進行、会話停止、翌朝停止、timeScale停止を確認 |
+| 実シーン | 初日のラジオ前の時刻固定、未確認の出口Dialogueと移動拒否、Jの会話送り、初回と翌朝のラジオ開始、確認後のFishingStage移動が合格 |
+| チュートリアル | 実シーン往復で夜の到着がCatchNightFishとなり、釣果通知→帰還→最終ラジオ→Day 1・Week 1となることを確認　釣果と一部の途中段階はAPI通知を使い、ミニゲーム全操作は再検証していない |
+| 結果画面 | 練習ノルマ達成、確認後の本編50匹発行、期限以外の朝に非表示、7日後の期限朝の未達成表示が合格　Jで閉じた後の入力・timeScale・所有権の復元、外部無効化後の未確認結果再表示も合格 |
+| 画面 | 1920×1080で両結果を撮影し目視確認　TMPのoverflowなし・EventSystemは1つ　証拠はTemp/UIReview/MorningQuotaSuccess.pngとMorningQuotaUnmet.pngへ移し、製品アセットから除いた |
+| 途中の不合格 | 物理的な接近位置とEditorのフォーカス制限で自動キー入力が届かず初回不合格　実Colliderに接近可能な位置を使い、検証中だけ入力設定を変更して再実行した　通常設定へ復元済み |
+| 設定漏れ | 最初の本編発行検証でRootの1週目参照がnullと判明　既存50匹設定の接続後、通し検証と未達成検証は合格 |
+| Console | Pipeline要求でMain thread operation timed out after 5000msが発生し再試行で成功した　コンパイル失敗なし　Console消去は行っていない　既存Editor警告とツール要求エラーを製品動作の成功へ混同しない |
+| 作業境界 | TradeFont.assetとIDE設定の既存変更は保持し、stage・commit・pushは行っていない　Scene・Prefab・DialogueアセットはEditor APIで作成・保存した |
+| Play状態 | コード編集前にPlayを止め、確認後はCampStageで再起動した　検証前の未保存進行を維持する作業ではない |
+| 差分・限界 | 製品C#と文書のgit diff --checkが合格　Sceneの空m_Name行はUnity生成の末尾空白を保持　実機・他解像度・2週目以降の設定・完成版TUT-01の遭遇と撤退・未達成後のゲーム終了演出は未確認または今回対象外 |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/Canvas/QuotaResultCanvas.prefab | c2d8cfd8c74ca59ab2bd4b0578202985f05b2bb9e712b1325f354fe6a2fb77c6 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Prefab/Canvas/QuotaResultCanvas.prefab.meta | 442e5c4b5426c586cf0ff62f41276f3945504cd4be15c438049a9557a176e9c6 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | c1aa3da133f473f04e65a06d46b1127fff1e06a1b897b4ffde113e32b13aa709 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily.meta | aa3cbed08d843262cf3c68c8075f9c10957b513277285fd8c1199ab5d17550fc | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_MorningRadio.asset | 248b91ed06bfb97ee2cd7e60d1e18d530bca35070773cca67e9e31db07ab35e8 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_MorningRadio.asset.meta | 7dad94bb0f9e98eff4897e94f522da390a2b56fea3cbf1d439c39ab053f5c6c0 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_RadioBeforeFishingReminder.asset | bc789d5799949b34c8eb7893a3caab89319af283c48419eb0e756a8af37290f5 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_RadioBeforeFishingReminder.asset.meta | e8bb3403c6064bf8f89df914d9c07e43398db6b6855fbb39c2cf607a26c723d1 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterNightFishing.asset | b2743c4658fceb35549d421670d65993f9b66adfc941180a6ff68b6e55aa0c73 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterNightFishing.asset.meta | 9c2b1854ea933dbae79497d910d8efe57a21f51d611a31acd6e23f66247c87c1 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week1_Quota.asset | e8c32c837ccf9497152f0e3a5f7c31901851ba8712c0c60e0358fc6f5beb956b | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 分析済 |
+| Assets/_Project/Scenes/CampStage.unity | 37a4a2de77d5734fc9752d238076d9bb476a68e5e2b69798fd0c0a37b03ccd0b | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/DayStartController.cs | 7b3364037e744dd00f21823dff813cfbbdd32eb0a3e686763646f44f720d3dba | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/DayStartController.cs.meta | f5209c41312a8ac9c768bf63ae4760742488bf2d3dc1688947aff4f4c20f262b | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialController.cs | 00bdb9842f3afbde28d27a98897bac2aac96415187c8621612e23761df6ae081 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialStep.cs | f6f5640824a5310dfe28c35d13f7c830837e6a878aaedccefb3c4aec9cd63148 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | 2c11e0ca2e459f09cd1af324451c8a4e6c881d0f17b1a131dc3a7ce291c65785 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/DialogueTrigger.cs | fa1c5ca38d6e6efe3ab708af5832da15c6b70e0def0c8b324a1e99ebf450cded | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Editor/ClockControllerChecks.cs | 2bed20682751c92983763a8289f80123c1af866515d0bab50cb7b2ba36017770 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs | 864b0d6e5d9bbe044298ca24ea436e38ee1005bd84d922d2d72d30aae17d9e5b | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs | 15682082563b60733ca177ceb9a7e5fc942f54bff7c5edef38355017df68ef8a | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs | 1d41f81f56765cea5b1c44ebf72642764b086e5d66db675558d15f230f77c946 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Quota/QuotaPresenter.cs | cffb64abf30de4e056300ac022fd453d1b0a9f2c73eb0a0a3d1bb514864900c7 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/SceneLoadServices/SceneTransitionTrigger.cs | 177aacfbd03dd957dccd6806e10443b33ed2be4826012ca2531a87eec9e2f944 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaResultView.cs | bfecca839148f01081d05aaca8b4c817674277a30cfc86c4ca8d3537a9d38d98 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaResultView.cs.meta | c9981060b412e3c7a4b4397de926ba5bbe3a31d34178ac5991fb19e946c89870 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+
+対象26ファイルの集合SHA-256: `cd4b0f9bfef62899cbef57f49341e76fe3b7ff8fa088b233da7ac74559f87e60`
+
+#### 9-2aa. ノルマ判定前のラジオ会話と未達成GAME OVER（QUOTA-05）
+
+【依頼と実装】2026-12-03 JSTのユーザー依頼により、期限朝の暗転後にラジオDialogueを挟む導線へ変更した
+成功時は指定の3台詞を読み終えてから既存の達成結果画面へ進み、確認後に通常操作へ戻る
+失敗時は共通の確認台詞と指定の5台詞を読み終えてから黒背景へGAME OVERを表示し、Jで閉じずに時間とゲーム入力を停止したままにする
+最後の台詞は「本当二残念,ザンね.んダ」を赤系の色・文字ごとの位置と字形の乱れで表す
+結合文字の欠字へ依存せず、Time.unscaledTimeで停止中も文字の乱れを更新する
+
+QuotaResultViewが専用のDialogueServiceと既存DialoguePresenterを所有し、既存DialogueCanvasのUIを結果Canvas内へ再利用した
+シーンのラジオカメラ・会話と分けているため、釣り場の期限到達やtimeScale=0でもJとクリックで進められる
+外部無効化や破棄時には会話を中断し、自分の時計停止とメニュー所有権、入力マップとtimeScaleを復元する
+期限判定・数量固定・毎朝のラジオ待ちと既存の敵による捕獲帰還は変更していない
+再挑戦・タイトルへ戻る操作は今回追加していない
+
+【作業境界】変更前のQuotaResultView・結果Prefab・本書はTemp/restore/QuotaRadioDialogueへ退避した
+TradeFont・CampStage・Root設定など前回の未コミット変更と、作業中に現れたCampHouse・SourceAssets・Artifactsの別作業ファイルは保持した
+stage・commit・pushは行っていない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | 対象Editorでup_to_date・failed=false・compilationFailed=falseを確認 |
+| 暗転・成功 | 実RootのQuotaPresenter.Resultsへ検証用の固定結果を通知し、実Prefabの暗転完了後にDialogueだけが表示されることを確認　指定3台詞のJ送り、会話後の達成結果、次のJで入力とtimeScaleとメニュー所有権の復元が合格 |
+| 失敗 | 指定6台詞の順序、会話中に結果画面を出さないこと、最後だけ文字を乱すこと、timeScale=0でも頂点位置が変化することが合格 |
+| GAME OVER | 最後の台詞をJで閉じた後にGAME OVERが表示され、追加のJでも閉じず、時間とゲーム入力の停止を保持することが合格 |
+| 中断・所有権 | 外部無効化で停止解除、再有効化で未確認結果の先頭台詞を再表示、会話中の無効化で中断、検証用入力設定の通常値への復元が合格 |
+| 画面 | 1920×1080の実Gameビューで導入・文字乱れ・GAME OVERを撮影し目視確認　本文とGAME OVERのTMP overflowなし・EventSystemは1つ　証拠はTemp/UIReview/QuotaRadioIntro.png・QuotaRadioGlitch.png・QuotaGameOverFinal.png |
+| 話者名修正 | 初回は話者名の高さ50に対してoverflow=trueだったため80へ修正　保存済みPrefabのEdit Mode測定で領域200×80、必要108.01×52.13、overflow=falseを確認 |
+| 検証途中の不合格 | 最初のPlayでは再読込の影響とみられる既存コンポーネントの未初期化例外が発生　再生を止めてコンパイル完了後に再開し、上記の操作検証に合格した　途中でPlay状態が切り替わった試行ではGAME OVER確認や再撮影に失敗し、その後の分岐検証は再実行して合格 |
+| ツール制約 | 前回は実行ツールの自動承認チェックが利用上限で失敗し中断　ユーザーの再開指示後に継続した　PipelineのMain thread operation timed out after 5000msは再試行で復帰　console消去は行っていない |
+| 最終Console | 最終操作検証後に増えたエラーはEdit Modeでの撮影要求失敗　対象コードのコンパイル失敗なし　既存・中断試行のConsole履歴は残している |
+| 限界 | 期限判定自体は変更せず、今回の画面検証は結果通知を直接与えた　実機ビルド・他解像度・音声台詞・再挑戦導線は未検証または対象外　話者名修正後の最終Gameビュー再撮影はPlay状態の切替で未完了とし、保存済みPrefabの文字領域測定で確認した |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/Canvas/QuotaResultCanvas.prefab | 601d7ce06563a3a78d0422ded87fb182e31d04e915b741fd07c9d2e145319803 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaResult_Failure.asset | e0daa76c2e6e7d522e4a9868b778be87e4f556f49c197971363d8c4186373424 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaResult_Failure.asset.meta | 051c47206d13a0675e882766ef303845d6994ec24b1f3a458a880e09c19e6114 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaResult_Success.asset | b172bd56dab428b252392c14e5372413ba28a62e38a2ecd467574de8690bc16b | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaResult_Success.asset.meta | ee49b0def4132ebf5ceacceb94c4eed5ecbefb5e6ec87405a067b393ccb5f755 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+| Assets/_Project/Scripts/Data/Dialogue/DialogueData.cs | 0e2df9b2b91333c1e6eb7e7a51a82e2ab2da6d933c2270a94e732fbbb0f5853c | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/DialoguePresenter.cs | bc2b1fbc25f216839ca39bdfe9536f50e4b90c97b067d3335ca9f7fa70ff4636 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/DialogueService.cs | a3af2369efafc539dd94cda358405878b4e211d93b3f6ab4981b858c509bedee | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/DialogueUIView.cs | 9293a01fea1a8a9e95b0ed09d1b3efe4a8b44e1270bfbc4e94ef673bf40eac0b | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 分析済 |
+| Assets/_Project/Scripts/View/QuotaResultView.cs | 2f5310351de8cad03a1cdc93cff1866353efe00e2346ef559166c74b2b7e6873 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+
+対象10ファイルの集合SHA-256: `20135dbe62625411359e9e8e9363a32cc2d72d7aa7495f8949245345f79dffd9`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
 | --- | --- | --- | --- |
-| R-01 | 仕様差 | TutorialControllerは上位存在を見た後CatchNightFishへ進み、交換が初夜出発前にある　TUT-01と一致しない | 初回撤退・再出発の遷移と呼び出し元を実装時に照合し、AC-01・AC-02で確認する |
+| R-01 | 仕様差 | TUT-07により遭遇待ちを暫定的に通さずCatchNightFishへ進む　交換は初夜出発前にあり、TUT-01の完成経路とは一致しない | 初回撤退・再出発の遷移と呼び出し元を実装時に照合し、AC-01・AC-02で確認する |
 | R-02 | 対応済み | 9-2dで同時間帯の別時刻・同時刻・過ぎた時刻・翌日指定の契約を実装した | GameTimeChecksの境界検証と9-2dの結果を参照する |
 | R-03 | 対応済み | 9-2cのチュートリアルに続き、9-2dでEditor確認ボタンとStart系APIも時計の更新へ統一した | GameTimeChecksの時刻・時間帯・通知の整合確認と9-2dの結果を参照する |
 | R-04 | 対応済み | 9-2dで_currentDay・_currentWeekを含む派生購読と通知をDisposeし、破棄後の更新を拒否するよう変更した | GameTimeChecksの破棄後更新と二重Disposeの確認を参照する |
@@ -1491,7 +1610,7 @@ UIは既存uGUIとKleeOne-Regular SDFを使用し、1600×340の紙の窓に濃�
 | --- | --- |
 | 経過秒・時刻・日付・週 | GameProgressが所有　初期7×3600秒、チュートリアル中は0日目・0週目　完了後の朝7時を本編1日目・1週目とし、開始日の暦日との差から日付と週を算出する　GameSecondsは読取専用で公開する |
 | 時間の加算 | RootのGameClock.TickがClockControllerの停止要求がない場合だけTime.deltaTime×60を加算　timeScaleの影響を受けるため、常に実時間へ追従する保証ではない |
-| 自動進行の停止 | RootのClockControllerがPauseごとの解除権を管理し、タイトル・会話・買い物・チュートリアルが自分の要求だけを所有する |
+| 自動進行の停止 | RootのClockControllerがPauseごとの解除権を管理し、タイトル・会話・買い物・毎朝のラジオ待ち・結果UIが自分の要求だけを所有する |
 | 時間帯 | GameProgressで19〜翌4時を夜、17〜19時を夕、7〜17時を昼、4〜7時を明け方として判定 |
 | 時計表示 | GameTimeViewが時刻を24時間で循環させ、角度180−時刻×15をlocalRotationへ設定　現行の文字盤・針に依存する |
 | 初回進行 | TutorialControllerが段階と通知を所有　現行の仕様差はR-01・R-03 |
@@ -1508,7 +1627,7 @@ UIは既存uGUIとKleeOne-Regular SDFを使用し、1600×340の紙の窓に濃�
 
 | 項目 | 仕様（第8章） | 既存の実装 |
 | --- | --- | --- |
-| 初夜の遭遇と完了 | TUT-01・TUT-05 | 遭遇→夜釣り→帰還→ラジオで完了する制御がある　再出発時の区切りへの接続が必要 |
+| 初夜の遭遇と完了 | TUT-01・TUT-05 | TUT-07の暫定経路で遭遇待ちを通さず夜釣り→帰還→最終ラジオで完了する　TUT-01の完成経路は未実装 |
 | ノルマ・夜の掟・強化 | TUT-03・RULE-01・UPG-01 | 読んだTutorialControllerにこの順序の接続はない　別モジュールを含む全実装状況は未確認 |
 | 時間・日付 | TIME-01〜TIME-03 | 9-2dで累積秒からの時刻・日・週・時間帯の更新口を統一　朝の業務処理と保存は残作業 |
 | 状態の共有 | STATE-01 | GameProgressとInventoryのRoot登録あり　通貨・取引の一体更新は今回監査していない |
@@ -1612,3 +1731,13 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 対象集合SHA-256: `ccd8cbcdcdb718a5dbdb41ffbfb9849806b23c3a8c98534ba6675b9e7314fcf9`
 9-8より前の本文SHA-256（改行LF・UTF-8）: `89c33c607d1e39f49193b7ae8c71e8c9ef3d1aa3ee919ba22d6f1fa98db428ba`
 独立レビューは未実施　実Prefabの境界検証、実シーンのキー操作と画面確認、および既存未コミット変更との作業境界を9-2yに記録した
+
+【毎朝のラジオ開始・期限朝結果UIの文書QA】2026-12-03 JST、9-2zの26ファイルの生バイトSHA-256と件数を記録した
+対象集合SHA-256: `cd4b0f9bfef62899cbef57f49341e76fe3b7ff8fa088b233da7ac74559f87e60`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `590e0872029dd99ab894ae74324fc747d3723f1ee718f529ae570ee2c2547981`
+独立レビューは未実施　自動入力の初回不合格、設定漏れと再検証、ツール要求のタイムアウト、未確認範囲を9-2zに記録した
+
+【ノルマ判定ラジオ会話・GAME OVERの文書QA】2026-12-03 JST、9-2aaの10ファイルの生バイトSHA-256と件数を照合した
+対象集合SHA-256: `20135dbe62625411359e9e8e9363a32cc2d72d7aa7495f8949245345f79dffd9`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `513f32b7be4545ff96f2d60c4b0c9cf1894a3451bf0bb040966c6e1a1a08c7f4`
+独立レビューは未実施　初期化例外・再生状態の切替による不合格と再実行、話者名の修正、ツール制約と未確認範囲を9-2aaへ記録した

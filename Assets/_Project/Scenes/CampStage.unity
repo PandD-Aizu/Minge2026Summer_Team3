@@ -4751,20 +4751,28 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 2576805471629690921}
     - target: {fileID: 7684771340877288111, guid: 68926b496fbfe2740a58a97c08b54b05, type: 3}
+      propertyPath: _morningDialogue
+      value: 
+      objectReference: {fileID: 11400000, guid: 1c095d6fed3ec614abb0aaa22b4934f7, type: 2}
+    - target: {fileID: 7684771340877288111, guid: 68926b496fbfe2740a58a97c08b54b05, type: 3}
       propertyPath: _conversationCamera
       value: 
       objectReference: {fileID: 1958967043}
     - target: {fileID: 7684771340877288111, guid: 68926b496fbfe2740a58a97c08b54b05, type: 3}
+      propertyPath: _startsMorningClock
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7684771340877288111, guid: 68926b496fbfe2740a58a97c08b54b05, type: 3}
       propertyPath: _eventDialogues.Array.size
-      value: 3
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 7684771340877288111, guid: 68926b496fbfe2740a58a97c08b54b05, type: 3}
       propertyPath: _eventDialogues.Array.data[3]._dialogue
       value: 
-      objectReference: {fileID: 11400000, guid: 98af5d3fc2c245dc8da1fd726bd9c12e, type: 2}
+      objectReference: {fileID: 11400000, guid: 1679fbc780768b348b8d496245ff095e, type: 2}
     - target: {fileID: 7684771340877288111, guid: 68926b496fbfe2740a58a97c08b54b05, type: 3}
       propertyPath: _eventDialogues.Array.data[3]._requiredStoryFlag
-      value: 1
+      value: -1
       objectReference: {fileID: 0}
     - target: {fileID: 7684771340877288111, guid: 68926b496fbfe2740a58a97c08b54b05, type: 3}
       propertyPath: _eventDialogues.Array.data[3]._storyFlagOnComplete
@@ -4772,7 +4780,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7684771340877288111, guid: 68926b496fbfe2740a58a97c08b54b05, type: 3}
       propertyPath: _eventDialogues.Array.data[3]._requiredTutorialStep
-      value: 5
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 7684771340877288111, guid: 68926b496fbfe2740a58a97c08b54b05, type: 3}
       propertyPath: _eventDialogues.Array.data[3]._advanceTutorialOnComplete
@@ -6921,6 +6929,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 702434514179630928, guid: 817f6e13999a0fb498339ce26d7d661e, type: 3}
   m_PrefabInstance: {fileID: 806029388}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &815035328 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 975841026251211428, guid: 2d9dedb6bd61f984da717560c6a52428, type: 3}
+  m_PrefabInstance: {fileID: 729963379}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 233946937db2403419fdcd8cf3e64c84, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SceneLoadServices.SceneTransitionTrigger
 --- !u!1 &821176057
 GameObject:
   m_ObjectHideFlags: 0
@@ -8722,6 +8741,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2778652990258394822, guid: 2d9dedb6bd61f984da717560c6a52428, type: 3}
   m_PrefabInstance: {fileID: 1065671431}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1065671434 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 975841026251211428, guid: 2d9dedb6bd61f984da717560c6a52428, type: 3}
+  m_PrefabInstance: {fileID: 1065671431}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 233946937db2403419fdcd8cf3e64c84, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SceneLoadServices.SceneTransitionTrigger
 --- !u!1001 &1067420909
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15915,6 +15945,10 @@ MonoBehaviour:
   _captureReturnDialogue: {fileID: 11400000, guid: b454f49e420585344856fe35fc5e4533, type: 2}
   _triggers:
   - {fileID: 1586639471}
+  _morningGatedExits:
+  - {fileID: 1065671434}
+  - {fileID: 815035328}
+  _morningReminder: {fileID: 11400000, guid: 48122c1ff24879543a372c25d37282ca, type: 2}
   _radioTalkingAnimation: {fileID: 1166581092}
   _startupCamera: {fileID: 1958967043}
   _tutorialGuideController: {fileID: 1230366780}

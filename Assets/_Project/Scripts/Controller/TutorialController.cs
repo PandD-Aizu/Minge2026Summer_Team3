@@ -91,12 +91,13 @@ namespace Controller
             return changed;
         }
 
-        /// <summary>釣り場に到着したことを通知し、夜釣りなら上位存在との遭遇段階へ進める</summary>
+        /// <summary>釣り場への到着を通知し、夜釣りなら釣果待ちへ進める</summary>
         /// <returns>チュートリアルが進んだ場合はtrue</returns>
         /// <example>FishingStage開始時のPresenterやSensorから呼ぶ</example>
         public bool NotifyEnteredFishingStage()
         {
-            return TryAdvance(TutorialStep.GoNightFishing, TutorialStep.SeeUpperBeing);
+            // 未接続の上位存在との遭遇待ちは一旦通さず、実際の釣果を受け付ける
+            return TryAdvance(TutorialStep.GoNightFishing, TutorialStep.CatchNightFish);
         }
 
         /// <summary>魚が釣れたことを通知し、昼と夜で次の段階へ進める</summary>
@@ -192,12 +193,12 @@ namespace Controller
             _stepChanged.OnNext(next);
         }
 
-        /// <summary>案内中は時計を止め、夜釣り開始から帰還までと完了後は自分の停止要求を解除する</summary>
+        /// <summary>最初のラジオ確認前だけ時計を止め、以後の毎朝の開始はDayStartControllerへ委ねる</summary>
         /// <example>初期化時とSetStepから呼び、他の会話や画面の停止要求は維持する</example>
         private void UpdateClockPause()
         {
-            // 夜の釣果確定後も時間を進め、会話など他の所有者の停止要求は維持する
-            if (IsCompleted || CurrentStep is TutorialStep.CatchNightFish or TutorialStep.ReturnFromNightFishing)
+            // 会話そのものの停止や毎朝のラジオ待ちは、それぞれの所有者が管理する
+            if (CurrentStep != TutorialStep.TalkToRadioFirst)
             {
                 _clockPause?.Dispose();
                 _clockPause = null;

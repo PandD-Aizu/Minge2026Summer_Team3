@@ -7,6 +7,27 @@ using UnityEngine;
 
 namespace Quota
 {
+    /// <summary>期限到達時点のノルマ判定を表示用に固定した結果</summary>
+    public readonly struct QuotaResult
+    {
+        public string Goal { get; }
+        public int Current { get; }
+        public int Target { get; }
+        public bool Succeeded => Current >= Target;
+
+        /// <summary>判定時点の目標と数量を保持する</summary>
+        /// <param name="goal">達成目標の説明</param>
+        /// <param name="current">期限時点の達成数</param>
+        /// <param name="target">目標数量</param>
+        /// <example>期限判定から結果UIへ通知する</example>
+        public QuotaResult(string goal, int current, int target)
+        {
+            Goal = goal;
+            Current = current;
+            Target = target;
+        }
+    }
+
     public class QuotaPresenter : IInitializable, IDisposable
     {
         private readonly TutorialController _tutorialController;
@@ -22,6 +43,9 @@ namespace Quota
         public double DeadlineSeconds => _deadlineSeconds;
         private bool _isJudged;
         private bool _isGameOver;
+        private bool _awaitingResult;
+        private readonly Subject<QuotaResult> _results = new();
+        public Observable<QuotaResult> Results => _results;
 
         private IDisposable _tutorialSubscription;
         private IDisposable _gameTimeSubscription;
@@ -78,6 +102,9 @@ namespace Quota
         }
 
 
+        /// <summary>期限の朝7時を迎えたときだけ判定を固定し、結果UIへ一度通知する</summary>
+        /// <param name="seconds">更新後の累積ゲーム秒数</param>
+        /// <example>焚火で期限をまたいだ場合も同じ処理で判定する</example>
         private void CheckMorningDeadline(float seconds)
         {
             if (_currentQuota.Value == null || _isJudged || seconds < _deadlineSeconds) return;
@@ -89,14 +116,20 @@ namespace Quota
                 ? $"[Quota] GameOver: ノルマ未達成 ({_quotaService.Progress}/{_currentQuota.Value.QuotaAmount})"
                 : $"[Quota] 継続可能: ノルマ達成 ({_quotaService.Progress}/{_currentQuota.Value.QuotaAmount})");
 
-            if (_isGameOver)
-            {
-                // GameOverの処理を呼ぶ
-            }
-            else
-            {
-                ShowOrdinalQuota(_gameProgress.CurrentWeek.CurrentValue);
-            }
+            // 次のノルマへ置き換える前に、期限時点の結果を読めるようにする
+            _awaitingResult = true;
+            _quotaView.Hide();
+            _results.OnNext(new QuotaResult(_currentQuota.Value.QuotaExplain,
+                _quotaService.Progress, _currentQuota.Value.QuotaAmount));
+        }
+
+        /// <summary>結果を確認した後、達成していれば次の本編ノルマを発行する</summary>
+        /// <example>結果UIを閉じて入力所有権を返した後に呼ぶ</example>
+        public void AcknowledgeResult()
+        {
+            if (!_awaitingResult) return;
+            _awaitingResult = false;
+            if (!_isGameOver) ShowOrdinalQuota(_gameProgress.CurrentWeek.CurrentValue);
         }
 
 
@@ -107,7 +140,7 @@ namespace Quota
             {
                 ShowTutorialNightQuota();
             }
-            else if (step == TutorialStep.Completed && !_isGameOver)
+            else if (step == TutorialStep.Completed && !_isGameOver && !_awaitingResult)
             {
                 ShowOrdinalQuota(_gameProgress.CurrentWeek.CurrentValue);
             }
@@ -182,6 +215,7 @@ namespace Quota
             _tutorialSubscription?.Dispose();
             _gameTimeSubscription?.Dispose();
             _quotaProgressSubscription?.Dispose();
+            _results.Dispose();
             _fishCaughtSubscription?.Dispose();
         }
 

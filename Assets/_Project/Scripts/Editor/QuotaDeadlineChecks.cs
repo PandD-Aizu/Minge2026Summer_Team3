@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using _Project.Scripts.Core;
 using Controller;
 using Quota;
+using R3;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -30,10 +31,14 @@ public static class QuotaDeadlineChecks
             fixture.Progress.AdvanceGameTimeHours(4);
             fixture.Progress.AdvanceGameTimeSeconds(3 * 3600 - 1);
             Check(fixture.Logs.Count == 0, "翌朝7時より前に判定した");
+            Check(fixture.Results.Count == 0, "期限前に結果UIを通知した");
             fixture.Progress.AdvanceGameTimeSeconds(1);
             Check(fixture.Logs.Count == 1 && fixture.Logs[0].Contains("GameOver"), "未達の翌朝にGameOver判定がない");
+            Check(fixture.Results.Count == 1 && !fixture.Results[0].Succeeded,
+                "未達結果を一度だけUIへ通知できない");
             fixture.Progress.AdvanceGameTimeByHours(48);
             Check(fixture.Logs.Count == 1, "判定を繰り返した");
+            Check(fixture.Results.Count == 1, "同じ期限の結果UIを繰り返し通知した");
         }
 
         using (var fixture = new Fixture())
@@ -43,6 +48,9 @@ public static class QuotaDeadlineChecks
             fixture.Progress.AdvanceGameTimeHours(7);
             Check(fixture.Logs.Count == 1 && fixture.Logs[0].Contains("継続可能"), "目標数ちょうどで達成にならない");
             Check(fixture.Service.Progress == 1, "判定後に進捗をリセットした");
+            Check(fixture.Results.Count == 1 && fixture.Results[0].Succeeded
+                && fixture.Results[0].Current == 1 && fixture.Results[0].Target == 1,
+                "達成結果に期限時点の数量を保持できない");
         }
 
         using (var fixture = new Fixture())
@@ -96,10 +104,12 @@ public static class QuotaDeadlineChecks
         public readonly GameProgress Progress = new();
         public readonly QuotaService Service = new();
         public readonly List<string> Logs = new();
+        public readonly List<QuotaResult> Results = new();
         public readonly QuotaPresenter Presenter;
         private readonly TutorialController _tutorial;
         private readonly QuotaView _view;
         private readonly QuotaData[] _data;
+        private readonly IDisposable _resultSubscription;
 
         /// <summary>保存済みデータを変更せず、検証用Presenterを初期化する</summary>
         /// <example>using var fixture = new Fixture()</example>
@@ -112,6 +122,7 @@ public static class QuotaDeadlineChecks
                 | System.Reflection.BindingFlags.NonPublic).Invoke(_view, null);
             _data = new[] { CreateQuota(1), CreateQuota(2), CreateQuota(3) };
             Presenter = new QuotaPresenter(_tutorial, _view, Service, _data, Progress);
+            _resultSubscription = Presenter.Results.Subscribe(result => Results.Add(result));
             Application.logMessageReceived += CaptureLog;
             Presenter.Initialize();
         }
@@ -134,14 +145,17 @@ public static class QuotaDeadlineChecks
         {
             StartNightQuota();
             _tutorial.NotifyEnteredFishingStage();
-            _tutorial.NotifyUpperBeingSeen();
             Progress.RecordFishCaught(1);
             _tutorial.NotifyFishCaught();
             _tutorial.NotifyReturnedToCollection();
             _tutorial.NotifyRadioInteracted();
-            Check(Logs.Count == 1 && Logs[0].Contains("継続可能") && Service.Progress == 0,
-                "本編開始朝に練習ノルマの判定前に進捗がリセットされた");
+            Check(Logs.Count == 1 && Logs[0].Contains("継続可能") && Service.Progress == 1,
+                "結果を確認する前に練習ノルマの進捗がリセットされた");
+            Presenter.AcknowledgeResult();
+            Check(Service.Progress == 0 && Presenter.CurrentQuota.Value == _data[1],
+                "結果の確認後に本編1週目のノルマへ進めない");
             Logs.Clear();
+            Results.Clear();
         }
 
         /// <summary>目標数を設定した一時的なSOを作成する</summary>
@@ -172,6 +186,7 @@ public static class QuotaDeadlineChecks
         public void Dispose()
         {
             Presenter.Dispose();
+            _resultSubscription.Dispose();
             Application.logMessageReceived -= CaptureLog;
             _tutorial.Dispose();
             Progress.Dispose();

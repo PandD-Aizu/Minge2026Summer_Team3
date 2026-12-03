@@ -23,6 +23,7 @@ namespace LifetimeScopes
         private AsyncOperationHandle<EconomyAssets> _economyHandle;
         [SerializeField] private GameOverView _gameOverPrefab;
         [SerializeField] private QuotaView _quotaPrefab;
+        [SerializeField] private QuotaResultView _quotaResultPrefab;
         [Tooltip("0番はチュートリアル、1番以降は本編の週番号に対応するノルマ")]
         [SerializeField] private QuotaData[] _quotaData;
 
@@ -44,14 +45,20 @@ namespace LifetimeScopes
             builder.Register<GameProgress>(Lifetime.Singleton);
             builder.Register<ClockController>(Lifetime.Singleton);
             builder.Register<TutorialController>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<DayStartController>().AsSelf();
 
             // ノルマの表示と進捗を釣り場と拠点で共有する
             if (_quotaPrefab != null)
             {
                 builder.RegisterComponentInNewPrefab(_quotaPrefab, Lifetime.Singleton).UnderTransform(transform);
                 builder.RegisterInstance(_quotaData);
-                builder.RegisterEntryPoint<Quota.QuotaPresenter>();
+                builder.RegisterEntryPoint<Quota.QuotaPresenter>().AsSelf();
                 builder.Register<QuotaService>(Lifetime.Singleton);
+                if (_quotaResultPrefab != null)
+                {
+                    builder.RegisterComponentInNewPrefab(_quotaResultPrefab, Lifetime.Singleton).UnderTransform(transform);
+                    builder.RegisterBuildCallback(resolver => resolver.Resolve<QuotaResultView>());
+                }
             }
 
             // ゲーム内時計をすすめる

@@ -22,6 +22,9 @@ namespace LifetimeScopes
         [SerializeField]
         private DialogueTrigger[] _triggers =
             System.Array.Empty<DialogueTrigger>();
+        [SerializeField] private SceneLoadServices.SceneTransitionTrigger[] _morningGatedExits =
+            System.Array.Empty<SceneLoadServices.SceneTransitionTrigger>();
+        [SerializeField] private DialogueData _morningReminder;
 
         [SerializeField] private RadioTalkingAnimation _radioTalkingAnimation;
 
@@ -66,6 +69,14 @@ namespace LifetimeScopes
                 }
                 if (_radioTalkingAnimation != null)
                     _radioTalkingAnimation.ConfigureSignal(_playerInputReader.transform, HasRadioEvent);
+
+                if (_morningGatedExits.Length > 0)
+                {
+                    var dayStart = container.Resolve<Controller.DayStartController>();
+                    var dialogue = container.Resolve<GameplayDialogueController>();
+                    foreach (var exit in _morningGatedExits)
+                        if (exit != null) exit.ConfigureMorningRadioGate(dayStart, dialogue, _morningReminder);
+                }
             });
         }
 
