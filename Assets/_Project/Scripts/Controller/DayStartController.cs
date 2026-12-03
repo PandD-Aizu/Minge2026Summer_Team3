@@ -18,6 +18,21 @@ namespace Controller
         public int MorningId => (int)Math.Floor((_progress.GameSeconds.CurrentValue - 7d * 3600d) / 86400d);
         public bool NeedsMorningRadio => _startedMorning != MorningId;
 
+        /// <summary>保存点で確認済みだった朝の番号を返す</summary>
+        /// <returns>未確認の初期状態はint.MinValue</returns>
+        /// <example>夜釣りの保存点へ記録する</example>
+        public int CaptureConfirmedMorning() => _startedMorning;
+
+        /// <summary>時計を戻した後、ラジオの確認状態と自分の停止要求を復元する</summary>
+        /// <param name="morningId">保存点で確認済みだった朝の番号</param>
+        /// <example>GameProgressの復元後に呼ぶ</example>
+        public void RestoreConfirmedMorning(int morningId)
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(DayStartController));
+            _startedMorning = morningId;
+            UpdatePause();
+        }
+
         /// <summary>シーン間で共有する進行と時計停止の管理先を受け取る</summary>
         /// <param name="progress">朝の到来を判定する累積ゲーム秒数</param>
         /// <param name="clock">ラジオ待ちの停止要求の登録先</param>

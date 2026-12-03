@@ -9,6 +9,22 @@ namespace InventoryData
     /// <summary>所持品と残高を同一スナップショットで保存する</summary>
     public class Inventory
     {
+        /// <summary>夜釣り開始時の所持数・所持金・強化段階を独立したコピーで保持する</summary>
+        public sealed class Snapshot
+        {
+            internal readonly Dictionary<int, int> Items;
+            internal readonly Dictionary<int, int> Levels;
+            internal readonly int Balance;
+
+            /// <summary>現在の辞書をコピーし、後の釣果や取引から保存点を分離する</summary>
+            internal Snapshot(Dictionary<int, int> items, Dictionary<int, int> levels, int balance)
+            {
+                Items = new Dictionary<int, int>(items);
+                Levels = new Dictionary<int, int>(levels);
+                Balance = balance;
+            }
+        }
+
         private Dictionary<int, int> _items = new();
         // 強化はアイテム所持数と分離し、残高と同じスナップショットで保存する
         private Dictionary<int, int> _upgradeLevels = new();
@@ -20,6 +36,23 @@ namespace InventoryData
         /// <summary>保存先を持たない検証用の所持品を作る</summary>
         /// <example>new Inventory()でメモリ上だけの検証を行う</example>
         public Inventory() { }
+
+        /// <summary>再挑戦で戻す所持品・所持金・強化の保存点を作る</summary>
+        /// <returns>現在の状態をコピーした保存点</returns>
+        /// <example>夜釣りへ出発する段階で一度だけ呼ぶ</example>
+        public Snapshot CreateSnapshot() => new(_items, _upgradeLevels, Balance);
+
+        /// <summary>保存成功を確認してから保存点の所持品・所持金・強化へ戻す</summary>
+        /// <param name="snapshot">同じセッションで取得した保存点</param>
+        /// <param name="error">復元に失敗した理由</param>
+        /// <returns>ファイルとメモリの両方へ復元できた場合はtrue</returns>
+        /// <example>再挑戦時にTryRestoreSnapshot(checkpoint, out error)を呼ぶ</example>
+        public bool TryRestoreSnapshot(Snapshot snapshot, out string error)
+        {
+            if (snapshot == null) { error = "夜釣りの保存点がない"; return false; }
+            return TryCommit(new Dictionary<int, int>(snapshot.Items), snapshot.Balance,
+                new Dictionary<int, int>(snapshot.Levels), out error);
+        }
 
         /// <summary>既存セーブから所持品と残高を復元する</summary>
         /// <param name="save">共有するセーブサービス</param>

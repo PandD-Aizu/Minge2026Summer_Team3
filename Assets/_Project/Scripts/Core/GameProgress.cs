@@ -6,6 +6,26 @@ namespace _Project.Scripts.Core
 {
     public class GameProgress : IDisposable
     {
+        /// <summary>時計・本編開始日・進行フラグ・最後の釣果と帰還予約を保持する</summary>
+        public sealed class Snapshot
+        {
+            internal readonly float Seconds;
+            internal readonly int? MainStartDay;
+            internal readonly StoryFlag[] Flags;
+            internal readonly int? LastFish;
+            internal readonly bool CaptureReturnPending;
+
+            /// <summary>進行の値とコピー済みフラグを保存点として保持する</summary>
+            internal Snapshot(float seconds, int? mainStartDay, StoryFlag[] flags, int? lastFish, bool captureReturnPending)
+            {
+                Seconds = seconds;
+                MainStartDay = mainStartDay;
+                Flags = flags;
+                LastFish = lastFish;
+                CaptureReturnPending = captureReturnPending;
+            }
+        }
+
         private const float SecondsPerHour = 3600f;
         private const float SecondsPerDay = 24f * SecondsPerHour;
 
@@ -69,6 +89,37 @@ namespace _Project.Scripts.Core
 
         private readonly HashSet<StoryFlag> storyFlags = new();
         private bool _captureReturnPending;
+
+        /// <summary>夜釣りへ戻す進行状態をコピーする</summary>
+        /// <returns>後のフラグ追加に影響されない保存点</returns>
+        /// <example>初回のGoNightFishingで一度だけ呼ぶ</example>
+        public Snapshot CreateSnapshot()
+        {
+            if (_isDisposed) throw new ObjectDisposedException(nameof(GameProgress));
+            var flags = new StoryFlag[storyFlags.Count];
+            storyFlags.CopyTo(flags);
+            return new Snapshot(_gameSeconds.Value, _mainGameStartDay.Value, flags,
+                LastCaughtFishId, _captureReturnPending);
+        }
+
+        /// <summary>再挑戦の保存点へ時計と進行を戻し、照明などへ時間帯を通知する</summary>
+        /// <param name="snapshot">CreateSnapshotで取得した保存点</param>
+        /// <example>通常の時間加算と区別して、再挑戦時だけ呼ぶ</example>
+        public void RestoreSnapshot(Snapshot snapshot)
+        {
+            if (_isDisposed) throw new ObjectDisposedException(nameof(GameProgress));
+            if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+            TimeOfDay previous = CurrentTimeOfDay;
+
+            // 判定先が復元後のフラグと本編開始日を読める順序で更新する
+            storyFlags.Clear();
+            foreach (var flag in snapshot.Flags) storyFlags.Add(flag);
+            LastCaughtFishId = snapshot.LastFish;
+            _captureReturnPending = snapshot.CaptureReturnPending;
+            _mainGameStartDay.Value = snapshot.MainStartDay;
+            _gameSeconds.Value = snapshot.Seconds;
+            if (previous != CurrentTimeOfDay) _timeOfDayChanged.OnNext(CurrentTimeOfDay);
+        }
 
 
         /// <summary>有限かつ非負のゲーム内経過秒数だけ進め、日時更新後に変更先の時間帯を通知する</summary>

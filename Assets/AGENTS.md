@@ -461,10 +461,12 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 | QUOTA-01 | 部分確定 | TUT-03の時点でノルマを提示する　数量・期限・納品方法・未達成時の結果はTBD-01 |
 | QUOTA-02 | 暫定 | 売却・調合とノルマ納品は別操作とする　納品契約を確定するまでは売買成功通知でノルマを達成させない |
 | QUOTA-03 | 確定 | ノルマ発表は中央の拡大表示でJキー入力を待ち、次の押下で中央表示を消して右上へ通常サイズで表示する　時間経過による自動縮小・移動は行わない　発表に使ったJキーの長押しでは確認済みにしない |
-| QUOTA-04 | 部分確定 | ノルマ期限の朝7:00だけ判定を固定して暗転し、QUOTA-05のラジオDialogueへ進む　練習ノルマは翌朝、本編は7日後の朝を期限とする　達成時は会話後に数量をmessage_window上へ表示し、Jまたは確認ボタンで閉じて次の設定済みノルマを発行する　再挑戦やタイトルへ戻る導線は未確定 |
-| QUOTA-05 | 確定 | 暗転完了後はラジオのDialogueだけを出し「ノルマの確認をしようネ」から開始する　達成なら「ノルマクリアだネ、おめでとう」→「本当によかった、よかった」→結果画面へ進む　未達成なら「..............」→「ノルマ失敗だヨ.....」→「.....本当に残念だ...」→「..............」→壊れた最後の台詞→GAME OVERへ進み、通常操作と時間を停止したままにする　台詞は既存Dialogueと同じくJで送る |
+| QUOTA-04 | 部分確定 | ノルマ期限の朝7:00だけ判定を固定して暗転し、QUOTA-05のラジオDialogueへ進む　練習ノルマは翌朝、本編は7日後の朝を期限とする　達成時は会話後に数量をmessage_window上へ表示し、Jまたは確認ボタンで閉じて次の設定済みノルマを発行する　再挑戦はQUOTA-06、タイトルへ戻る導線は未確定 |
+| QUOTA-05 | 確定 | 暗転完了後はラジオのDialogueだけを出し「ノルマの確認をしようネ」から開始する　達成なら「ノルマクリアだネ、おめでとう」→「本当によかった、よかった」→結果画面へ進む　未達成なら「..............」→「ノルマ失敗だヨ.....」→「.....本当に残念だ...」→「..............」→壊れた最後の台詞→GAME OVERへ進む　台詞は既存Dialogueと同じくJで送り、GAME OVERから再開するまでは時間とゲーム操作を止める |
+| QUOTA-06 | 確定 | ノルマ失敗のGAME OVER後は、チュートリアルで最初に夜釣りへ出発できるGoNightFishingに入った時点へ戻す　その時点の魚・所持金・強化・時計・フラグ・ラジオ確認・消耗品効果・設置記録を復元し、練習ノルマを発行し直して夜の釣り場を読み込む　保存点は同じPlayセッション内で一度だけ記録し、再挑戦では上書きしない　GAME OVER表示は暫定2秒、復元の保存に失敗した場合は進行を変えず、読み込み失敗時も操作停止を維持して確認から再試行する |
 
 2026-12-03 JSTの追加依頼によりQUOTA-05を採用した　最後の台詞は「本当二残念,ザンね.んダ」を字形・位置・色の乱れで表し、フォントにない結合文字による欠字を避ける
+同日の「夜釣りへ戻し、釣った魚や強化もそこまで戻す」という依頼によりQUOTA-06を追加した　音量設定と会話の表示履歴は現在値を維持し、セーブファイル全体を過去の内容へ置き換えない
 
 #### 8-5a. 強化と調合の実装契約（2026-11-12 JST）
 
@@ -1581,6 +1583,63 @@ stage・commit・pushは行っていない
 
 対象10ファイルの集合SHA-256: `20135dbe62625411359e9e8e9363a32cc2d72d7aa7495f8949245345f79dffd9`
 
+#### 9-2ab. GAME OVERからチュートリアル夜釣りへの状態復元（QUOTA-06）
+
+【依頼と保存点】2026-12-03 JSTのユーザー依頼により、ノルマ失敗後に最初の夜釣りへ戻し、魚や強化もその時点まで戻す処理を追加した
+TutorialRetryControllerが初回のGoNightFishingを監視し、そのPlayセッションで一度だけ保存点をコピーする
+再挑戦では保存点を更新しないため、本編の失敗や繰り返しの失敗も同じ夜釣り開始時点へ戻る
+保存点以前の所持品と強化は維持し、それ以後の釣果・支出・購入・使用を巻き戻す
+
+【実装】Inventoryは所持数・残高・強化段階をコピーし、既存TryCommitでファイル保存が成功してからメモリへ復元する
+音量と会話表示履歴は最新値を維持し、実セーブ全体の削除や置換で初期化しない
+GameProgressは累積秒・本編開始日・事実フラグ・最後の魚・捕獲帰還予約を戻す　通常の時刻加算の負数拒否は維持し、巻き戻し専用APIを分けた
+DayStartControllerは確認済みの朝を、ConsumableEffectsは松明の残り秒と気配消し期限を、StagePlacementsは再読み込みで生成する設置記録を戻す
+TutorialControllerは夜釣り出発へ戻して通知し、QuotaPresenterは前回の未達成と確認待ちを解除して練習ノルマを再発行する
+
+QuotaResultViewはGAME OVERを約2秒間表示した後、停止を保持して保存点へ戻し、FishingStageを読み込む
+釣り場の生成後にPlayer入力・通常のtimeScale・自分の時計停止と所有権を復元する　失敗時のMiniGame入力を持ち越さない
+復元の保存失敗では進行を変更せず、読み込み失敗でも操作を再開せず確認ボタンかJで再試行する
+読み込み中の二重起動と、無効化済みの古い画面の継続処理も拒否する
+Root Prefabのシーン参照へ既存のFishingStage GUIDをEditor APIで保存した
+
+【検証】
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | 対象Editorでcompleted・failed=false・errorsなしを確認 |
+| 独立データ | TutorialRetryChecks.Runが合格　夜釣り前の拒否、魚・所持金・強化・Day 0・フラグ・ラジオ・薬の効果の復元、他所有者の停止保持、再復元、再挑戦後の達成と本編ノルマ発行、保存失敗時の状態維持、音量と会話履歴保持を確認 |
+| 非同期 | TutorialRetryChecks.RunAsyncが合格　読み込み中の二重起動拒否、読み込み失敗の通知、再試行成功を確認 |
+| 既存回帰 | GameTimeChecks・QuotaDeadlineChecks・ClockControllerChecksが合格　通常の時刻更新と期限判定・毎朝の停止の境界を維持 |
+| 実シーン | RootのSaveServiceをPlay開始前から検証用一時ファイルへ差し替えて実行　失敗Dialogue→GAME OVER約2秒→FishingStageの自動再読み込み→CatchNightFishを確認　Day 0の夜、魚・残高・強化・保存ファイル・薬・設置記録・フラグを保存点へ戻し、新しい主人公の能力・Player入力・通常速度・練習ノルマ・確認後の操作再開を確認　2回続けた再挑戦も合格 |
+| 実セーブ保護 | Play検証の最初にRootの保存サービスが検証専用インスタンスであることをassertし、普段の保存先へ書き込む前に拒否できるようにした　停止後は差し替えと一時ファイルを後始末し、入力設定も通常値へ復元した |
+| 初回不合格と修正 | 再開先をFishingStageという文字列で渡した初回検証は、Addressablesの登録名がFisshingStageのためInvalidKeyExceptionとなった　既存出口と同じGUID方式へ修正して実Rootの再挑戦検証を再実行し合格　登録名自体は変更していない |
+| ツール | 初回の長い要求はCLIの既定30秒でタイムアウトしたため、失敗時の即時検出とコマンドの待機設定を修正した　Prefab設定要求のMain thread operation timed out after 5000ms後は、保存済みGUIDを差分で照合した |
+| 最終Console | 修正後の実シーン検証で製品例外はなし　最終サンプルのcompilationFailed=false・consoleErrors=0・consoleWarnings=4　Console消去は行っていない |
+| 作業境界 | Temp/restore/TutorialNightRetryへ変更前の対象を退避　Sceneは保存変更せず、Root Prefabの再開先だけをEditorで保存した　stage・commit・pushなし　最終は通常のEdit Modeへ戻した |
+| 限界 | 保存点自体をアプリ終了後にも読み込める永続チェックポイントとして保存する機能は追加していない　変更前に記録がなかった過去状態の復元、実機ビルド、敵の捕獲帰還経路の変更は対象外　実シーン検証の釣果や強化購入は公開APIで操作し、ミニゲーム全入力は再検証していない |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | d13df5daec601244fbcff787c920907e11e06df8ca67aaa5a387d7133f121db5 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/DayStartController.cs | b8791dd14e5253070c0901ffc9443822ad3f1822c6497cd7aa201254480b4b0c | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialController.cs | 65ea30e305d338c6ec14432032959184df9179ee92de8efbc647e59135e58400 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialRetryController.cs | 14237527db838616af0c95f42670f8b21a252e0cfb9cf3ef111fe1639768afda | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialRetryController.cs.meta | 58dfab5fd12d9fa144b890433a628d77eabad4727a1d2a42485e57184c6d5be6 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | dab3affbd3f61c8fd90608ef044d4762f9ce9be75b25ae0cb7392ac1107cfeab | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Editor/TutorialRetryChecks.cs | 71dc604cf2a7fa3be2025592d69df204ea7a3cc731229c9e1865a95793e9cb4c | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Editor/TutorialRetryChecks.cs.meta | 1cb9e4f943c48812fe73be420f3a102ff8c8d4468c27ab99df374d4c7a374333 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs | 1c85093685ec3e531628b94451b1a9c5534bda67227b5fe1c2ba88e3039ccd0c | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 分析済 |
+| Assets/_Project/Scripts/Inventory/ConsumableEffects.cs | 72905cfcc3d07e718fced987111f4aac97d6e158115ea252efa7e7fbd67b34d5 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Inventory/Inventory.cs | 922e66b44784eca6d53b5aa8bfed95d287def5af2283bcd5c00ac2741fa2b8fa | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Inventory/StagePlacements.cs | f0335dbd04026c1ccb61509c39863b201312ead6aca1c9e932e00e1f987661e6 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs | 60be56de50429f221bb63e92c1246dcc1ebdad93d0fb473486dde56a95f75a11 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Quota/QuotaPresenter.cs | 97879a15bf5084eb61bac126fa9a615f6a09f421b10a2bc0b5129476fdeb88e6 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/SceneLoadServices/SceneLoadService.cs | d1ac3b2cb78bb01d8a3a9b71e983ddaf44bcca39fe73aa83c31d932824b50d8d | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 分析済 |
+| Assets/_Project/Scripts/SceneLoadServices/SceneReference.cs | 2fba57262e459c8600294501ff5cb13f3ef2a6b0e8ed326a46b9c0d8f068a36e | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 分析済 |
+| Assets/_Project/Scripts/View/QuotaResultView.cs | 820857a7cda978c7786d5bd01fe8a9b2d0ef4ca68dcb954778710410da24efe1 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+
+対象17ファイルの集合SHA-256: `a0d59597b0bcc30fb36231ff36b29cfc30e7d2f7a5ba589b0d7c0b6514478393`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -1741,3 +1800,8 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 対象集合SHA-256: `20135dbe62625411359e9e8e9363a32cc2d72d7aa7495f8949245345f79dffd9`
 9-8より前の本文SHA-256（改行LF・UTF-8）: `513f32b7be4545ff96f2d60c4b0c9cf1894a3451bf0bb040966c6e1a1a08c7f4`
 独立レビューは未実施　初期化例外・再生状態の切替による不合格と再実行、話者名の修正、ツール制約と未確認範囲を9-2aaへ記録した
+
+【夜釣りの保存点への再挑戦の文書QA】2026-12-03 JST、9-2abの17ファイルの生バイトSHA-256と対象集合を照合した
+対象集合SHA-256: `a0d59597b0bcc30fb36231ff36b29cfc30e7d2f7a5ba589b0d7c0b6514478393`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `6f3e8b1a304042970c855704b2806c6ca1eaa5e4702e2f319016c6dd36416b7f`
+独立レビューは未実施　登録名不一致の初回不合格とGUID修正、再試行、実セーブの隔離、セッション内の保存点という範囲を9-2abへ記録した

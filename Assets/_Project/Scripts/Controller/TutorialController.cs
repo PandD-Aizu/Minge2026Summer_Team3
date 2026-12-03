@@ -18,6 +18,18 @@ namespace Controller
         public bool IsFirstFishingPending => !_gameProgress.HasStoryFlag(StoryFlag.FirstFishingCompleted);
         public bool IsFirstCollectionAccessed { get; private set; }
 
+        /// <summary>保存点の集荷所案内状態を戻し、夜釣りの出発と練習ノルマをやり直す</summary>
+        /// <param name="collectionAccessed">保存点で集荷所へアクセス済みだったか</param>
+        /// <example>進行データの復元後、釣り場を読み込む前に呼ぶ</example>
+        public void RestoreNightFishing(bool collectionAccessed)
+        {
+            IsFirstCollectionAccessed = collectionAccessed;
+            CurrentStep = TutorialStep.GoNightFishing;
+            UpdateClockPause();
+            // 読み込みの再試行でも練習ノルマを発行し直すため、同じ段階でも通知する
+            _stepChanged.OnNext(CurrentStep);
+        }
+
         /// <summary>初回釣果後に集荷所へアクセスしたことを記録し、帰還ナビを終了する</summary>
         /// <example>集荷所の操作入力を受け取ったときに呼ぶ</example>
         public void NotifyCollectionAccessed()

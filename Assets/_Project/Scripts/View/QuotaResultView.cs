@@ -27,6 +27,7 @@ namespace Quota
         [SerializeField] private DialogueData _failureDialogue;
         [SerializeField] private GameObject _gameOverWindow;
         [SerializeField, Min(0f)] private float _fadeDuration = 0.35f;
+        [SerializeField, Min(0f)] private float _retryDelay = 2f;
         private QuotaPresenter _quota;
         private ClockController _clock;
         private Input.MenuInputService _menu;
@@ -48,6 +49,11 @@ namespace Quota
         private bool _dialogueStarted;
         private bool _glitchActive;
         private bool _gameOver;
+        private TutorialRetryController _retry;
+        private float _gameOverElapsed;
+        private bool _retrying;
+        private bool _retryFailed;
+        private int _displayVersion;
         public bool IsShowingResult => _open && _ready;
         public bool IsShowingGameOver => _open && _gameOver;
 
@@ -57,15 +63,17 @@ namespace Quota
         /// <param name="menu">ほかのメニューとの排他制御</param>
         /// <param name="actions">シーン間で共有する入力マップ</param>
         /// <param name="se">既存のDialogue送りの決定音</param>
+        /// <param name="retry">夜釣り開始時の状態への巻き戻しと再読み込み</param>
         /// <example>Rootの結果Canvasを生成したときにVContainerが注入する</example>
         [Inject]
         public void Construct(QuotaPresenter quota, ClockController clock,
-            Input.MenuInputService menu, PlayerInputAction actions, FMODSEService se)
+            Input.MenuInputService menu, PlayerInputAction actions, FMODSEService se, TutorialRetryController retry)
         {
             _quota = quota;
             _clock = clock;
             _menu = menu;
             _actions = actions;
+            _retry = retry;
 
             // シーン会話と分け、釣り場や時間停止中でも同じDialogueを使う
             _dialogue = new DialogueService();
@@ -104,8 +112,16 @@ namespace Quota
                 return;
             }
 
-            // 未達成後は通常プレイへ戻さず、GAME OVERと停止状態を保持する
-            if (_gameOver) return;
+            // GAME OVERを読める時間を置き、停止したまま保存点へ戻す
+            if (_gameOver)
+            {
+                if (_retrying) return;
+                _gameOverElapsed += Time.unscaledDeltaTime;
+                if ((!_retryFailed && _gameOverElapsed >= _retryDelay)
+                    || (_retryFailed && Keyboard.current?.jKey.wasPressedThisFrame == true))
+                    RestartNightFishingAsync().Forget();
+                return;
+            }
 
             if (!_ready)
             {
@@ -146,6 +162,7 @@ namespace Quota
                 if (!_pendingResult.Succeeded)
                 {
                     _gameOver = true;
+                    _gameOverElapsed = 0f;
                     _gameOverWindow.SetActive(true);
                     return;
                 }
@@ -163,6 +180,46 @@ namespace Quota
             {
                 // 外部非表示やRoot破棄では、次の画面を開かず停止解除へ任せる
             }
+        }
+
+        /// <summary>GAME OVERの停止を保持して復元し、釣り場の生成後に通常操作へ戻す</summary>
+        /// <returns>復元と再読み込み、または再試行案内の表示まで待つUniTask</returns>
+        /// <example>GAME OVERの表示から2秒後に一度だけ呼ぶ</example>
+        private async UniTask RestartNightFishingAsync()
+        {
+            if (_retrying || !_open) return;
+            _retrying = true;
+            int displayVersion = _displayVersion;
+            bool restarted = false;
+            try
+            {
+                restarted = await _retry.RestartAsync();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+            }
+            if (this == null || !_open || displayVersion != _displayVersion) return;
+            _retrying = false;
+            if (restarted)
+            {
+                // 再生成した主人公へ、失敗時のミニゲーム入力を持ち越さない
+                _playerWasEnabled = true;
+                _miniGameWasEnabled = false;
+                _actions.Disable();
+                _pending = false;
+                Close();
+                return;
+            }
+
+            // 保存や読み込みに失敗したときはプレイを再開せず、確認で再試行できるようにする
+            _retryFailed = true;
+            _gameOverWindow.SetActive(false);
+            _status.text = "再開できませんでした";
+            _status.color = new Color(0.58f, 0.16f, 0.1f);
+            _details.text = "もう一度確認してネ";
+            _resultWindow.SetActive(true);
+            Debug.LogWarning(_retry.LastError ?? "夜釣りの再開に失敗した");
         }
 
         /// <summary>失敗時の最後の台詞だけ、停止中も文字ごとの位置・形・色を乱す</summary>
@@ -195,10 +252,13 @@ namespace Quota
         /// <example>入力所有権を取得できたフレームに呼ぶ</example>
         private void Open()
         {
+            _displayVersion++;
             _open = true;
             _ready = false;
             _dialogueStarted = false;
             _gameOver = false;
+            _retrying = false;
+            _retryFailed = false;
             _fadeElapsed = 0f;
             _clockPause ??= _clock.Pause();
             _timeScaleBefore = Time.timeScale;
@@ -216,6 +276,11 @@ namespace Quota
         /// <example>Jキーまたは確認ボタンから呼ぶ</example>
         private void Continue()
         {
+            if (_gameOver && _retryFailed && !_retrying)
+            {
+                RestartNightFishingAsync().Forget();
+                return;
+            }
             if (!_open || !_ready || Time.frameCount == _readyFrame) return;
             _pending = false;
             Close();
@@ -226,6 +291,7 @@ namespace Quota
         /// <example>確認・無効化・破棄時に呼び、未確認の結果は再表示できるよう残す</example>
         private void Close()
         {
+            _displayVersion++;
             // 会話の継続が、閉じた画面へ結果を表示しないよう先に中断する
             _dialogueCancellation?.Cancel();
             _dialogueCancellation?.Dispose();

@@ -175,6 +175,9 @@ namespace Quota
         private void IssueQuota(int week, int day, string explanation)
         {
             if(week < 0F || week >= _quotaData.Length|| _quotaData[week] == null) return;
+            // 再挑戦では前回の未達成と確認待ちを持ち越さない
+            _isGameOver = false;
+            _awaitingResult = false;
             _currentQuota.Value = _quotaData[week];
             SetMorningDeadline(day); // 何日後が期日か
             _quotaService.ResetProgress();

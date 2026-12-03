@@ -24,6 +24,7 @@ namespace LifetimeScopes
         [SerializeField] private GameOverView _gameOverPrefab;
         [SerializeField] private QuotaView _quotaPrefab;
         [SerializeField] private QuotaResultView _quotaResultPrefab;
+        [SerializeField] private SceneReference _tutorialRetryScene = new();
         [Tooltip("0番はチュートリアル、1番以降は本編の週番号に対応するノルマ")]
         [SerializeField] private QuotaData[] _quotaData;
 
@@ -46,6 +47,8 @@ namespace LifetimeScopes
             builder.Register<ClockController>(Lifetime.Singleton);
             builder.Register<TutorialController>(Lifetime.Singleton);
             builder.RegisterEntryPoint<DayStartController>().AsSelf();
+            builder.RegisterEntryPoint<TutorialRetryController>().AsSelf()
+                .WithParameter(typeof(SceneReference), (object)_tutorialRetryScene);
 
             // ノルマの表示と進捗を釣り場と拠点で共有する
             if (_quotaPrefab != null)
