@@ -15943,6 +15943,7 @@ MonoBehaviour:
   _playerInputReader: {fileID: 2576805471629690918}
   _startupDialogue: {fileID: 11400000, guid: 44423fb64b9ea8d42bc5f888d738272c, type: 2}
   _captureReturnDialogue: {fileID: 11400000, guid: b454f49e420585344856fe35fc5e4533, type: 2}
+  _retryReturnDialogue: {fileID: 11400000, guid: 8cbccce79282a4a4da1b896014aa866a, type: 2}
   _triggers:
   - {fileID: 1586639471}
   _morningGatedExits:

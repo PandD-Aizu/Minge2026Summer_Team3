@@ -89,6 +89,8 @@ namespace _Project.Scripts.Core
 
         private readonly HashSet<StoryFlag> storyFlags = new();
         private bool _captureReturnPending;
+        private bool _retryReturnPending;
+        public bool IsRetryReturnPending => _retryReturnPending;
 
         /// <summary>夜釣りへ戻す進行状態をコピーする</summary>
         /// <returns>後のフラグ追加に影響されない保存点</returns>
@@ -116,6 +118,7 @@ namespace _Project.Scripts.Core
             foreach (var flag in snapshot.Flags) storyFlags.Add(flag);
             LastCaughtFishId = snapshot.LastFish;
             _captureReturnPending = snapshot.CaptureReturnPending;
+            _retryReturnPending = false;
             _mainGameStartDay.Value = snapshot.MainStartDay;
             _gameSeconds.Value = snapshot.Seconds;
             if (previous != CurrentTimeOfDay) _timeOfDayChanged.OnNext(CurrentTimeOfDay);
@@ -222,6 +225,24 @@ namespace _Project.Scripts.Core
         /// <summary>シーン移動に失敗した場合の帰還予約を取り消す</summary>
         /// <example>CampStageを読み込めなかった場合に呼ぶ</example>
         public void ClearCaptureReturn() => _captureReturnPending = false;
+
+        /// <summary>ノルマ失敗からキャンプへ戻った主人公の台詞を一度だけ予約する</summary>
+        /// <example>状態復元後、CampStageを読み込む前に呼ぶ</example>
+        public void MarkRetryReturn() => _retryReturnPending = true;
+
+        /// <summary>再挑戦の帰還会話を一度だけ取り出す</summary>
+        /// <returns>未処理の再挑戦帰還があればtrue</returns>
+        /// <example>CampStageの開始会話を選ぶときに呼ぶ</example>
+        public bool ConsumeRetryReturn()
+        {
+            if (!_retryReturnPending) return false;
+            _retryReturnPending = false;
+            return true;
+        }
+
+        /// <summary>キャンプ読み込み失敗時の帰還予約を取り消す</summary>
+        /// <example>再読み込みに失敗したときに呼ぶ</example>
+        public void ClearRetryReturn() => _retryReturnPending = false;
 
         /// <summary>時計を次の昼7時まで進め、変更があれば時間帯を通知する</summary>
         /// <example>StartDay()で昼の開始時刻へ進める 同じ7時なら変更しない</example>

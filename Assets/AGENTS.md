@@ -416,7 +416,7 @@ Assets/AGENTS.mdの0-1で境界と正本を確認する
 | TIME-03 | 確定 | 時刻・日付・週・時間帯は累積秒を正本とし、確認用ボタンも時計の時刻を変更する　指定時刻が同じ時間帯でも進め、完全な同時刻なら変更せず、過ぎた時刻は翌日とする　翌日を明示した場合は必ず翌日の指定時刻を選ぶ　経過時間指定と到達時刻指定を別APIにする |
 | TIME-04 | 確定 | タイトル・会話・買い物中は時計の自動進行を止める　毎朝のラジオ確認後は、チュートリアル中も自然進行する　進行イベントの明示的な時刻更新は維持し、他の所有者の停止要求は解除しない |
 | TIME-05 | 部分確定 | 本編の日付は0時に更新する　チュートリアル完了後は本編開始処理で朝へ進める　朝7:00は既存の昼開始時刻に合わせた実装上の設定とする　毎朝の業務処理・掟更新は未接続 |
-| TIME-06 | 確定 | CampStageの焚火をJキーで調べ、次の朝7:00または次の夜19:00まで休憩できる　message_window上で休憩先を選び、最終確認で肯定した場合だけ共有時計を進める　同時刻の場合は翌日とし、取り消しでは時刻を変更しない　既存の自然進行条件を維持し、焚火表示中は自分の停止要求を保持する |
+| TIME-06 | 確定 | CampStageの焚火をJキーで調べ、次の朝7:00または次の夜19:00まで休憩できる　外観は薪を組んだモデルを使用する　message_window上で休憩先を選び、最終確認で肯定した場合だけ共有時計を進める　同時刻の場合は翌日とし、取り消しでは時刻を変更しない　既存の自然進行条件を維持し、焚火表示中は自分の停止要求を保持する |
 | TIME-07 | 確定 | 毎朝7:00から次の朝7:00までをラジオ確認の1区間とし、その朝のラジオ会話を正常終了するまで時計の自然進行を止める　未確認のままCampStageから釣り場へ出ようとした場合は「まずはラジオに話しかけないとかな」とDialogueを出し、シーンを移動しない　焚火による時間更新は許可し、翌朝には確認待ちを復活させる |
 
 2026-11-19 JSTのユーザー依頼に基づき、チュートリアル終了後の朝を本編1週目・1日目とするようTIME-02・TIME-05を更新した
@@ -463,10 +463,12 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 | QUOTA-03 | 確定 | ノルマ発表は中央の拡大表示でJキー入力を待ち、次の押下で中央表示を消して右上へ通常サイズで表示する　時間経過による自動縮小・移動は行わない　発表に使ったJキーの長押しでは確認済みにしない |
 | QUOTA-04 | 部分確定 | ノルマ期限の朝7:00だけ判定を固定して暗転し、QUOTA-05のラジオDialogueへ進む　練習ノルマは翌朝、本編は7日後の朝を期限とする　達成時は会話後に数量をmessage_window上へ表示し、Jまたは確認ボタンで閉じて次の設定済みノルマを発行する　再挑戦はQUOTA-06、タイトルへ戻る導線は未確定 |
 | QUOTA-05 | 確定 | 暗転完了後はラジオのDialogueだけを出し「ノルマの確認をしようネ」から開始する　達成なら「ノルマクリアだネ、おめでとう」→「本当によかった、よかった」→結果画面へ進む　未達成なら「..............」→「ノルマ失敗だヨ.....」→「.....本当に残念だ...」→「..............」→壊れた最後の台詞→GAME OVERへ進む　台詞は既存Dialogueと同じくJで送り、GAME OVERから再開するまでは時間とゲーム操作を止める |
-| QUOTA-06 | 確定 | ノルマ失敗のGAME OVER後は、チュートリアルで最初に夜釣りへ出発できるGoNightFishingに入った時点へ戻す　その時点の魚・所持金・強化・時計・フラグ・ラジオ確認・消耗品効果・設置記録を復元し、練習ノルマを発行し直して夜の釣り場を読み込む　保存点は同じPlayセッション内で一度だけ記録し、再挑戦では上書きしない　GAME OVER表示は暫定2秒、復元の保存に失敗した場合は進行を変えず、読み込み失敗時も操作停止を維持して確認から再試行する |
+| QUOTA-06 | 確定 | ノルマ失敗のGAME OVER後は、チュートリアルで最初に夜釣りへ出発できるGoNightFishingに入った時点へ戻す　その時点の魚・所持金・強化・時計・フラグ・ラジオ確認・消耗品効果・設置記録を復元し、練習ノルマを発行し直してCampStageを読み込む　保存点は同じPlayセッション内で一度だけ記録し、再挑戦では上書きしない　GAME OVER表示は暫定2秒、復元の保存に失敗した場合は進行を変えず、読み込み失敗時も操作停止を維持して確認から再試行する |
+| QUOTA-07 | 確定 | 再挑戦の帰還先はCampStageとし、主人公が「.........」と話すDialogueを一度だけ表示する　Jで読み終えると、キャンプから自分で夜釣りへ再出発できる　帰還時の練習ノルマは右上に表示して中央確認を要求せず、帰還Dialogueと競合させない　上位存在に捕まった場合の既存の帰還会話は変更しない |
 
 2026-12-03 JSTの追加依頼によりQUOTA-05を採用した　最後の台詞は「本当二残念,ザンね.んダ」を字形・位置・色の乱れで表し、フォントにない結合文字による欠字を避ける
 同日の「夜釣りへ戻し、釣った魚や強化もそこまで戻す」という依頼によりQUOTA-06を追加した　音量設定と会話の表示履歴は現在値を維持し、セーブファイル全体を過去の内容へ置き換えない
+同日の追加依頼により帰還先をCampStageへ変更し、主人公の沈黙の後に再挑戦できるQUOTA-07を追加した
 
 #### 8-5a. 強化と調合の実装契約（2026-11-12 JST）
 
@@ -1640,6 +1642,105 @@ Root Prefabのシーン参照へ既存のFishingStage GUIDをEditor APIで保存
 
 対象17ファイルの集合SHA-256: `a0d59597b0bcc30fb36231ff36b29cfc30e7d2f7a5ba589b0d7c0b6514478393`
 
+#### 9-2ac. 再挑戦のCampStage帰還と主人公の沈黙（QUOTA-07）
+
+【依頼】2026-12-03 JSTのユーザー依頼により、GAME OVER後の居場所をCampStageへ変更し、上位存在からの帰還と同じ会話の仕組みで主人公の「.........」を表示する
+魚・所持金・強化などの保存点への復元と、GAME OVER表示時間は9-2abの実装を維持する
+
+【実装】Rootの再開先SceneReferenceをCampStageのGUIDへ変更した
+GameProgressにノルマ失敗の帰還予約を追加し、状態復元後に予約してからキャンプを読み込む　読み込み失敗時は予約を解除する
+GameplayDialogueStartupは捕獲帰還とは別の会話データを選び、GAME OVERが入力所有権を返すまで待つ
+帰還台詞は主人公の1行で、保存済み会話扱いにせず、再挑戦ごとに一度再生する　上位存在の既存会話アセットは変更していない
+帰還中のノルマはQuotaViewの中央確認を省略して右上へ表示し、主人公の会話を塞がないようにした
+会話中は既存GameplayDialogueControllerが移動とゲーム操作、時計の自然進行を止め、Jで読み終えるとキャンプから再出発できる
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | 最終のrecompile_statusはcompleted・failed=false・errorsなし |
+| 単体・回帰 | TutorialRetryChecksの同期・非同期検証が合格　帰還予約の一度だけの取り出しと読み込み失敗時の解除を追加　QuotaDeadlineChecks・ClockControllerChecksも合格 |
+| 実シーン | Play開始前からRootのSaveServiceを一時ファイルへ差し替えて検証　失敗Dialogue→GAME OVER→CampStage→主人公の「.........」を確認　会話中の入力停止と時計停止、中央ノルマとの非競合、Jでの会話終了後の操作再開、実際の出口からFishingStageへ移動してCatchNightFishへ進むことが合格 |
+| 復元・繰り返し | 魚・残高・強化・保存ファイル・薬の効果・設置記録・フラグの復元を維持　2回目の失敗でもCampStageへ戻り、主人公の台詞とJ操作を確認した |
+| 画面 | 実際の帰還会話をTemp/UIReview/CampRetryDialogue.pngへ保存して目視確認　夜のCampStage、主人公名「渚」と9つのピリオド、右上の練習ノルマを確認した |
+| 途中の不合格 | 最初の実シーン検証で一時ファイルの連続置換がIOExceptionとなり、薬の使用を正しく拒否した　検証の保存操作を複数フレーム空けて再実行し、通し検証は合格　所持品や効果が保存失敗のまま確定したとは扱わない |
+| Scene保存 | CampStageには帰還会話データ参照の1行だけを追加　保存時に混ざった追従カメラの一時姿勢はEditorで元へ戻し、差分で照合した　Root Prefabは再開先GUIDの変更だけ |
+| Console・後始末 | 再実行後の新規エラーなし　最終サンプルはcompilationFailed=false・consoleErrors=0・consoleWarnings=8　Console消去なし　一時セーブとDI差し替えを後始末し、入力設定を通常値へ戻してEdit Modeで終了した |
+| 作業境界 | 変更前の関連ファイルはTemp/restore/CampRetryReturnへ退避　TradeFont・CampHouseの素材など別作業の変更は保持し、stage・commit・pushは行っていない |
+| 限界 | 保存点は引き続きPlayセッション内のみ　実機ビルド、他解像度、ミニゲームの全入力、捕獲帰還の全演出は今回再検証していない　実シーン検証の釣果と購入は公開APIを使った |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | 26c4519e28159f2fa0d3ee7d47e35a371959e2ae8e8ac6ef0e7ab5a9841ca0f9 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaRetry_Return.asset | ef634c1fcca0ab499c6f9a0abe7aafea603ae9c375fba3cce17c8cf7db4fe95d | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaRetry_Return.asset.meta | 7d9d61e5688c8ecbb6fe333b2484d711050218d0bd740bfff2583978fc5217fe | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scenes/CampStage.unity | 40ef88e8a2b3a8d34818e08fcb27d85080d5cff07398e83865cc407f8bc0a917 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialRetryController.cs | c3b8c275dfad38d523aaddb1879f6d322b49d3d9fa5b07e29b69d0f74890ad7b | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | 5114fda1fe414ba10a09344709e75d1f6518e85a9c7accbe7ddade4e799a3931 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/Dialogue/GameplayDialogueController.cs | e93dd82a86585374219297f603b220f337cc5f925c683314bd960dd645388319 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/GameplayDialogueStartup.cs | 32e26a74a90fc2f718566bce770ca77701b8ca4abe6141aa3ed94d745243d1a1 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/Editor/TutorialRetryChecks.cs | a5ed5a58deda1e0549ade246a5494d857b39a8f87a71d319a849c39f40c23f94 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/GameOver/GameOverView.cs | d3dcc1ce75170c2d3a0b0941b8b3d6838c4916f3cef7543b1dc7f25458b00e7d | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 分析済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs | ecc70ee434bc8c48d5e61a7b47b2e30e5482b939df83f92e9d1b121b38219b39 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/Quota/QuotaPresenter.cs | 9fb9202c74918d9e04066395595d2ad704eecc08e40e0297d7f93867182780e3 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaResultView.cs | 5d8b6fb29d34af8586c19d1b48416c7050acec00ef341bb1c2db6b37c9b7ea0d | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaView.cs | b3cbac3aa9fd0a50045d1b5b22046c9b8706e73b5dfd8b425b51767aebef3f31 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+
+対象14ファイルの集合SHA-256: `5bfdf2ed6e379c19f033901f269821004f6ebf727f646ad0c5c4a12c8e9b92ef`
+
+#### 9-2ad. 焚火の薪モデルと仮Cubeの差し替え（TIME-06）
+
+【依頼と制作】2026-12-03〜2026-12-04 JSTのユーザーの「焚火用のモデル、薪の」という依頼を反映した
+樹皮の付いた割り薪を交差させて組み、木口の年輪・割れ目・小さな焚き付けを持つモデルを新規作成した
+外部モデルや配布テクスチャを取り込まず、SourceAssets/Campfire/build_campfire.pyで形状と256pxの木材アトラスを生成した
+炎・煙・発光の演出は追加していない
+
+編集用データはSourceAssets/Campfire/Campfire.blend、Unity用はAssets/_Project/Graphics/3DModel/Campfire/CampfireWood.fbxと同フォルダーのPrefabへ保存した
+Blenderで370頂点・700三角形・非多様体エッジ0・正の体積・UV1層を確認　幅約1.14m・奥行約1.10m・高さ約0.57m、材質は1つ
+UnityではURP Lit・Pointフィルターの木材アトラスを明示設定し、軸・実寸・モデル原点の接地を検証した
+
+既存Campfire.prefabのCampfireCubeをFirewoodVisualへ交換し、2mの接近トリガー・LifetimeScope・DisplayAnchor・J表示を保持した
+CampStageの草タイル上面がRootより0.5m高いため、薪の表示子だけをY=0.5へ調整し、判定とRootの位置を動かさず地表へ接地させた
+CampStageのSceneファイルはこのモデル作業で変更保存していない　旧placeholder材質は削除していない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| Blender | インストール済みBlender 5.3のbackground・factory-startupで独立生成し、編集中のBlenderシーンや設定は変更していない　FBX・blend・PNG出力とmesh_validation.jsonが合格 |
+| 接続制約 | Blender MCPは未接続かつ古いアドオンと報告されたため、アドオンを更新せず既存Blenderの背景実行を使った　blend保存時の任意サムネイルのユーザーフォルダー書込みだけは失敗したが、モデルと元データの出力は成功 |
+| Unity取り込み | ImportCampfire.Buildで700三角形・1メッシュ・1 URP材質・実寸と原点を確認し、素材とPrefabをEditor APIで保存した　最初の補助スクリプトのObject型曖昧参照はエイリアス追加で修正した |
+| 見た目 | Blenderのスタジオ画像と、Unity取り込み後の2方向の画像を確認　実ゲームでは初回に地面へ一部埋まっていたため、草タイルのRaycast結果Y=0.5へ合わせた　修正後のGameビューで薪全体が地上に見えることを確認した |
+| 実シーン・入力 | RootのSaveServiceを検証専用一時ファイルへ差し替え、実CampStageで新モデル・URP材質・実地表への接地・2mの接近判定を確認　Jで休憩先メニュー表示、Esc取消、操作復帰、時刻不変と朝の停止維持が合格 |
+| プレビュー後始末 | Camera.targetTextureを外す前にRenderTextureを解放した初回の補助撮影エラーを修正し、再撮影は成功　プレビューScene・Texture・Cameraの後始末を行った |
+| 証拠 | Artifacts/CampfireにBlender画像・Unityの2方向・実ゲーム・メニュー画像と検証結果を保存した　SourceAssets/Campfireの取込・撮影・Play確認スクリプトで再実行可能 |
+| 最終状態 | Play検証後は一時セーブとDI差し替えを後始末し、入力設定を通常へ戻してEdit Modeで終了　普段のセーブへ検証を書き込んでいない　既存のTradeFont・CampHouse材質・再挑戦関連の差分は保持し、stage・commit・pushなし |
+| 限界 | 実機ビルド・他の描画品質設定・全時間帯の見た目・FPS計測は未実施　確認したのはモデル・既存の焚火操作との接続であり、炎の演出は対象外 |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Artifacts/Campfire/Campfire_InGame.png | d222e2fac5a39409ea84e6a0a9c4f0587a1745e3834eaaf8836e0286b3b88249 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/Campfire_Interact.png | e16ed026b21ef8ca2b5b56a52cccdab10f5e9b78c59dc5b4213d2418c561fefd | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/Campfire_Preview.png | 26288a52b90c148352ab38aebd0b8efc90836bb890da0388386e582822529d83 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/Campfire_Unity_0.png | 24be4427fe3871977526e6254cd2bff4c08603b55eab302fc8b1cc0cb7a6f0a0 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/Campfire_Unity_1.png | 6764ccac8bc5367f0240ae4072cc53244836df1a094c3a94952549e3d3e46687 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/UnityImportValidation.txt | 22b9fbb7772274ab2a70d508eacbe293e0b54d3e2bd9b94504bb8585a73f5fea | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/mesh_validation.json | 492cb370b764c1b1c888e70afb37875673daac78d0179f0e2a70fb24248f3c04 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire.meta | c050bbc11767fa0a316e373dbaa6295adabce648e75f43dc4b0cd5ecb2098d47 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/CampfireWood.fbx | f9a4a86f84f6312382156924ac65a8f749af910110ef34fa456f6d40b51ba251 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/CampfireWood.fbx.meta | 1ffc2d35926b1c8376fdd7e99883efec91cd884fdee20ea7fa98f4b491e26341 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/CampfireWood.prefab | 2cbb80a9fe3af5c2c89706ba49a43b8b6e7b2536738a9833c08f3b02d118c92a | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/CampfireWood.prefab.meta | b94320880bd342d0106f18a211fd0248404579aa2b61e5f6e0c029c45aa49071 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Materials.meta | cd3e80fa626f4a1d98149df6cf90d5a58a7e7e3bef84fc6a227a7853e4873333 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Materials/Campfire_Wood.mat | ebd6b00dd808d7d8a3ad4287295c9c999e0a44ec18a46b6cd7905f7402e98e63 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Materials/Campfire_Wood.mat.meta | 8cbed45fa7327a2816fbed3efeeedff3c7f9bb485c12d45f1b222d70a32f7a30 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Textures.meta | f22aba477601582c0eb51cacc42ba12ff0f13eb33b202f80197e05143f98e6d9 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Textures/CampfireWood.png | d2f946aa89640b5d731e2d84453dfd4d79f8c200f4d8f816c5a90acc699113ae | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Textures/CampfireWood.png.meta | 0ca8380493416b346e8e5620ca6846185a48e9bb27b17b87b26eedfe65a55eeb | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Prefab/Campfire.prefab | 791a0315eaa5cb99042f700889dc6d3daa2586721f20aaabc2e1ded41e668c24 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| SourceAssets/Campfire/Campfire.blend | fd796ad141da21ed18097f253f7da41af98baf10c3d9bf4ed0b9399868de72f1 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| SourceAssets/Campfire/CheckCampfire.cs | 7afb032266c4b1f0fc3dcecfc50860b14ad36dce6aa3d8726ba732ef6db3f833 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| SourceAssets/Campfire/ImportCampfire.cs | 7c30fb65e0053dc6b15020b8bfb4972b7f689676853e163d6f1180ad53c003fa | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| SourceAssets/Campfire/build_campfire.py | bd01366a5902fb1a8b82b50c6b7d94e1d6ac971c45d4015c6c37815a2bb7c112 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+
+対象23ファイルの集合SHA-256: `f71182b26be17bf80bf1a9e9dcea09e908ead80c7f4d069af7d6e4f6a3867e63`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -1805,3 +1906,13 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 対象集合SHA-256: `a0d59597b0bcc30fb36231ff36b29cfc30e7d2f7a5ba589b0d7c0b6514478393`
 9-8より前の本文SHA-256（改行LF・UTF-8）: `6f3e8b1a304042970c855704b2806c6ca1eaa5e4702e2f319016c6dd36416b7f`
 独立レビューは未実施　登録名不一致の初回不合格とGUID修正、再試行、実セーブの隔離、セッション内の保存点という範囲を9-2abへ記録した
+
+【再挑戦のキャンプ帰還と主人公の沈黙の文書QA】2026-12-03 JST、9-2acの14ファイルの生バイトSHA-256と集合を照合した
+対象集合SHA-256: `5bfdf2ed6e379c19f033901f269821004f6ebf727f646ad0c5c4a12c8e9b92ef`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `437402824b3795c98064e2b98be7b633ff9fc106013231e4cb96ebbeee7f47bc`
+独立レビューは未実施　一時保存の失敗と再検証、既存捕獲会話との分離、実セーブの保護、未確認範囲を9-2acへ記録した
+
+【焚火の薪モデルの文書QA】2026-12-04 JST、9-2adの23ファイルの生バイトSHA-256と集合を照合した
+対象集合SHA-256: `f71182b26be17bf80bf1a9e9dcea09e908ead80c7f4d069af7d6e4f6a3867e63`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `884f9d32117f13644839a3ea2e015d4c85e1acc5c0e722d715e3522774cc659d`
+独立レビューは未実施　背景実行での制作、地表高さの修正と再検証、補助スクリプトの修正、既存差分の保持と未確認範囲を9-2adへ記録した

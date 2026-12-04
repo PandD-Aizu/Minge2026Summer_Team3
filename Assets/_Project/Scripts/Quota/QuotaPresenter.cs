@@ -151,7 +151,7 @@ namespace Quota
         private void ShowTutorialNightQuota()
         {
             // 夜に発行した練習ノルマの期限は、翌暦日の朝7時
-           IssueQuota(0, 1, "明日の朝まで");
+            IssueQuota(0, 1, "明日の朝まで", !_gameProgress.IsRetryReturnPending);
         }
 
 
@@ -172,7 +172,13 @@ namespace Quota
             IssueQuota(currentWeek, 7, "一週間後の朝まで");
         }
 
-        private void IssueQuota(int week, int day, string explanation)
+        /// <summary>進捗と判定を初期化し、中央発表または右上表示で目標を発行する</summary>
+        /// <param name="week">設定配列の番号　0は練習、1以降は本編の週</param>
+        /// <param name="day">何暦日後の朝7時を期限にするか</param>
+        /// <param name="explanation">画面へ表示する期限の説明</param>
+        /// <param name="announce">再挑戦の帰還会話を優先する場合はfalse</param>
+        /// <example>再挑戦ではIssueQuota(0, 1, "明日の朝まで", false)を使う</example>
+        private void IssueQuota(int week, int day, string explanation, bool announce = true)
         {
             if(week < 0F || week >= _quotaData.Length|| _quotaData[week] == null) return;
             // 再挑戦では前回の未達成と確認待ちを持ち越さない
@@ -182,7 +188,7 @@ namespace Quota
             SetMorningDeadline(day); // 何日後が期日か
             _quotaService.ResetProgress();
             _quotaView.SetProgress(0,_currentQuota.Value.QuotaAmount);
-            _quotaView.Present($"{_currentQuota.Value.QuotaExplain}", $"{explanation}");
+            _quotaView.Present($"{_currentQuota.Value.QuotaExplain}", $"{explanation}", announce);
             _isJudged = false;
         }
 

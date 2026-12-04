@@ -109,6 +109,8 @@ public static class TutorialRetryChecks
             Check(fixture.Progress.GameSeconds.CurrentValue == checkpointSeconds
                 && fixture.Progress.CurrentDay.CurrentValue == 0 && fixture.Progress.CurrentWeek.CurrentValue == 0,
                 "夜釣りの時計とDay 0・Week 0に戻らない");
+            Check(fixture.Progress.IsRetryReturnPending && fixture.Progress.ConsumeRetryReturn()
+                && !fixture.Progress.ConsumeRetryReturn(), "再挑戦の帰還会話を一度だけ取り出せない");
             Check(fixture.Inventory.GetCount(1001) == 1 && fixture.Inventory.Balance == 1000000
                 && fixture.Inventory.GetUpgradeLevel(fixture.Upgrade.Id) == 1,
                 "魚・所持金・強化が保存点と一致しない");
@@ -129,6 +131,7 @@ public static class TutorialRetryChecks
             fixture.Inventory.Add(1001, 5);
             Check(fixture.Retry.TryRestoreCheckpoint(out _) && fixture.Inventory.GetCount(1001) == 1,
                 "二度目の復元で保存点が失敗時の状態に上書きされた");
+            fixture.Progress.ConsumeRetryReturn();
 
             // 復元後にノルマを達成した場合も、本編の目標へ進める
             fixture.Tutorial.NotifyEnteredFishingStage();
@@ -169,10 +172,12 @@ public static class TutorialRetryChecks
         Check(!await retry.RestartAsync() && loads == 1, "再読み込みを二重に起動した");
         completion.TrySetResult(false);
         Check(!await first && retry.LastError != null, "読み込み失敗を成功として扱った");
+        Check(!fixture.Progress.IsRetryReturnPending, "読み込み失敗後に帰還会話の予約が残った");
         completion = new UniTaskCompletionSource<bool>();
         var second = retry.RestartAsync();
         completion.TrySetResult(true);
         Check(await second && loads == 2 && retry.LastError == null, "失敗後に再試行できない");
+        Check(fixture.Progress.IsRetryReturnPending, "キャンプで再生する帰還会話が予約されない");
         return "PASS: シーン読み込みの二重起動拒否、失敗通知、再試行成功";
     }
 

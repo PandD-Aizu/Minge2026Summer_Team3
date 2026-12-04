@@ -182,7 +182,7 @@ namespace Quota
             }
         }
 
-        /// <summary>GAME OVERの停止を保持して復元し、釣り場の生成後に通常操作へ戻す</summary>
+        /// <summary>GAME OVERの停止を保持して復元し、キャンプの生成後に帰還会話へ操作を渡す</summary>
         /// <returns>復元と再読み込み、または再試行案内の表示まで待つUniTask</returns>
         /// <example>GAME OVERの表示から2秒後に一度だけ呼ぶ</example>
         private async UniTask RestartNightFishingAsync()

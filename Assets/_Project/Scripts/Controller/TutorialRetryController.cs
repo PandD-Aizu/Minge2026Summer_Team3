@@ -18,7 +18,7 @@ namespace Controller
         private readonly Inventory _inventory;
         private readonly ConsumableEffects _effects;
         private readonly StagePlacements _placements;
-        private readonly Func<UniTask<bool>> _loadFishing;
+        private readonly Func<UniTask<bool>> _loadCamp;
         private IDisposable _subscription;
         private GameProgress.Snapshot _progressSnapshot;
         private Inventory.Snapshot _inventorySnapshot;
@@ -32,7 +32,7 @@ namespace Controller
         public bool HasCheckpoint => _progressSnapshot != null;
         public string LastError { get; private set; }
 
-        /// <summary>共有状態と実際の釣り場読み込みを接続する</summary>
+        /// <summary>共有状態と実際のキャンプ読み込みを接続する</summary>
         /// <param name="progress">時計と進行フラグ</param>
         /// <param name="tutorial">夜釣り開始の通知元</param>
         /// <param name="dayStart">毎朝のラジオ確認</param>
@@ -40,14 +40,14 @@ namespace Controller
         /// <param name="effects">消耗品の残り効果</param>
         /// <param name="placements">シーン間で保持する設置物</param>
         /// <param name="sceneLoader">Addressablesのシーン読み込み</param>
-        /// <param name="fishingScene">既存の出口と同じGUIDを使う釣り場参照</param>
+        /// <param name="campScene">GUIDを使うキャンプのシーン参照</param>
         /// <example>RootのEntryPointとして一度だけ登録する</example>
         [Inject]
         public TutorialRetryController(GameProgress progress, TutorialController tutorial, DayStartController dayStart,
             Inventory inventory, ConsumableEffects effects, StagePlacements placements, SceneLoadService sceneLoader,
-            SceneReference fishingScene)
+            SceneReference campScene)
             : this(progress, tutorial, dayStart, inventory, effects, placements,
-                () => sceneLoader.LoadSceneAsync(fishingScene)) { }
+                () => sceneLoader.LoadSceneAsync(campScene)) { }
 
         /// <summary>検証ではシーン読み込みだけを差し替え、実セーブを使わず復元を確認する</summary>
         /// <param name="progress">検証用の時計と進行</param>
@@ -56,10 +56,10 @@ namespace Controller
         /// <param name="inventory">検証用の所持品と保存先</param>
         /// <param name="effects">検証用の消耗品効果</param>
         /// <param name="placements">検証用の設置物</param>
-        /// <param name="loadFishing">復元後の状態を参照して読み込み結果を返す処理</param>
+        /// <param name="loadCamp">復元後の状態を参照して読み込み結果を返す処理</param>
         /// <example>テストでは() => UniTask.FromResult(true)を渡す</example>
         public TutorialRetryController(GameProgress progress, TutorialController tutorial, DayStartController dayStart,
-            Inventory inventory, ConsumableEffects effects, StagePlacements placements, Func<UniTask<bool>> loadFishing)
+            Inventory inventory, ConsumableEffects effects, StagePlacements placements, Func<UniTask<bool>> loadCamp)
         {
             _progress = progress;
             _tutorial = tutorial;
@@ -67,7 +67,7 @@ namespace Controller
             _inventory = inventory;
             _effects = effects;
             _placements = placements;
-            _loadFishing = loadFishing;
+            _loadCamp = loadCamp;
         }
 
         /// <summary>最初の夜釣り出発を監視し、すでに該当段階なら現在を保存する</summary>
@@ -109,13 +109,15 @@ namespace Controller
                 _dayStart.RestoreConfirmedMorning(_confirmedMorning);
                 _effects.RestoreSnapshot(_effectsSnapshot);
                 _placements.RestoreSnapshot(_placementsSnapshot);
+                // ノルマの再発表で帰還Dialogueの入力を塞がないよう、段階通知より先に予約する
+                _progress.MarkRetryReturn();
                 _tutorial.RestoreNightFishing(_collectionAccessed);
                 return true;
             }
             finally { _restoring = false; }
         }
 
-        /// <summary>二重起動を拒否し、保存点の状態で釣り場を読み込んで再開する</summary>
+        /// <summary>二重起動を拒否し、保存点の状態でキャンプを読み込んで再開する</summary>
         /// <returns>復元とシーン読み込みの両方が成功した場合はtrue</returns>
         /// <example>GAME OVERの表示時間が終わった後に呼ぶ</example>
         public async UniTask<bool> RestartAsync()
@@ -125,7 +127,12 @@ namespace Controller
             try
             {
                 if (!TryRestoreCheckpoint(out var error)) { LastError = error; return false; }
-                if (!await _loadFishing()) { LastError = "釣り場を読み込めない"; return false; }
+                if (!await _loadCamp())
+                {
+                    _progress.ClearRetryReturn();
+                    LastError = "キャンプを読み込めない";
+                    return false;
+                }
                 LastError = null;
                 return true;
             }

@@ -53,7 +53,7 @@ MonoBehaviour:
   _quotaPrefab: {fileID: 1902289171516217513, guid: 819e3576c8e6f5e428fd5a7744b336d9, type: 3}
   _quotaResultPrefab: {fileID: 5542260411503869904, guid: eadf84816a6eaf84b84eb9ebc302b640, type: 3}
   _tutorialRetryScene:
-    _guid: 5e3050e5e49b2db4da1c950aae04ed00
+    _guid: 61852ca14724bbb47b1ce9da34d9a487
   _quotaData:
   - {fileID: 11400000, guid: f3823026632d451aa928bf41222c2775, type: 2}
   - {fileID: 11400000, guid: 39541b9369314ce45b9845bc43b0fb0d, type: 2}

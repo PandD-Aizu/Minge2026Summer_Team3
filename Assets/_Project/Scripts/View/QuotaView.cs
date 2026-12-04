@@ -85,8 +85,9 @@ namespace Quota
         /// <summary>新しい目標と期限を現在のノルマとして表示する</summary>
         /// <param name="goal">達成すべき目標の説明</param>
         /// <param name="deadline">期限の説明</param>
+        /// <param name="announce">falseなら帰還Dialogueを妨げず、右上に通常サイズで表示する</param>
         /// <example>Present("魚を1匹釣る", "明日の朝まで")で中央に表示する</example>
-        public void Present(string goal, string deadline)
+        public void Present(string goal, string deadline, bool announce = true)
         {
             _goal.text = goal;
             _deadline.text = $"期限　{deadline}";
@@ -99,6 +100,11 @@ namespace Quota
             _awaitingConfirmation = true;
             _waitForAdvanceKeyRelease = Keyboard.current?.jKey.isPressed ?? false;
             _progressPanel.SetActive(true);
+            if (!announce)
+            {
+                ShowCompact();
+                return;
+            }
             if (_canvas.enabled && isActiveAndEnabled) _menuInput?.TryAcquire(this);
         }
 
