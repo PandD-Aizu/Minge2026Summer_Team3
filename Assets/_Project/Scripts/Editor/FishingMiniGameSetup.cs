@@ -29,12 +29,30 @@ public static class FishingMiniGameSetup
         var easy = Preset("Easy", 0.34f, 0.25f, 0.1f, 0.26f);
         var normal = Preset("Normal", 0.27f, 0.2f, 0.14f, 0.42f);
         var hard = Preset("Hard", 0.20f, 0.17f, 0.18f, 0.65f);
+        var route = AssetDatabase.LoadAssetAtPath<RouteMiniGameSettings>("Assets/_Project/SO/MiniGame/SO_TidalRoute.asset");
+        var ripple = AssetDatabase.LoadAssetAtPath<RippleMiniGameSettings>("Assets/_Project/SO/MiniGame/SO_Ripple.asset");
         var fishAssets = AssetDatabase.FindAssets("t:FishDefinition", new[] { "Assets/_Project/SO/Item/Fish" });
         foreach (string guid in fishAssets)
         {
             var fish = AssetDatabase.LoadAssetAtPath<FishDefinition>(AssetDatabase.GUIDToAssetPath(guid));
             // 再実行しても、すでに調整した重みや魚の動きを上書きしない
-            if (fish.MiniGameOptions != null && fish.MiniGameOptions.Length > 0) continue;
+            if (fish.MiniGameOptions != null && fish.MiniGameOptions.Length > 0)
+            {
+                if ((fish.ItemId is 1001 or 1009) && ripple != null && fish.MiniGameOptions.All(o => o.Type != ripple.GameType))
+                {
+                    var existing = new SerializedObject(fish);
+                    var list = existing.FindProperty("_miniGameOptions");
+                    int index = list.arraySize++;
+                    var option = list.GetArrayElementAtIndex(index);
+                    option.FindPropertyRelative("Type").intValue = (int)ripple.GameType;
+                    option.FindPropertyRelative("Weight").floatValue = 1;
+                    var refs = option.FindPropertyRelative("Settings");
+                    refs.arraySize = 1;
+                    refs.GetArrayElementAtIndex(0).objectReferenceValue = ripple;
+                    existing.ApplyModifiedPropertiesWithoutUndo();
+                }
+                continue;
+            }
             string path = $"{SettingsFolder}/SO_Gauge_Fish_{fish.ItemId}.asset";
             var gauge = AssetDatabase.LoadAssetAtPath<GaugeMiniGameSettings>(path);
             if (gauge == null)
@@ -57,6 +75,10 @@ public static class FishingMiniGameSetup
                 .GroupBy(s => s.GameType).Select(g => new MiniGameOption { Type = g.Key, Settings = g.Distinct().ToArray() }).ToList();
             if (groups.All(g => g.Type != _Project.Scripts.Data.Enum.MiniGameType.Gauge))
                 groups.Add(new MiniGameOption { Type = _Project.Scripts.Data.Enum.MiniGameType.Gauge, Settings = new MiniGameSettings[] { gauge } });
+            if (route != null && groups.All(g => g.Type != route.GameType))
+                groups.Add(new MiniGameOption { Type = route.GameType, Settings = new MiniGameSettings[] { route } });
+            if ((fish.ItemId is 1001 or 1009) && ripple != null && groups.All(g => g.Type != ripple.GameType))
+                groups.Add(new MiniGameOption { Type = ripple.GameType, Settings = new MiniGameSettings[] { ripple } });
             var data = new SerializedObject(fish);
             var options = data.FindProperty("_miniGameOptions");
             options.arraySize = groups.Count;
