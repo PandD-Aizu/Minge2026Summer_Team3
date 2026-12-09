@@ -15,6 +15,7 @@ namespace Controller
         public TutorialStep CurrentStep { get; private set; } = TutorialStep.TalkToRadioFirst;
         public Observable<TutorialStep> OnStepChanged => _stepChanged;
         public bool IsCompleted => CurrentStep == TutorialStep.Completed;
+        public bool IsFirstRadioPending => CurrentStep == TutorialStep.TalkToRadioFirst;
         public bool IsFirstFishingPending => !_gameProgress.HasStoryFlag(StoryFlag.FirstFishingCompleted);
         public bool IsFirstCollectionAccessed { get; private set; }
 

@@ -16,7 +16,9 @@ namespace Campfire
         private readonly Input.MenuInputService _menu;
         private readonly ClockController _clock;
         private readonly GameProgress _progress;
+        private readonly TutorialController _tutorial;
         private readonly CompositeDisposable _subscriptions = new();
+        private bool _connectorEnabledByScene;
         private IDisposable _inputBlock;
         private IDisposable _clockPause;
         private int? _pendingHour;
@@ -31,9 +33,11 @@ namespace Campfire
         /// <param name="menu">ほかのメニューとの入力排他制御</param>
         /// <param name="clock">画面表示中の自然進行停止</param>
         /// <param name="progress">実際に早送りする共有ゲーム進行</param>
+        /// <param name="tutorial">チュートリアル完了後だけ焚火を有効にする進行状態</param>
         /// <example>CampStageLifetimeScopeのEntryPointとして登録する</example>
         public CampfirePresenter(CampfireView view, InteractableConnector connector,
-            PlayerInputReader input, Input.MenuInputService menu, ClockController clock, GameProgress progress)
+            PlayerInputReader input, Input.MenuInputService menu, ClockController clock, GameProgress progress,
+            TutorialController tutorial)
         {
             _view = view;
             _connector = connector;
@@ -41,6 +45,7 @@ namespace Campfire
             _menu = menu;
             _clock = clock;
             _progress = progress;
+            _tutorial = tutorial;
         }
 
         /// <summary>Jインタラクト、画面選択、離脱と無効化を購読する</summary>
@@ -48,6 +53,9 @@ namespace Campfire
         public void Initialize()
         {
             _view.Hide();
+            _connectorEnabledByScene = _connector.enabled;
+            UpdateInteractionAvailability();
+            _subscriptions.Add(_tutorial.OnStepChanged.Subscribe(_ => UpdateInteractionAvailability()));
             _subscriptions.Add(_input.OnInteractPressed.Subscribe(_ => Open()));
             _subscriptions.Add(_view.Clicked.Subscribe(HandleSelection));
             _subscriptions.Add(_view.Disabled.Subscribe(_ => Close()));
@@ -63,13 +71,22 @@ namespace Campfire
         {
             if (_disposed || IsOpen || !_view.isActiveAndEnabled || !_connector.isActiveAndEnabled
                 || !_connector.IsPlayerNearby || !_input.CanStartGameplayAction
-                || _menu.WasReleasedThisFrame || !_menu.TryAcquire(this)) return;
+                || !_tutorial.IsCompleted || _menu.WasReleasedThisFrame || !_menu.TryAcquire(this)) return;
 
             IsOpen = true;
             _pendingHour = null;
             _inputBlock = _input.BlockGameplayInput();
             _clockPause = _clock.Pause();
             _view.ShowChoices();
+        }
+
+        /// <summary>チュートリアル完了後だけ焚火の接近判定と操作を有効にする</summary>
+        /// <example>初期化時とチュートリアル段階の変更時に呼ぶ</example>
+        private void UpdateInteractionAvailability()
+        {
+            bool available = _connectorEnabledByScene && _tutorial.IsCompleted;
+            if (!available) Close();
+            _connector.enabled = available;
         }
 
         /// <summary>休憩先の選択、最終確認、取り消しを現在の画面に応じて処理する</summary>

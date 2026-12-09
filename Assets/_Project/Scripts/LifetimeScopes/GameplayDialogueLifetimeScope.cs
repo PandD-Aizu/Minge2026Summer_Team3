@@ -75,10 +75,11 @@ namespace LifetimeScopes
 
                 if (_morningGatedExits.Length > 0)
                 {
+                    var tutorialController = container.Resolve<TutorialController>();
                     var dayStart = container.Resolve<Controller.DayStartController>();
                     var dialogue = container.Resolve<GameplayDialogueController>();
                     foreach (var exit in _morningGatedExits)
-                        if (exit != null) exit.ConfigureMorningRadioGate(dayStart, dialogue, _morningReminder);
+                        if (exit != null) exit.ConfigureRadioGate(tutorialController, dayStart, dialogue, _morningReminder);
                 }
             });
         }

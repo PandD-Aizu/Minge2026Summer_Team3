@@ -15,6 +15,7 @@ namespace SceneLoadServices
         private SceneLoadService _sceneLoader;
         private bool _isTransitioning;
         private Controller.DayStartController _dayStart;
+        private Controller.TutorialController _tutorialController;
         private Dialogue.GameplayDialogueController _dialogueController;
         private Dialogue.DialogueData _morningReminder;
 
@@ -24,14 +25,17 @@ namespace SceneLoadServices
         [Inject]
         public void Construct(SceneLoadService sceneLoader) => _sceneLoader = sceneLoader;
 
-        /// <summary>CampStageの釣り場行き出口に朝のラジオ確認と注意会話を接続する</summary>
+        /// <summary>CampStageの釣り場行き出口に初回と毎朝のラジオ確認を接続する</summary>
+        /// <param name="tutorialController">初回ラジオ案内の進行状態</param>
         /// <param name="dayStart">共有の朝のラジオ確認状態</param>
         /// <param name="dialogue">同じシーンの会話と入力制限</param>
         /// <param name="reminder">ラジオ未確認時に表示する会話</param>
         /// <example>GameplayDialogueLifetimeScopeのBuildCallbackから呼ぶ</example>
-        public void ConfigureMorningRadioGate(Controller.DayStartController dayStart,
+        public void ConfigureRadioGate(Controller.TutorialController tutorialController,
+            Controller.DayStartController dayStart,
             Dialogue.GameplayDialogueController dialogue, Dialogue.DialogueData reminder)
         {
+            _tutorialController = tutorialController;
             _dayStart = dayStart;
             _dialogueController = dialogue;
             _morningReminder = reminder;
@@ -77,7 +81,7 @@ namespace SceneLoadServices
             _isTransitioning = true;
 
             // 会話が終わっても出口の中では移動せず、ラジオへ戻る操作を待つ
-            if (_dayStart?.NeedsMorningRadio == true)
+            if (_tutorialController?.IsFirstRadioPending == true || _dayStart?.NeedsMorningRadio == true)
             {
                 try
                 {
