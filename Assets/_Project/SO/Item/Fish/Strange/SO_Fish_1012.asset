@@ -31,5 +31,10 @@ MonoBehaviour:
     Weight: 1
     Settings:
     - {fileID: 11400000, guid: 694b09dcfc7146f41ac22cf82af6dec0, type: 2}
+  - Type: 4
+    Weight: 1
+    Settings:
+    - {fileID: 11400000, guid: 9f6794b6512b43139ac20873eaf343d6, type: 2}
   _difficulty: 1
   _gimmickType: 0
+  _sellPrice: 100
