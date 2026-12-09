@@ -57,6 +57,6 @@ MonoBehaviour:
   _quotaData:
   - {fileID: 11400000, guid: f3823026632d451aa928bf41222c2775, type: 2}
   - {fileID: 11400000, guid: 39541b9369314ce45b9845bc43b0fb0d, type: 2}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 11400000, guid: c15b8a5dad79c8f4e82a0ad04025f6ab, type: 2}
+  - {fileID: 11400000, guid: 18f465d1a440df8408b9fda8f3e10c29, type: 2}
+  - {fileID: 11400000, guid: 800a3b60c55801e48a6cac20d145b22c, type: 2}

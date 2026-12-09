@@ -98,11 +98,93 @@ public static class QuotaDeadlineChecks
         if (!condition) throw new InvalidOperationException(message);
     }
 
+    /// <summary>4週分の切り替えと、釣果・売上・指定魚の条件を独立した所持品で検証する</summary>
+    /// <returns>すべての条件を満たした場合の結果文字列</returns>
+    /// <example>Tools/Quota/Validate Weekly Quotasから実行する</example>
+    [MenuItem("Tools/Quota/Validate Weekly Quotas")]
+    public static string RunWeekly()
+    {
+        using var fixture = new Fixture();
+        fixture.StartMainQuota();
+        var fish = (_Project.Scripts.Data.Fish.FishDefinition)fixture.Exchange.Catalog.FindById(1001);
+        var target = (_Project.Scripts.Data.Fish.FishDefinition)fixture.Exchange.Catalog.FindById(1002);
+        fixture.Inventory.Add(fish.ItemId, 1002);
+        Check(fixture.Exchange.TrySell(fish, 1, out _) && fixture.Service.Progress == 0,
+            "1週目の匹数目標に売上を加算した");
+        fixture.Progress.RecordFishCaught(1);
+        fixture.Progress.RecordFishCaught(1);
+        fixture.Progress.AdvanceGameTimeSeconds((float)(fixture.Presenter.DeadlineSeconds
+            - fixture.Progress.GameSeconds.CurrentValue));
+        Check(fixture.Service.Progress == 2 && fixture.Results.Count == 1 && fixture.Results[0].Succeeded,
+            "1週目の結果確認前に進捗を消した");
+        fixture.Presenter.AcknowledgeResult();
+        Check(fixture.Presenter.CurrentQuota.Value.Type == QuotaData.QuotaType.EarnMoney
+            && fixture.Service.Progress == 0, "2週目の金額ノルマに切り替わらない");
+        fixture.Progress.RecordFishCaught(1);
+        Check(fixture.Service.Progress == 0, "金額ノルマに魚の匹数を加算した");
+
+        // 発行前の売上を除外し、その週の売上は購入しても減らさない
+        Check(fixture.Exchange.TrySell(fish, 500, out _) && fixture.Service.Progress == 50000,
+            "2週目に売上金額が加算されないか、前週の売上を持ち越した");
+        Check(fixture.Exchange.TryBuy(fixture.Exchange.Catalog.FindById(2000), 1, out _)
+            && fixture.Service.Progress == 50000, "購入で売上ノルマの進捗が減った");
+        Check(!fixture.Exchange.TrySell(fish, 10000, out _) && fixture.Service.Progress == 50000,
+            "失敗した売却で金額を加算した");
+        Check(fixture.Exchange.TrySell(fish, 500, out _) && fixture.Service.Progress == 100000,
+            "2週目の10万円を達成できない");
+        fixture.ReachDeadline();
+        Check(fixture.Results.Count == 2 && fixture.Results[1].Succeeded, "2週目の期限判定に失敗した");
+        Check(fixture.Exchange.TrySell(fish, 1, out _) && fixture.Service.Progress == 100000,
+            "結果確認中の売上で確定済みの進捗が変わった");
+        fixture.Presenter.AcknowledgeResult();
+        Check(fixture.Presenter.CurrentQuota.Value.Type == QuotaData.QuotaType.CatchFish
+            && fixture.Presenter.CurrentQuota.Value.QuotaAmount == 100 && fixture.Service.Progress == 0,
+            "3週目の魚100匹に切り替わらない");
+        for (int i = 0; i < 100; i++) fixture.Progress.RecordFishCaught(fish.ItemId);
+        fixture.ReachDeadline();
+        Check(fixture.Results.Count == 3 && fixture.Results[2].Succeeded, "3週目の魚100匹を達成できない");
+
+        fixture.Presenter.AcknowledgeResult();
+        Check(fixture.Presenter.CurrentQuota.Value.Type == QuotaData.QuotaType.CatchSpecialFish
+            && fixture.Service.Progress == 0, "4週目の指定魚に切り替わらない");
+        fixture.Progress.RecordFishCaught(fish.ItemId);
+        Check(fixture.Service.Progress == 0, "未設定の指定魚を別の魚で達成させた");
+        var serialized = new SerializedObject(fixture.Presenter.CurrentQuota.Value);
+        serialized.FindProperty("_fishDefinition").objectReferenceValue = target;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        fixture.Progress.RecordFishCaught(fish.ItemId);
+        Check(fixture.Service.Progress == 0, "指定とは異なる魚を加算した");
+        fixture.Progress.RecordFishCaught(target.ItemId);
+        fixture.ReachDeadline();
+        Check(fixture.Results.Count == 4 && fixture.Results[3].Succeeded, "指定された魚を釣っても達成できない");
+
+        // 設定のない5週目へ進んだときは前のノルマを残さない
+        fixture.Presenter.AcknowledgeResult();
+        Check(fixture.Presenter.CurrentQuota.Value == null, "未設定週に前週のノルマが残った");
+
+        // 金額目標の途中でPresenterを破棄しても、以後の売上で進捗を変えない
+        using (var disposed = new Fixture())
+        {
+            disposed.StartMainQuota();
+            disposed.Progress.RecordFishCaught(fish.ItemId);
+            disposed.Progress.RecordFishCaught(fish.ItemId);
+            disposed.ReachDeadline();
+            disposed.Presenter.AcknowledgeResult();
+            disposed.Presenter.Dispose();
+            disposed.Inventory.Add(fish.ItemId);
+            Check(disposed.Exchange.TrySell(fish, 1, out _) && disposed.Service.Progress == 0,
+                "破棄後も売上を購読している");
+        }
+        return "PASS: 1〜4週の切り替え、10万円の売上、購入・失敗・期限後の除外、魚100匹、指定魚の未設定・不一致・一致、購読解除";
+    }
+
     /// <summary>実際の表示Prefabと一時的なノルマ設定を使う検証環境</summary>
     private sealed class Fixture : IDisposable
     {
         public readonly GameProgress Progress = new();
         public readonly QuotaService Service = new();
+        public readonly InventoryData.Inventory Inventory = new();
+        public readonly ExchangePoint.ExchangePointService Exchange;
         public readonly List<string> Logs = new();
         public readonly List<QuotaResult> Results = new();
         public readonly QuotaPresenter Presenter;
@@ -120,8 +202,11 @@ public static class QuotaDeadlineChecks
             // Edit Modeでも、Presentより先に表示参照を初期化する
             typeof(QuotaView).GetMethod("Awake", System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.NonPublic).Invoke(_view, null);
-            _data = new[] { CreateQuota(1), CreateQuota(2), CreateQuota(3) };
-            Presenter = new QuotaPresenter(_tutorial, _view, Service, _data, Progress);
+            _data = new[] { CreateQuota(1), CreateQuota(2), CreateQuota(100000, QuotaData.QuotaType.EarnMoney),
+                CreateQuota(100, QuotaData.QuotaType.CatchFish), CreateQuota(1, QuotaData.QuotaType.CatchSpecialFish) };
+            Exchange = new ExchangePoint.ExchangePointService(Inventory,
+                AssetDatabase.LoadAssetAtPath<_Project.Scripts.Data.Item.ItemCatalog>("Assets/_Project/SO/Item/ItemCatalog.asset"));
+            Presenter = new QuotaPresenter(_tutorial, _view, Service, _data, Progress, Exchange);
             _resultSubscription = Presenter.Results.Subscribe(result => Results.Add(result));
             Application.logMessageReceived += CaptureLog;
             Presenter.Initialize();
@@ -158,15 +243,24 @@ public static class QuotaDeadlineChecks
             Results.Clear();
         }
 
+        /// <summary>現在のノルマの期限ちょうどまで独立したゲーム時間を進める</summary>
+        /// <example>進捗を追加した後にReachDeadline()を呼ぶ</example>
+        public void ReachDeadline()
+        {
+            Progress.AdvanceGameTimeSeconds((float)(Presenter.DeadlineSeconds - Progress.GameSeconds.CurrentValue));
+        }
+
         /// <summary>目標数を設定した一時的なSOを作成する</summary>
         /// <param name="amount">検証用の目標数</param>
+        /// <param name="type">匹数・金額・指定魚などの条件</param>
         /// <returns>ディスクへ保存しないノルマ設定</returns>
         /// <example>CreateQuota(2)で魚2匹を目標にする</example>
-        private static QuotaData CreateQuota(int amount)
+        private static QuotaData CreateQuota(int amount, QuotaData.QuotaType type = QuotaData.QuotaType.Tutorial)
         {
             var data = ScriptableObject.CreateInstance<QuotaData>();
             var serialized = new SerializedObject(data);
             serialized.FindProperty("_quotaAmount").intValue = amount;
+            serialized.FindProperty("_type").enumValueIndex = (int)type;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return data;
         }

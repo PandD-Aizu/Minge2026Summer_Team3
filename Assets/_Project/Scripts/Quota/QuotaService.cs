@@ -10,19 +10,55 @@ namespace Quota
         public Observable<int> OnProgressChanged => _onProgressChanged;
         private int _progress;
         public int Progress => _progress;
+        private QuotaData _currentQuota;
 
-
-        // ノルマの進捗に足していいか確認する
-        public void CheckCanApplyQuotaProgress(int fishId, int amount)
+        /// <summary>今回の達成条件を設定して進捗をゼロに戻す</summary>
+        /// <param name="quota">発行する週のノルマ設定</param>
+        /// <example>新しいノルマを表示する前にStartQuota(data)を呼ぶ</example>
+        public void StartQuota(QuotaData quota)
         {
-                AddProgress(amount);
+            _currentQuota = quota;
+            ResetProgress();
         }
 
+        /// <summary>魚の数または指定された魚を釣る目標にだけ釣果を加算する</summary>
+        /// <param name="fishId">釣り上げた魚のItemId</param>
+        /// <param name="amount">釣り上げた匹数</param>
+        /// <example>釣果確定時にCheckCanApplyQuotaProgress(fishId, 1)を呼ぶ</example>
+        public void CheckCanApplyQuotaProgress(int fishId, int amount)
+        {
+            if (_currentQuota == null || amount <= 0) return;
 
-        // 進捗をスライダーに反映する
+            switch (_currentQuota.Type)
+            {
+                case QuotaData.QuotaType.Tutorial:
+                case QuotaData.QuotaType.CatchFish:
+                    AddProgress(amount);
+                    break;
+                case QuotaData.QuotaType.CatchSpecialFish:
+                    // 対象が未設定の間は、別の魚で達成させない
+                    if (_currentQuota.FishDefinition != null && _currentQuota.FishDefinition.ItemId == fishId)
+                        AddProgress(amount);
+                    break;
+            }
+        }
+
+        /// <summary>売却に成功した収入を、その週の金額目標に加算する</summary>
+        /// <param name="amount">保存まで成功した売上金額</param>
+        /// <example>売却成功通知からRecordMoneyEarned(100)を呼ぶ</example>
+        public void RecordMoneyEarned(int amount)
+        {
+            if (_currentQuota == null || _currentQuota.Type != QuotaData.QuotaType.EarnMoney || amount <= 0) return;
+            AddProgress(amount);
+        }
+
+        /// <summary>正の進捗を加算し、表示更新を一度だけ通知する</summary>
+        /// <param name="amount">加算する匹数または金額</param>
+        /// <example>条件に一致した釣果や売上から呼ぶ</example>
         private void AddProgress(int amount)
         {
-            _progress += amount;
+            // 長期間の累計でもintの上限を越えて未達成へ戻らない
+            _progress = (int)Math.Min(int.MaxValue, (long)_progress + amount);
             _onProgressChanged.OnNext(_progress);
         }
 

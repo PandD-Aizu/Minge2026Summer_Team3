@@ -15,6 +15,7 @@ public class QuotaData : ScriptableObject
 
     [SerializeField] private QuotaType _type;
     [SerializeField] private int _quotaAmount;
+    [Tooltip("CatchSpecialFishの対象となる魚　未設定の場合は釣果を加算しない")]
     [SerializeField] private FishDefinition _fishDefinition;
     [SerializeField] private string _quotaExplain;
 

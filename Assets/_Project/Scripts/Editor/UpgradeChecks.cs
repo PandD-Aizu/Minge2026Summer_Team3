@@ -72,14 +72,16 @@ public static class UpgradeChecks
             service = new UpgradeService(inventory, EconomyChecks.Assets);
             inventory.Add(1001);
             string before = File.ReadAllText(path);
-            Directory.CreateDirectory(path + ".tmp");
-            Debug.Log("UPGRADE EXPECTED SAVE FAILURES BEGIN");
-            Check(!service.TryBuy(movement, 0, out _) && inventory.Balance == 500 && service.GetLevel(movement) == 0, "保存失敗で強化と残高を維持");
-            Check(!new ExchangePointService(inventory, catalog).TryExchange(recipe, 1, out _)
-                && inventory.GetCount(1001) == 1 && inventory.GetCount(3000) == 0, "保存失敗で材料と完成品を維持");
-            Debug.Log("UPGRADE EXPECTED SAVE FAILURES END");
-            Check(File.ReadAllText(path) == before, "保存失敗でも既存ファイルを維持");
-            Directory.Delete(path + ".tmp");
+            using (var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                // 作業ファイル名に依存せず、セーブ本体の置き換えを実際に拒否する
+                Debug.Log("UPGRADE EXPECTED SAVE FAILURES BEGIN");
+                Check(!service.TryBuy(movement, 0, out _) && inventory.Balance == 500 && service.GetLevel(movement) == 0, "保存失敗で強化と残高を維持");
+                Check(!new ExchangePointService(inventory, catalog).TryExchange(recipe, 1, out _)
+                    && inventory.GetCount(1001) == 1 && inventory.GetCount(3000) == 0, "保存失敗で材料と完成品を維持");
+                Debug.Log("UPGRADE EXPECTED SAVE FAILURES END");
+                Check(File.ReadAllText(path) == before, "保存失敗でも既存ファイルを維持");
+            }
 
             // 旧セーブのフィールド欠落は未強化として扱う
             File.WriteAllText(path, "{\"hasEconomy\":true,\"balance\":99,\"ownedItems\":[]}");
@@ -97,8 +99,6 @@ public static class UpgradeChecks
         finally
         {
             save.DeleteSaveData();
-            if (Directory.Exists(path + ".tmp")) Directory.Delete(path + ".tmp");
-            if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp");
         }
     }
 

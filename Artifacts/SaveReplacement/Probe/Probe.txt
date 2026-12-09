@@ -1,0 +1,4 @@
+LOCK: HResult=0x80070020, code=32, old=old, tmpExists=True
+HISTORY: saved=False, history=False, balance=100, tmpExists=True
+BURST: HResult=0x80070497, code=1175
+BURST: failures=10/200

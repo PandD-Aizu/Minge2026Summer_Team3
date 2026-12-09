@@ -35,6 +35,7 @@ namespace Quota
         private readonly QuotaService _quotaService;
         private readonly QuotaData[] _quotaData;
         private readonly GameProgress _gameProgress;
+        private readonly ExchangePoint.ExchangePointService _exchangePoint;
 
         private ReactiveProperty<QuotaData> _currentQuota = new(null);
         public ReactiveProperty<QuotaData> CurrentQuota => _currentQuota;
@@ -60,16 +61,18 @@ namespace Quota
         /// <param name="quotaService">釣果による進捗の保持先</param>
         /// <param name="quotaData">0番が練習用、1番以降が本編の週番号に対応する設定</param>
         /// <param name="gameProgress">累積時間と釣果の通知元</param>
+        /// <param name="exchangePoint">売却成功時の収入の通知元</param>
         /// <example>RootのEntryPointとして生成する</example>
         public QuotaPresenter(TutorialController tutorialController, QuotaView quotaView, QuotaService quotaService,
             QuotaData[]  quotaData,
-            GameProgress gameProgress)
+            GameProgress gameProgress, ExchangePoint.ExchangePointService exchangePoint)
         {
             _tutorialController = tutorialController;
             _quotaView = quotaView;
             _quotaData = quotaData;
             _quotaService = quotaService;
             _gameProgress = gameProgress;
+            _exchangePoint = exchangePoint;
         }
 
         /// <summary>チュートリアル段階と時計と釣果を購読し、朝の期限を監視する</summary>
@@ -89,6 +92,16 @@ namespace Quota
 
             // 魚を釣ったとき
             _fishCaughtSubscription = _gameProgress.OnFishCaught.Subscribe(CheckQuotaFishCaught);
+            _exchangePoint.MoneyEarned += CheckQuotaMoneyEarned;
+        }
+
+        /// <summary>発行中かつ判定前のノルマへ、売却に成功した収入を渡す</summary>
+        /// <param name="amount">保存済みの売上金額</param>
+        /// <example>共有の交換所サービスの売却成功通知から呼ばれる</example>
+        private void CheckQuotaMoneyEarned(int amount)
+        {
+            if (_currentQuota.Value == null || _isJudged) return;
+            _quotaService.RecordMoneyEarned(amount);
         }
 
         /// <summary>発行済みで判定前のノルマに釣果を加算する</summary>
@@ -186,7 +199,7 @@ namespace Quota
             _awaitingResult = false;
             _currentQuota.Value = _quotaData[week];
             SetMorningDeadline(day); // 何日後が期日か
-            _quotaService.ResetProgress();
+            _quotaService.StartQuota(_currentQuota.Value);
             _quotaView.SetProgress(0,_currentQuota.Value.QuotaAmount);
             _quotaView.Present($"{_currentQuota.Value.QuotaExplain}", $"{explanation}", announce);
             _isJudged = false;
@@ -226,6 +239,7 @@ namespace Quota
             _quotaProgressSubscription?.Dispose();
             _results.Dispose();
             _fishCaughtSubscription?.Dispose();
+            _exchangePoint.MoneyEarned -= CheckQuotaMoneyEarned;
         }
 
     }

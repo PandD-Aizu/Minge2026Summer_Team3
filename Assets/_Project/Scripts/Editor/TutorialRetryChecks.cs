@@ -230,7 +230,9 @@ public static class TutorialRetryChecks
             typeof(QuotaView).GetMethod("Awake", System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.NonPublic).Invoke(_quotaView, null);
             Quotas = new[] { CreateQuota(1), CreateQuota(2) };
-            Quota = new QuotaPresenter(Tutorial, _quotaView, new QuotaService(), Quotas, Progress);
+            var exchange = new ExchangePoint.ExchangePointService(Inventory,
+                AssetDatabase.LoadAssetAtPath<_Project.Scripts.Data.Item.ItemCatalog>("Assets/_Project/SO/Item/ItemCatalog.asset"));
+            Quota = new QuotaPresenter(Tutorial, _quotaView, new QuotaService(), Quotas, Progress, exchange);
             Quota.Initialize();
             Retry = new TutorialRetryController(Progress, Tutorial, DayStart, Inventory, Effects, Placements,
                 () => UniTask.FromResult(true));

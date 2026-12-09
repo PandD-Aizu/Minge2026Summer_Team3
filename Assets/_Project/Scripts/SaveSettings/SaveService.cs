@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using VContainer;
 using UnityEngine;
 
@@ -8,6 +9,8 @@ namespace SaveSettings
     public class SaveService
     {
         private const string SaveFileName = "GameData.json";
+        private const int SaveAttempts = 4;
+        private const int SaveRetryMilliseconds = 10;
         private readonly string _savePath;
         public bool Exists => File.Exists(_savePath);
 
@@ -30,7 +33,9 @@ namespace SaveSettings
         {
             if (data is null)
                 return false;
-            
+
+            string temporaryPath = null;
+            bool keepTemporaryFile = false;
             try
             {
                 var saveDirectory = Path.GetDirectoryName(_savePath);
@@ -40,25 +45,67 @@ namespace SaveSettings
                 }
 
                 var json = JsonUtility.ToJson(data, true);
-                var temporaryPath = $"{_savePath}.tmp";
+                // 保存ごとに分け、自分が書いた作業ファイルだけを片付ける
+                temporaryPath = $"{_savePath}.{Guid.NewGuid():N}.tmp";
                 File.WriteAllText(temporaryPath, json);
-
-                if (File.Exists(_savePath))
-                {
-                    File.Replace(temporaryPath, _savePath, null);
-                }
-                else
-                {
-                    File.Move(temporaryPath, _savePath);
-                }
+                CommitTemporaryFile(temporaryPath);
                 return true;
             }
             catch (Exception ex)
             {
+                // Windowsの途中失敗では元ファイルの名前が変わることがあるため、復旧用を消さない
+                int errorCode = ex.HResult & 0xffff;
+                keepTemporaryFile = ex is IOException && errorCode is 1176 or 1177;
                 Debug.LogError($"Failed to save data: {ex.Message}");
                 Debug.LogException(ex);
                 return false;
             }
+            finally
+            {
+                if (!keepTemporaryFile) DeleteTemporaryFile(temporaryPath);
+            }
+        }
+
+        /// <summary>元データを先に削除せず、短時間のファイル競合だけ再試行して保存を確定する</summary>
+        /// <param name="temporaryPath">同じディレクトリに書き終えた作業ファイル</param>
+        /// <example>WriteSaveDataから一度だけ呼ぶ</example>
+        private void CommitTemporaryFile(string temporaryPath)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    if (File.Exists(_savePath)) File.Replace(temporaryPath, _savePath, null);
+                    else File.Move(temporaryPath, _savePath);
+                    return;
+                }
+                catch (IOException exception) when (attempt < SaveAttempts - 1 && IsTemporaryReplaceFailure(exception))
+                {
+                    // 共有違反などで両ファイルが残る場合だけ待つ　合計待機は最大30ms
+                    Thread.Sleep(SaveRetryMilliseconds);
+                }
+            }
+        }
+
+        /// <summary>ファイル名が変わらず、短時間の競合で起きる置き換えエラーを判別する</summary>
+        /// <param name="exception">保存確定時のIO例外</param>
+        /// <returns>共有違反・ロック違反・元ファイルの一時的な削除拒否ならtrue</returns>
+        /// <example>CommitTemporaryFileの再試行条件として使う</example>
+        private static bool IsTemporaryReplaceFailure(IOException exception)
+        {
+            int errorCode = exception.HResult & 0xffff;
+            return errorCode is 32 or 33 or 1175;
+        }
+
+        /// <summary>成功時または通常の保存失敗時に、この保存で使った作業ファイルだけを削除する</summary>
+        /// <param name="temporaryPath">作成前ならnull、作成後なら所有する作業ファイルのパス</param>
+        /// <example>WriteSaveDataのfinallyから呼ぶ</example>
+        private static void DeleteTemporaryFile(string temporaryPath)
+        {
+            if (temporaryPath == null) return;
+            try { File.Delete(temporaryPath); }
+            catch (IOException exception) { Debug.LogWarning($"セーブの作業ファイルを削除できない: {exception.Message}"); }
+            catch (UnauthorizedAccessException exception) { Debug.LogWarning($"セーブの作業ファイルを削除できない: {exception.Message}"); }
         }
 
         /// <summary>現在のセーブに会話の表示履歴があるか確認する</summary>

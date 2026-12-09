@@ -1,3 +1,4 @@
+using System;
 using _Project.Scripts.Data;
 using _Project.Scripts.Data.Fish;
 using _Project.Scripts.Data.Item;
@@ -12,6 +13,8 @@ namespace ExchangePoint
         private readonly ItemCatalog _catalog;
         public Inventory Inventory => _inventory;
         public ItemCatalog Catalog => _catalog;
+        /// <summary>魚の売却が保存まで成功したとき、その売上金額を一度だけ通知する</summary>
+        public event Action<int> MoneyEarned;
         /// <summary>共有所持品と正規アイテムのカタログを受け取る</summary>
         /// <param name="inventory">所持品</param><param name="catalog">商品定義</param>
         /// <example>Root Scopeから生成する</example>
@@ -23,8 +26,15 @@ namespace ExchangePoint
         public bool TrySell(FishDefinition fish, int quantity, out string error)
         {
             error = "売却対象または数量が不正";
-            return fish != null && _catalog.FindById(fish.ItemId) == fish && quantity > 0 && fish.SellPrice > 0
-                && _inventory.TryChange(fish.ItemId, -(long)quantity, 0, 0, (long)fish.SellPrice * quantity, out error);
+            if (fish == null || _catalog.FindById(fish.ItemId) != fish || quantity <= 0 || fish.SellPrice <= 0)
+                return false;
+
+            // 保存失敗・所持数不足・残高上限の場合には売上を通知しない
+            long revenue = (long)fish.SellPrice * quantity;
+            if (!_inventory.TryChange(fish.ItemId, -(long)quantity, 0, 0, revenue, out error)) return false;
+
+            MoneyEarned?.Invoke((int)revenue);
+            return true;
         }
 
         /// <summary>魚以外の商品を残高で購入する</summary>

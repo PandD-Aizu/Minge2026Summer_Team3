@@ -411,6 +411,7 @@ Assets/AGENTS.mdの0-1で境界と正本を確認する
 | STATE-01 | 確定 | 所持金・所持品・能力強化をシーン間で共通に扱い、同じ魚を売却・調合・納品へ二重利用しない |
 | STATE-02 | 部分確定 | 翌日にも所持品と永久強化を保持する　一時効果と掟の有効期間はTBD-02・TBD-04で確定する |
 | SAVE-01 | 部分確定 | 新しい進行データを既存の音量・会話履歴と共存させる　保存時点と再開位置はTBD-05で確定する |
+| SAVE-02 | 確定 | 既存セーブを先に削除せず、書き終えた作業ファイルから保存を確定する　一時的な共有・ロック・置換拒否は有限回だけ再試行し、通常の保存失敗では既存データを保持してfalseを返す　会話履歴の追加で所持金・魚・強化・音量を失わない　作業ファイルは保存ごとに所有し、正常終了または通常失敗後に片付ける |
 | TIME-01 | 条件付き | 現行の時間方式を変更しない作業では9-5aの換算と初期値を保つ　時間仕様の変更は別途明示する |
 | TIME-02 | 確定 | チュートリアル中は0日目・0週目とし、完了後の朝を本編1日目・1週目とする　本編の日付・週は累積ゲーム時間と本編開始日の差から計算する |
 | TIME-03 | 確定 | 時刻・日付・週・時間帯は累積秒を正本とし、確認用ボタンも時計の時刻を変更する　指定時刻が同じ時間帯でも進め、完全な同時刻なら変更せず、過ぎた時刻は翌日とする　翌日を明示した場合は必ず翌日の指定時刻を選ぶ　経過時間指定と到達時刻指定を別APIにする |
@@ -459,12 +460,14 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 | ALC-01 | 確定 | 交換所でアジ1匹を直接消費し、気配消しのポーション1本を所持品へ追加する |
 | ALC-02 | 部分確定 | ポーション使用で敵に見つかりにくくなる　反映先・量・期間・重ねがけはTBD-04 |
 | QUOTA-01 | 部分確定 | TUT-03の時点でノルマを提示する　数量・期限・納品方法・未達成時の結果はTBD-01 |
-| QUOTA-02 | 暫定 | 売却・調合とノルマ納品は別操作とする　納品契約を確定するまでは売買成功通知でノルマを達成させない |
+| QUOTA-02 | 部分確定 | 売却・調合とノルマ納品は別操作とする　匹数・指定魚目標に売買成功を加算しない　金額目標はQUOTA-08に従い、売却成功時の売上だけを加算する　納品操作自体は未確定 |
 | QUOTA-03 | 確定 | ノルマ発表は中央の拡大表示でJキー入力を待ち、次の押下で中央表示を消して右上へ通常サイズで表示する　時間経過による自動縮小・移動は行わない　発表に使ったJキーの長押しでは確認済みにしない |
 | QUOTA-04 | 部分確定 | ノルマ期限の朝7:00だけ判定を固定して暗転し、QUOTA-05のラジオDialogueへ進む　練習ノルマは翌朝、本編は7日後の朝を期限とする　達成時は会話後に数量をmessage_window上へ表示し、Jまたは確認ボタンで閉じて次の設定済みノルマを発行する　再挑戦はQUOTA-06、タイトルへ戻る導線は未確定 |
 | QUOTA-05 | 確定 | 暗転完了後はラジオのDialogueだけを出し「ノルマの確認をしようネ」から開始する　達成なら「ノルマクリアだネ、おめでとう」→「本当によかった、よかった」→結果画面へ進む　未達成なら「..............」→「ノルマ失敗だヨ.....」→「.....本当に残念だ...」→「..............」→壊れた最後の台詞→GAME OVERへ進む　台詞は既存Dialogueと同じくJで送り、GAME OVERから再開するまでは時間とゲーム操作を止める |
 | QUOTA-06 | 確定 | ノルマ失敗のGAME OVER後は、チュートリアルで最初に夜釣りへ出発できるGoNightFishingに入った時点へ戻す　その時点の魚・所持金・強化・時計・フラグ・ラジオ確認・消耗品効果・設置記録を復元し、練習ノルマを発行し直してCampStageを読み込む　保存点は同じPlayセッション内で一度だけ記録し、再挑戦では上書きしない　GAME OVER表示は暫定2秒、復元の保存に失敗した場合は進行を変えず、読み込み失敗時も操作停止を維持して確認から再試行する |
 | QUOTA-07 | 確定 | 再挑戦の帰還先はCampStageとし、主人公が「.........」と話すDialogueを一度だけ表示する　Jで読み終えると、キャンプから自分で夜釣りへ再出発できる　帰還時の練習ノルマは右上に表示して中央確認を要求せず、帰還Dialogueと競合させない　上位存在に捕まった場合の既存の帰還会話は変更しない |
+| QUOTA-08 | 部分確定 | 本編1週目は魚50匹、2週目はその週の魚の売上10万円、3週目は魚100匹、4週目はEnemyFish1匹を目標にする　期限結果の確認後に次週を発表し進捗をリセットする　金額目標に既存残高・前週売上・購入・交換・失敗した売却を含めない　指定魚はFishDefinitionのItemIdが一致した釣果だけを加算し、参照未設定では加算しない　EnemyFishはQUOTA-09の仮設定を使用する　5週目以降は未確定 |
+| QUOTA-09 | 暫定 | EnemyFishはItemId 1013のFishDefinitionとし、生成した透過ドット画像を設定する　夜に抽選される異形魚として共通の釣り場25か所とItemCatalogへ登録し、4週目の指定魚へ割り当てる　回転・ゲージのミニゲームを使用し、ゲージは既存異形魚1010の設定を専用SOへ複製する　売値100・難易度・外見は仮設定とし、敵AIや専用3Dモデルは今回追加しない |
 
 2026-12-03 JSTの追加依頼によりQUOTA-05を採用した　最後の台詞は「本当二残念,ザンね.んダ」を字形・位置・色の乱れで表し、フォントにない結合文字による欠字を避ける
 同日の「夜釣りへ戻し、釣った魚や強化もそこまで戻す」という依頼によりQUOTA-06を追加した　音量設定と会話の表示履歴は現在値を維持し、セーブファイル全体を過去の内容へ置き換えない
@@ -1741,6 +1744,156 @@ CampStageのSceneファイルはこのモデル作業で変更保存していな
 
 対象23ファイルの集合SHA-256: `f71182b26be17bf80bf1a9e9dcea09e908ead80c7f4d069af7d6e4f6a3867e63`
 
+#### 9-2ae. 2〜4週目のノルマ発表と金額・指定魚の条件判定（QUOTA-08）
+
+【依頼・判断】2026-12-08 JST、「2週目以降のノルマも表示したい」との依頼から、既存の2週目10万円を接続した　追加回答により3週目は魚100匹、4週目は後日追加するEnemyFishを指定する構成を採用した　4週目は提示した1匹を仮数とし、魚本体と参照の設定は今回の対象外・追加待ちとする
+
+【実装】Rootの配列へ2〜4週目を登録し、3・4週目のQuotaDataを追加した　QuotaServiceは目標の種類に応じて釣果・売上・指定魚のItemIdを判定する　ExchangePointServiceは保存まで成功した売却の売上を一度だけ通知し、QuotaPresenterは判定前の発行中だけ購読して反映する　購入しても累計売上は減らさず、前週の売上は新しい発行時にリセットする　既存の期限会話・J確認・再挑戦・保存形式は維持した
+
+【未確定・限界】SO_Week4_QuotaのFishDefinitionは未設定で、EnemyFish本体が追加されるまで4週目を達成できない　後日この参照へ魚の定義を割り当てる　別の魚で代わりに達成させない　5週目以降の設定と全週達成後の終了演出は未確定
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| 変更前 | 既存QuotaDeadlineChecks.Runは合格　追加したRunWeeklyは「金額ノルマに魚の匹数を加算した」で不合格となり既存問題を再現した |
+| コンパイル | Unity 6000.6.0f1で合格　recompile_statusはcompleted・failed=false・errorsなし |
+| 週別条件 | QuotaDeadlineChecks.RunWeeklyが合格　1〜4週の発行、結果確認前の進捗保持、週ごとのリセット、売上10万円、購入・失敗・判定後の除外、魚100匹、指定魚の未設定・不一致・一致、金額目標中の購読解除を確認した |
+| 回帰 | QuotaDeadlineChecks.Run、TutorialRetryChecks.Runが合格　期限朝7時の境界、週変更時の保持、再挑戦後の本編再発行を含む |
+| Play | SourceAssets/Quota/CheckWeeklyQuotas.csを実CampStage・実Root DIで実行して合格　一時セーブの一致を確認し、練習→1→2→3→4週の期限会話と実J入力、中央→右上、売却APIからの金額進捗を確認した　釣りミニゲーム・販売UIの操作は公開APIで代替した |
+| 画面 | 1920×1080の実ゲーム画面4枚で2週目の中央・右上、3・4週目の中央を確認した　EnemyFishの文字欠け・進捗欄との重なりは認めない　試験では移動通知を省略したため初回移動ガイドが残る |
+| 一時的な失敗 | Unity再読み込み直後のsocket切断と5秒要求タイムアウトが発生し、待機後の実行で再現テスト結果を取得した　再挑戦回帰の初回は一時ファイルのFile.Replaceが失敗したが、Play後の再実行は合格した　SaveServiceの実装は今回変更していない |
+| Console・作業境界 | 初期cursor=19、既存のCLI互換エラー1件を確認した　タイムアウト・一時保存失敗後のcursor=113以降は新規errorなし、最終cursor=171・compilationFailed=false・Console error=0　既存TradeFont.assetと.ideaの差分を保持し、実セーブ・シーン・依存・Git設定は変更しない　Play停止と一時保存先の片付けを確認した |
+| 未実施 | EnemyFish実物による釣果、実機ビルド、全期間の難易度調整、独立担当者レビューは未実施 |
+
+対象集合は20ファイル、SHA-256は `c3fae1c20551af12b3bad3d8ac5dbdfb8b0a7720dc8801f343979f5a035639e9`　ハッシュは生バイトから取得し、序数順manifestで集合を計算した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Artifacts/WeeklyQuota/PlayValidation.txt | e4954dc31e8dbcecdcd8e8e7b4265d8bf6a862f165453a8e0c84d60b936dfcac | 2026-12-08 23:14:35 JST | 実CampStageのPlay確認証拠 | 改修済 |
+| Artifacts/WeeklyQuota/Week2_Center.png | 1ed448dc91e9acca6c31cafa568c5058723fe662b639d92858a10eeccc144127 | 2026-12-08 23:14:35 JST | 実CampStageのPlay確認証拠 | 改修済 |
+| Artifacts/WeeklyQuota/Week2_Compact.png | ac155b76be8108f4757cc495cc8771b98192cb5231179c19d5ad55a5c61cff45 | 2026-12-08 23:14:35 JST | 実CampStageのPlay確認証拠 | 改修済 |
+| Artifacts/WeeklyQuota/Week3_Center.png | 29d1d93f85366bcbc504813319d542681a57b99c936474a154b241a155766da0 | 2026-12-08 23:14:35 JST | 実CampStageのPlay確認証拠 | 改修済 |
+| Artifacts/WeeklyQuota/Week4_Center.png | 11ed352f1d8324d4f655bb004c8f7bbe6de4a4535f238d1a04312d5de75a5ad8 | 2026-12-08 23:14:35 JST | 実CampStageのPlay確認証拠 | 改修済 |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | c0503c2ad2ce017c16c7dfd2ccd37f5d7cfe123271a5ef89e50d072e8c77336b | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week2_Quota.asset | 9b9c11b3f4ae554ca6bc24d30cb208de5659ccd4162b457d0d4038f572890574 | 2026-12-08 23:14:35 JST | 既存設定・登録・保存成功の契約を確認 | 分析済 |
+| Assets/_Project/SO/Quota/SO_Week3_Quota.asset | d57f95caddf5c921fff0f812dc2272cbf581acf7729492f4e1bbbf9a63d15964 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week3_Quota.asset.meta | 808d1b90dd475a45b0d9b6aee831d49a97dbfc12d90809db56855bef82aed9b1 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week4_Quota.asset | e5a3cbcbf947dbb22b023a0aafa68d5ab06c5336213dbd0905121f8db6025c63 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week4_Quota.asset.meta | 03f401879fd1fcfe8677249826a0931097064188bfd93778030235d6fae3fc42 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/Data/Quota/QuotaData.cs | c4b5c45f518f57f98807ac52a9a25af802f1e3b57ad27fcf1838b3061bf21ba1 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs | f71c7beff5beae58a1615e77c635d01b58a4cc75517a10dc42a1f576edaeb625 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/Editor/TutorialRetryChecks.cs | 871519fe40161c34470f2a0c8eabda797dcbf690d8de77172899c9e5a3cf024b | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/ExchangePoint/ExchangePointService.cs | d85d7d918bf9014e5b68d078acb708f99ad3133eb77c995dd44ec26d27b15a82 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/Inventory/Inventory.cs | 922e66b44784eca6d53b5aa8bfed95d287def5af2283bcd5c00ac2741fa2b8fa | 2026-12-08 23:14:35 JST | 既存設定・登録・保存成功の契約を確認 | 分析済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs | 60be56de50429f221bb63e92c1246dcc1ebdad93d0fb473486dde56a95f75a11 | 2026-12-08 23:14:35 JST | 既存設定・登録・保存成功の契約を確認 | 分析済 |
+| Assets/_Project/Scripts/Quota/QuotaPresenter.cs | c71d6a5a07000e23c29e70c6b8a3c4b5b401d279f55f74a512a08992100cdc2f | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/Quota/QuotaService.cs | 5ca14e6a93e9dcf98b41d0d9950a2cbbd8f06702446d03d18fca9c62fac391d3 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| SourceAssets/Quota/CheckWeeklyQuotas.cs | e68d7d012b0ff3c402127155367e5d02857ac49a2b047712724c122ead37a5da | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+
+#### 9-2af. EnemyFishの仮SO・生成画像・夜釣りと4週目の接続（QUOTA-09）
+
+【依頼・採用】2026-12-09 JST、「EnemyFishのSOを追加して　仮でEnemyFishを用意して画像もSOに入れておいて」という依頼に対応した　4週目の目標は引き続き1匹とし、後日待ちだった魚の定義と参照を今回接続した　価格・難易度・見た目は暫定である
+
+【作成】内蔵image_gen.imagegenで赤い目・鋭い牙・青黒い体の透過ドット画像を生成した　元PNG1448×1086を画像編集せずプロジェクトへコピーし、Sprite/Single・Point・Clamp・MipMapなし・無圧縮・最大256で取り込んだ　生成方法と最終プロンプトは画像と同じ場所のEnemyFish.Source.txtへ保存した
+
+【登録】未使用のItemId 1013でSO_Fish_1013_EnemyFishを作成し、名前・説明・画像・異形魚フラグを設定した　1010の回転設定を共用し、ゲージ設定はSO_Gauge_Fish_1013へ複製した　既存ItemCatalogとFishingSpotsの全25候補へ1回ずつ登録し、SO_Week4_QuotaのFishDefinitionへ割り当てた　夜だけ異形魚を抽選する既存仕様を利用し、製品C#・保存形式・シーンは変更していない
+
+【差分の補足】FishingSpotsのUnity保存により、もともとコードの初期値で使われていた_turnSpeed=240も25か所に明示保存された　値と動作は同じである　前回のSourceAssets/Quota/CheckWeeklyQuotas.csはEnemyFish未設定を前提にしていたため、新しいSO参照の検証へ更新した　前回のArtifacts/WeeklyQuotaは残し、新しい証拠はArtifacts/EnemyFishへ保存する
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| Edit・参照 | CheckEnemyFish.RunEditが合格　魚のID・名前・異形魚、画像Sprite、カタログ重複なし、4週目の対象と必要数1、釣り場25か所の重複なし、生成PNGの透明背景と不透明な本体を確認した |
+| ミニゲーム・ノルマ回帰 | FishingMiniGameChecks.RunとQuotaDeadlineChecks.RunWeeklyが合格　EnemyFishを含む全魚の回転・ゲージ設定を解決できる　後付けの検証でありテスト先行とは扱わない |
+| CampStageのPlay | 一時セーブへDIで隔離し、CheckWeeklyQuotas.Runで練習→1→2→3→4週の期限会話と実J入力、目標の中央→右上、4週目のEnemyFish参照と通常魚の除外を確認し合格した |
+| FishingStageのPlay | CheckEnemyFish.RunPlayが合格　実Addressablesシーンを読み込み、昼の異形魚除外、夜のEnemyFish抽選、実ミニゲーム設定解決、成功結果からの魚の追加とノルマ1加算、釣果画像・名前・説明、Fで開いた魚タブのアイコン、4週目の期限達成とJ確認を確認した　投げ入れとミニゲーム操作は成功通知からの経路で代替した |
+| 画像・UI | 1920×1080の釣果表示・所持品一覧・4週目達成画面を保存し、生成画像の透過、欠けない全身と名前・説明、ノルマ1/1を目視確認した　移動ガイドを含む前段の確認画像も保存した |
+| 検証補助の修正 | 最初の検証スクリプトは同名QuotaPresenterの曖昧参照でコンパイル不合格となり、完全修飾して修正した　次のPlayでは、既存InventoryUIに未接続の詳細欄を前提にした検証がNullReferenceで不合格となり、実際に使う魚タブのアイコンへ検証を修正して新しい一時セーブで再実行した　製品のInventoryUIは変更していない　最終run_scriptはdiagnosticsなし |
+| 既存の一時保存エラー | 再実行時のCampStage起動で、会話履歴の一時セーブに既存SaveServiceのFile.Replace失敗が発生した　最終Console errorは2件で、compilationFailed=false、cursor=201　魚の保存・画像・期限達成の確認は通過したが、この会話履歴保存の原因調査と修正は今回未実施である　実セーブには触れていない |
+| 後片付け・範囲 | Play停止、一時セーブの削除、CampStageへ復帰してisDirty=falseを確認した　入力設定・乱数状態・独自の時間停止を解放し、前回からの未コミット差分とTradeFont・.ideaを保持した　コミット・push・依存更新は行っていない |
+| 未確認 | 実機ビルド、投げ入れからの一連のミニゲーム操作、価格・難易度の全期間調整、独立担当者レビューは未実施　EnemyFishの専用3Dモデル・攻撃AIは追加していない |
+
+対象集合は31ファイル、SHA-256は `a5b4567dae9924c56e378d90514250320a8962b5df5b59dc31cb58cd71a03a06`　生バイトのハッシュを序数順manifestで集計した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Artifacts/EnemyFish/CaughtEnemyFish.png | b266fdc72cf94e03b29924181f8923187bc97d3964bb4958126da6addd8ba387 | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/EditValidation.txt | 0e22430fdd0774ba0478d30b46ff7fba1abd208fd39e3008ab4e30b191831a09 | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/InventoryEnemyFish.png | a1f762ee213e4a638912cfd40bd19b85a4c731c49a0fbcc16b6826487b8e15ed | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/PlayValidation.txt | 514f5baaf6dc9ec1b099e5b09f0497fca78bc5ba00a0e8ea9f65c763ef3a863d | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/Week4_Result.png | ce9491b215a11576e93ea7aa16991cc7147d3be14ea8ab57fa43861280704be1 | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/WeeklyQuota/PlayValidation.txt | 31d2d2608824f5d151d67682acbe85053fa7ec1d3b2b81b98778e3e3835953b2 | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/WeeklyQuota/Week2_Center.png | ee4f42646c2c18818653f0ddcbf58338f31c77afd7745f4cf1d0e348b067217f | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/WeeklyQuota/Week2_Compact.png | b980461ef358cfa26e18a475d95076770fb3a4ff3ad87f1955dc0b09a2d4ff5b | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/WeeklyQuota/Week3_Center.png | 725565cccd488aeec186a99966fc327509ca9b30e30067bd53de04d802d6250c | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/WeeklyQuota/Week4_Center.png | 5d8a6a0d9b66af47e96dcea54f92945e2f2165b60dafadf3538b4ebbbfd804c0 | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Assets/_Project/Graphics/G_Fish/G_FishStrange/EnemyFish.Source.txt | ec3fecd2b2da12c7079e622e3ae562eae8c08ac1c6c89352c47b942115d05641 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/Graphics/G_Fish/G_FishStrange/EnemyFish.Source.txt.meta | 37968cb37af60332d94aa3ee90c1bf0f64dc4182f10854ee544931140c4491cf | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/Graphics/G_Fish/G_FishStrange/EnemyFish.png | 08a1d366f7e083f69d88ea60cf93e777a12623af43089b7dc41b59279e499c5a | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/Graphics/G_Fish/G_FishStrange/EnemyFish.png.meta | 4884d03c59dc95a45d2f7b55af43ee81484bdc116d6b080db37e57dbb89f63b9 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/Prefab/Fishing/FishingSpots.prefab | 0da06b0edb65a7a878a695b8dcd13f65f62aca7e51541e9a8e2c8ca9c442682a | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1010.asset | 0fc089ca12e0933ba574fc81907eadcea4865a168ad57966c8544143853715b7 | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1013_EnemyFish.asset | faf4684adbf1b2d4f9ed21a37f0d2096c4c7d87c39d575b8b3f81d9ed212560b | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1013_EnemyFish.asset.meta | 7275e7eb3d0f8bd886f7072bcb1f20b53bfe5e44651a59f1cf868822c8ecaf84 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/Item/ItemCatalog.asset | d8d9d92c2727148ca836011cc8c22634414cf2da0452a0105033fe21eb4f10e4 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/MiniGame/Gauge/SO_Gauge_Fish_1010.asset | ceef22e875b9526f2c8c54aa65f6e29f7ccfd3d9edbfce25db1618354c718b74 | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/SO/MiniGame/Gauge/SO_Gauge_Fish_1013.asset | 11513965a1c130809bac14d6579554b729fdb3ec92a6392784a6e1edce150f90 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/MiniGame/Gauge/SO_Gauge_Fish_1013.asset.meta | 337073948e4002f8e5fa31ca34d94c17fdcf856932380d726dbe33e55f4dc966 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week4_Quota.asset | 6016b289eb52a0c10a4627c32e09179aecf2aaa2d6e8f7d54e0401e7532b7e08 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/Scripts/Data/Item/Fish/FishDefinition.cs | f2c64609d4489b6599171cc0fea4f79c5a9de46dc410e0351c6ceb26850ad41e | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs | e2fd5fcb1a23c17ccc53346aafb51abbe89f2f74e810e18dbcea8c189bcb328f | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/Scripts/Inventory/InventoryView.cs | 8f72c9c64a03ecad1aa81583902229cad35daa4b51c039da007527c0eba6c863 | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/Scripts/MiniGame/MiniGameResultPresenter.cs | 35becccf9e65987c5ca805c27de55873355e6721dd94edbdc22cf336fda252a5 | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/Scripts/Quota/QuotaService.cs | 5ca14e6a93e9dcf98b41d0d9950a2cbbd8f06702446d03d18fca9c62fac391d3 | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| SourceAssets/EnemyFish/BuildEnemyFish.cs | 07c359d55e67be03f5cb500ae4939837a94b27224b3d6dc34239fabe69e03332 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| SourceAssets/EnemyFish/CheckEnemyFish.cs | a16194537ceea3b9f3be5bf3df14a65338dbd5608d9bc48e10e136f7793942e3 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| SourceAssets/Quota/CheckWeeklyQuotas.cs | 54b4a8eee12679b62bbeda2ae486d153ea375e6712661bfbea164e46fb83dace | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+
+#### 9-2ag. 会話履歴保存時の一時的なファイル置換失敗への対応（SAVE-02）
+
+【依頼】2026-12-09 JST、EnemyFishの確認中に発生した会話表示履歴の保存エラーについて、内容の説明と修正を求められた　9-2afで未修正としていたSaveServiceの置き換え失敗を今回の対象とする
+
+【調査・再現】従来のWriteSaveDataはGameDataを作業ファイルへ書き、File.Replaceを1回だけ実行していた　20msで解放する読み取りロックを与えるとMarkDialogueShownがfalseとなり、会話履歴を保存できず、元の所持金は保持された　再現時の共有違反はHResult=0x80070020・code=32だった　ロックを明示しない高速なFile.Replaceでも、以前と同じcode=1175が200回中10回発生した　実際にどのプロセスが拒否を起こしたかまでは特定していない
+
+【参照】[Microsoft ReplaceFileのエラー契約](https://learn.microsoft.com/en-us/windows/desktop/api/winbase/nf-winbase-replacefilea)では、1175は両ファイルの名前が保持される削除拒否である一方、1176・1177では置換途中でファイル名や存在状態が変わる場合があると説明されている　この区別に従い再試行と作業ファイルの清掃範囲を分けた
+
+【修正】共有違反32・ロック違反33・置換元削除拒否1175だけを最大4回、間隔10msで再試行する　明示的な待機の合計は30msまでで、ファイルIOやOSスケジュールの時間は別である　元のセーブを先に削除する方式へは変更しない　作業ファイル名を保存ごとのGUID付きにし、自分が作ったファイルだけを正常終了・通常失敗後に清掃する　1176・1177の途中失敗は再試行せず、復旧に使える作業ファイルを残して失敗を報告する　GameData形式・戻り値・会話の履歴保存タイミングは維持した
+
+【検証の更新】新規SaveServiceChecksで短時間ロックの回復・通常失敗時の保持を追加した　既存UpgradeChecksは固定の「保存先.tmp」という内部名をディレクトリで塞ぐ前提だったため、新しい作業ファイル名では保存失敗にならなかった　テスト条件をセーブ本体の継続読み取りロックへ置き換え、強化・残高・材料・完成品・元ファイルを保持する既存assertを維持した
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| 修正前 | ProbeSaveReplacement.Runで共有違反・履歴未保存・1175を実測した　SaveServiceChecks.RunTransientLockは「短時間の読み取りで会話履歴の保存に失敗した」で不合格となり問題を固定した |
+| コンパイル | Unity 6000.6.0f1のrecompile_statusはcompleted・failed=false・errorsなし　検証補助のrun_scriptも最終diagnosticsなし |
+| 保存単体 | SaveServiceChecks.Runが合格　20msの読み取りロック後の回復、300回連続保存、履歴の再読込と重複防止、既存の所持金・魚・強化・音量・履歴の保持、解放しないロックでのfalseと元ファイル保持、売却拒否と解放後の再保存、読み取り専用・破損JSONの保護、作業ファイル清掃を確認した |
+| 関連回帰 | DialogueValidation.Run、EconomyChecks.Run、UpgradeChecks.Run、TutorialRetryChecks.Run、TutorialRetryChecks.RunAsyncがすべて合格　会話スキップ、売買・調合・強化と保存失敗時の原子性、再挑戦時の復元、シーン読み込み失敗と再試行を確認した |
+| Play | 一時セーブへ隔離した実CampStageでCheckSaveHistoryInPlay.Runが合格　実際の起動会話が履歴へ記録され、50件の追記とファイル再読込後も所持金・魚・強化・既定音量設定を保持し、CampStage再読み込み後は同じ会話をSkippedと判定することを確認した |
+| Console | 開始cursor=202　再現・継続ロック・読み取り専用・破損JSONの試験では失敗ログを意図的に発生させた　回帰終了後のcursor=438から実Play確認の終了cursor=441まではerrorなし、compilationFailed=false、最終Console error=0　Consoleは削除していない |
+| 一時的な検証失敗 | 最初のテスト呼び出しは再コンパイル中で型を解決できず、完了後に再実行した　長い検証のeval要求が既定5秒でタイムアウトしたため処理終了を確認し、長い待機を指定できる同一Editorのrun_scriptで結果を取得した　UpgradeChecksの内部作業名に依存した前提を上記のとおり更新後、全回帰が合格した |
+| 後片付け・作業境界 | Play停止と検証用セーブの削除、CampStageのisDirty=falseを確認した　実プレイヤーの保存先へ書き込まず、前回のノルマ・EnemyFish・TradeFont・.ideaの差分を保持した　依存更新・コミット・pushは行わない |
+| 未確認 | 外部の拒否元プロセスの特定、1176・1177の実OSエラー注入、Windows以外の実機、ビルドと独立担当者レビューは未実施　永続的なアクセス拒否を保存成功にするものではない |
+
+対象集合は18ファイル、SHA-256は `6b2a02bc6fed601ee671a3ef9085ac8a9bb8d397ca1e5a65e08ee82f45770bb7`　生バイトのハッシュを序数順manifestで集計した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Artifacts/SaveReplacement/PlayValidation.txt | bd2ffa044724399eb33249f39748d85c8b7c5e6def1240c9878fddcdad3509fe | 2026-12-09 02:37:14 JST | 修正前の再現・修正後の回帰またはPlay確認証拠 | 改修済 |
+| Artifacts/SaveReplacement/Probe/Probe.txt | 8cfdf3ac2e756ed54129828037429d544e58340dfdcf25da84824b380ceab63e | 2026-12-09 02:37:14 JST | 修正前の再現・修正後の回帰またはPlay確認証拠 | 改修済 |
+| Artifacts/SaveReplacement/UnitValidation.txt | 192663028362423b9f42d79087c440117b523af88e756ca4681b8fe74188b731 | 2026-12-09 02:37:14 JST | 修正前の再現・修正後の回帰またはPlay確認証拠 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialRetryController.cs | c3b8c275dfad38d523aaddb1879f6d322b49d3d9fa5b07e29b69d0f74890ad7b | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/GameplayDialogueController.cs | e93dd82a86585374219297f603b220f337cc5f925c683314bd960dd645388319 | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Editor/DialogueValidation.cs | 07cdf5522b537f9e2f31305e2c6cb0264752c317c3ca13b2e944355d25e46e88 | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Editor/EconomyChecks.cs | 509a99dd4e023e7f8eb0a9995454d79cb86831463ba253f9d0ca277c99edd8ea | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Editor/SaveServiceChecks.cs | 43360a06d031fbc28e1667e7936be6279ff228f23e4feeff463fb3aa036ecad9 | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| Assets/_Project/Scripts/Editor/SaveServiceChecks.cs.meta | 8ccb9033ea7dd137ec671c85c5f5d90510644a0fdd8ce1321cbc817acaac65f1 | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| Assets/_Project/Scripts/Editor/TutorialRetryChecks.cs | 871519fe40161c34470f2a0c8eabda797dcbf690d8de77172899c9e5a3cf024b | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Editor/UpgradeChecks.cs | 51b8bf27c222e27827b3be752870fbfa3a45105e588487c22a4d37739faca793 | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs | 1c85093685ec3e531628b94451b1a9c5534bda67227b5fe1c2ba88e3039ccd0c | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Inventory/Inventory.cs | 922e66b44784eca6d53b5aa8bfed95d287def5af2283bcd5c00ac2741fa2b8fa | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/SaveSettings/GameData.cs | 60264f42d8baa07289f2d02ff1b174cdb977e9a1d69f688e48d84c8518813d81 | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/SaveSettings/SaveService.cs | b7de4697b91238d1ad0d3f155eff3fe9b899b03627acba92809e2982e63c3a7a | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| SourceAssets/Save/CheckSaveHistoryInPlay.cs | fac0c8e5b298b0225793d3fa09e31319aeb7fd4a7225ff4ccf73d4a599512d7a | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| SourceAssets/Save/CheckSaveService.cs | 502c6be11de06e5f00d8c4331d7035650b559616372b54466e24f2f2335a4875 | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| SourceAssets/Save/ProbeSaveReplacement.cs | 368e008d8667fe9c018f921174e67bf84712210b27ee3f7ef6e659887bf3ac68 | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -1916,3 +2069,21 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 対象集合SHA-256: `f71182b26be17bf80bf1a9e9dcea09e908ead80c7f4d069af7d6e4f6a3867e63`
 9-8より前の本文SHA-256（改行LF・UTF-8）: `884f9d32117f13644839a3ea2e015d4c85e1acc5c0e722d715e3522774cc659d`
 独立レビューは未実施　背景実行での制作、地表高さの修正と再検証、補助スクリプトの修正、既存差分の保持と未確認範囲を9-2adへ記録した
+
+
+【2〜4週目のノルマの文書QA】2026-12-08 JST、9-2aeの20ファイルの生バイトSHA-256と集合を照合した
+対象集合SHA-256: c3fae1c20551af12b3bad3d8ac5dbdfb8b0a7720dc8801f343979f5a035639e9
+9-8より前の本文SHA-256（改行LF・UTF-8）: b518fd6586606679f1d92a87c82ae88d5a32732ea8fc061a2f17dd6d389e9a72
+独立レビューは未実施　再現テストの不合格と修正後の合格、実CampStageのPlay確認、一時保存失敗後の再実行、EnemyFish追加待ちを9-2aeへ記録した
+
+
+【EnemyFish仮SO・画像の文書QA】2026-12-09 JST、9-2afの31ファイルの生バイトSHA-256と対象集合を照合した
+対象集合SHA-256: a5b4567dae9924c56e378d90514250320a8962b5df5b59dc31cb58cd71a03a06
+9-8より前の本文SHA-256（改行LF・UTF-8）: a9a9ee9f08719cc7026a1c9224838c904085df19f968b1b4fe77d4f2bf01e191
+独立レビューは未実施　内蔵画像生成とプロジェクト保存、実シーンの釣果・ノルマ確認、検証補助の修正と既存一時保存エラーを9-2afに記録した
+
+
+【会話履歴保存の再試行の文書QA】2026-12-09 JST、9-2agの18ファイルの生バイトSHA-256と対象集合を照合した
+対象集合SHA-256: 6b2a02bc6fed601ee671a3ef9085ac8a9bb8d397ca1e5a65e08ee82f45770bb7
+9-8より前の本文SHA-256（改行LF・UTF-8）: 2473181c8f81ffbe1450ef1f0b3c2fd8022a03b587db6a8e989f73af2b841e28
+独立レビューは未実施　実測による再現、修正前の不合格と修正後の全回帰合格、作業ファイル名に依存していた検証の更新、Playの保存エラーなしを9-2agへ記録した
