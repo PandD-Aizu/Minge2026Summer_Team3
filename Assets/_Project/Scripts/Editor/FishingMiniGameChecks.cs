@@ -22,7 +22,7 @@ public static class FishingMiniGameChecks
         var gauge = ScriptableObject.CreateInstance<GaugeMiniGameSettings>();
         try
         {
-            var registry = new MiniGameRegistry(new IMiniGameController[] { new Stub(MiniGameType.Rotation), new Stub(MiniGameType.Gauge) });
+            var registry = new MiniGameRegistry(new IMiniGameController[] { new Stub(MiniGameType.Rotation), new Stub(MiniGameType.Gauge), new RouteMiniGameController(null, null, null), new RippleMiniGameController(null, null) });
             var selector = new MiniGameSelector(registry);
             var data = new SerializedObject(fish);
             var legacy = data.FindProperty("_miniGameSettings");
@@ -98,15 +98,87 @@ public static class FishingMiniGameChecks
                 Check(timed.TimeProgress == stoppedTime && timed.Result == expected, "終了後は時間と成績を固定する");
             }
 
+            // 海図の難易度、逃走後の到達性、時間境界を実データで確認する
+            var chart = AssetDatabase.LoadAssetAtPath<RouteMiniGameSettings>("Assets/_Project/SO/MiniGame/SO_TidalRoute.asset");
+            var easyRoute = new RouteRound(chart, _Project.Scripts.MiniGame.Difficulty.Easy, 1);
+            var hardRoute = new RouteRound(chart, _Project.Scripts.MiniGame.Difficulty.Hard, 1);
+            var assisted = new RouteRound(chart, _Project.Scripts.MiniGame.Difficulty.Hard, 1.7f);
+            Check(easyRoute.Limit > hardRoute.Limit && assisted.Limit > hardRoute.Limit, "魚と釣具の両方で時間が変わる");
+            Check(hardRoute.Cells.Count == chart.Route.Length + 2 && assisted.Cells.Count == chart.Route.Length + 1, "強化すると逃走回数が減る");
+            var paths = new System.Collections.Generic.HashSet<string>();
+            var obstacles = new System.Collections.Generic.HashSet<string>();
+            for (int seed = 0; seed < 128; seed++)
+            {
+                var round = new RouteRound(chart, _Project.Scripts.MiniGame.Difficulty.Hard, 1, new System.Random(seed));
+                var occupied = round.Cells.Concat(round.Boots).Concat(round.Seaweed).ToArray();
+                Check(occupied.All(c => c >= 0 && c < RouteMiniGameSettings.Columns * RouteMiniGameSettings.Rows)
+                    && occupied.Distinct().Count() == occupied.Length, $"盤面内で経路と障害物が重複しない seed={seed}");
+                Check(round.Cells.Count == chart.Route.Length + 2 && round.Boots.Count == chart.Boots.Length
+                    && round.Seaweed.Count == chart.Seaweed.Length, $"逃走先と障害物の個数を維持する seed={seed}");
+                for (int i = 1; i < round.Cells.Count; i++)
+                {
+                    var direction = RouteRound.Direction(round.Cells[i - 1], round.Cells[i]);
+                    Check(direction.sqrMagnitude == 1 && round.Press(direction), $"隣接するマスへ進める seed={seed}");
+                }
+                Check(round.Caught, $"最後の逃走先で捕獲できる seed={seed}");
+                paths.Add(string.Join(",", round.Cells));
+                obstacles.Add(string.Join(",", round.Boots.Concat(round.Seaweed).OrderBy(c => c)));
+            }
+            Check(paths.Count > 1 && obstacles.Count > 1, "抽選で経路と障害物の配置が変わる");
+            int initialGoal = hardRoute.Goal;
+            while (!hardRoute.Caught)
+                Check(hardRoute.Press(RouteRound.Direction(hardRoute.Cells[hardRoute.Step], hardRoute.Cells[hardRoute.Step + 1])), "逃走後も矢印で到達できる");
+            Check(hardRoute.Goal == initialGoal + 2 && hardRoute.Perfect, "途中の逃走で二手延長される");
+            easyRoute.Tick(0);
+            Check(easyRoute.Remaining == easyRoute.Limit, "ポーズ中は時間を消費しない");
+            easyRoute.Tick(easyRoute.Limit);
+            Check(!easyRoute.Press(RouteRound.Direction(easyRoute.Cells[0], easyRoute.Cells[1])) && !easyRoute.Caught, "期限ちょうどの入力は捕獲にならない");
+
             // すべての魚の設定と種類が実際に解決できることを検証する
             foreach (string guid in AssetDatabase.FindAssets("t:FishDefinition", new[] { "Assets/_Project/SO/Item/Fish" }))
             {
                 var asset = AssetDatabase.LoadAssetAtPath<FishDefinition>(AssetDatabase.GUIDToAssetPath(guid));
-                Check(asset.MiniGameOptions?.Length >= 2, $"{asset.name}: 両方のゲームを登録する");
+                Check(asset.MiniGameOptions?.Any(o => o.Type == MiniGameType.TidalRoute) == true, $"{asset.name}: 海図を抽選候補に登録する");
                 selector.Select(asset, () => 0);
-                selector.Select(asset, () => 0.999f);
+                var last = selector.Select(asset, () => 0.999f);
+                if (asset.ItemId is 1001 or 1009)
+                {
+                    Check(last is RippleMiniGameSettings, $"{asset.name}の抽選で波紋合わせを開始できる");
+                    var r = (RippleMiniGameSettings)last;
+                    foreach (float edge in new[] { r.Inner, r.GreatInner, r.GreatOuter, r.Outer })
+                    {
+                        bool great = edge == r.GreatInner || edge == r.GreatOuter;
+                        Check(r.Judge(edge) == (great ? MiniGameResult.Great : MiniGameResult.Good), "帯の両端を含む");
+                        Check(r.Judge(edge - .0001f) == (edge == r.Inner ? MiniGameResult.Miss :
+                            edge == r.GreatOuter ? MiniGameResult.Great : MiniGameResult.Good), "境界の直下");
+                        Check(r.Judge(edge + .0001f) == (edge == r.Outer ? MiniGameResult.Miss :
+                            edge == r.GreatInner ? MiniGameResult.Great : MiniGameResult.Good), "境界の直上");
+                    }
+                }
             }
-            return "PASS: 抽選50%/重み/空設定/重複登録/入力持ち越し/30・144fps/ポーズ/上下端/Great/Good/Miss/赤70%境界/時間切れ/全魚設定";
+            // 難易度は円の個数だけを変え、同じ道具なら帯の位置と通過時間は一致する
+            var rippleBase = AssetDatabase.LoadAssetAtPath<RippleMiniGameSettings>("Assets/_Project/SO/MiniGame/SO_Ripple.asset");
+            foreach (_Project.Scripts.MiniGame.Difficulty rank in Enum.GetValues(typeof(_Project.Scripts.MiniGame.Difficulty)))
+            foreach (float gear in new[] { 1f, 1.7f, 3f })
+            {
+                var r = new RippleRound(rippleBase, rank, gear, new System.Random(7));
+                var baseline = new RippleRound(rippleBase, _Project.Scripts.MiniGame.Difficulty.Normal, gear, new System.Random(11));
+                Check(r.Count == (int)rank + 1 && r.Travel == baseline.Travel && r.Inner == baseline.Inner && r.Outer == baseline.Outer
+                    && r.GreatInner == baseline.GreatInner && r.GreatOuter == baseline.GreatOuter, "難易度で円の数だけが変わる");
+                Check(!Mathf.Approximately(r.RadiusAt(.1f), baseline.RadiusAt(.1f)), "到達タイミングを抽選する");
+                float first = r.RadiusAt(.1f);
+                for (int i = 0; i < r.Count; i++)
+                {
+                    Check(!r.Finished && r.Completed == i && r.RadiusAt(0) == 1, "各円は外側から始まる");
+                    if (i == 1) Check(!Mathf.Approximately(first, r.RadiusAt(.1f)), "次の円も別のタイミングを使う");
+                    r.Press(i == 0 ? r.Outer : r.GreatInner);
+                }
+                Check(r.Finished && r.Result == MiniGameResult.Good, "全円の成功が必要で、途中のGoodを保持する");
+                baseline.Press(0);
+                Check(baseline.Finished && baseline.Result == MiniGameResult.Miss, "時間切れで終了する");
+            }
+
+            return "PASS: 抽選50%/重み/空設定/重複登録/入力持ち越し/30・144fps/ポーズ/上下端/Great/Good/Miss/赤70%境界/時間切れ/全魚設定/波紋の難易度";
         }
         finally
         {

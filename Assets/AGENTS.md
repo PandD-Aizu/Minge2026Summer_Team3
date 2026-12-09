@@ -1162,6 +1162,199 @@ Play中に案内の開始・接近通知・終了を直接呼び、移動案内�
 2026-11-19 JST、両側の台帳を保持し、重複していたラジオ記録の節を9-2l・9-2mとした
 Addressables版TradeFontにmainの「接」「直」を追加し、両親の文字集合の和集合143文字と移行前後のGUID一致を照合した
 
+#### 9-2o. 潮路の釣りの見た目をB案「月下の潮見」へ刷新
+
+【出所】2026-12-03 JST、本チャットで3案のうちB案（ドット絵＋なめらかな光のHD-2D寄り）の採用と、仕組みを変えない条件をユーザーが明示した
+【範囲】RouteRound・RouteMiniGameController・RouteMiniGameSettingsのコードと経路・障害物の配置は変更していない
+SO_TidalRouteの7スプライト参照だけを新規の `Assets/_Project/Graphics/G_MiniGame/Moonlit/` へ切り替え、旧素材は削除・上書きしていない　Typefaceは現行のまま
+【実装】素材は270×172ドットの海図と各スプライトを1倍で描き、Point・非圧縮で取り込み、表示は4倍にそろえた
+Viewは海図1080×688、各sizeDeltaを4の倍数へ変更し、題字・波紋・ウキと月と魚の光・ミス時の揺れ・わかめの揺れ・残り3割からの水底の目を追加した
+光と波紋のテクスチャはView内で生成し、OnDestroyで解放する　Canvasの `pixelPerfect` を有効にした
+【前提の限界】作業前のRouteMiniGameView.csは未追跡ファイルで、Gitに変更前の版がない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | Unity 6000.6.0f1、Unity CLI 1.0.1のPipeline接続でrecompile合格　エラー0 |
+| 素材の取込 | SOの7参照が新規素材を指し、各寸法とFilterMode Pointを確認　IsPlayable合格 |
+| 既存回帰 | FishingMiniGameChecks.Run合格 |
+| 画面 | 空の未保存シーンのPlay Modeで実Viewを開き、1920×1080で開始直後・中盤・残り1秒をcaptureして目視確認　題字・手数・時間・水底の目の表示を調整後に再確認 |
+| Console | Play中のerrorはCLIの旧コマンド名照会のみで、ミニゲーム由来のerrorは0件 |
+| 未確認 | 実際の釣り場からの起動、キー入力での通し操作、逃走時の魚の移動、1920×1080以外の解像度、ドット用フォントへの変更 |
+
+確認日時: 2026-12-03 15:33:38 JST
+対象集合: 17ファイル、SHA-256 `7265b1e91eb9503b822722c59a79a3f436f6cec18a91cbd5b70f49990193127e`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit.meta` | 2702337819a36185a5c83cb56241524d9f80d9982cadf5f0f1783fbbf177c5d7 | 2026-12-03 15:33:38 JST | 新規フォルダのGUID | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteArrow.png` | 1e5b3f2f708f222426bd8a55001db126a821b924c8d0b86c790cab22a918a073 | 2026-12-03 15:33:38 JST | B案の矢印16×16 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteArrow.png.meta` | 67689d6eb7e78a2936362943a9c0a1a435643a7f6ccc63ab7a2e4614a4c040b8 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteBoot.png` | 8a0a31a483130af4bb0e7efbfc65592f9bd3316870d8514310a087f81f266084 | 2026-12-03 15:33:38 JST | B案の長靴23×23 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteBoot.png.meta` | fae5fe0e336baf38525271cdb61d0b051ea2bc24bca6f520799e38e81a29bb92 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png` | b1b0d66ccaa1262345bbf68d7bdb1007aa494db33243f2e0349ebb849622da9e | 2026-12-03 15:33:38 JST | B案の海図270×172 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png.meta` | 931eb40735a9873891509407812f22ea25e106a386d353b2f55c7a542fcb4b06 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteFocus.png` | 14ff751237d2b1d923d4f7ccdf30bb5aeb57551332c84f011f107e46dfb21ff9 | 2026-12-03 15:33:38 JST | B案の角飾りカーソル48×28 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteFocus.png.meta` | bfbd68e362db8554c850d179ee6380ce115fe1b331846c891e4c3838bc6bbf23 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteHook.png` | 204edaa1ccd60623705cc1d8c87e9058c522623bb8d8e8a8e2748cb5ded6b06d | 2026-12-03 15:33:38 JST | B案のウキ22×22 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteHook.png.meta` | 4ad634a89f1d3d13b5d41a05706f9d43aa7fadbf29196d8f6cdfecf23226d1c3 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteKelp.png` | 3fb12934aa0023400a8852faba4a428d3f7e3ea0e74bd4e782ed777070c21ed4 | 2026-12-03 15:33:38 JST | B案のわかめ25×25 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteKelp.png.meta` | e21107a21f231f768f42221363c6a9b4052d73dbf485c357fccba5de9bdb0e73 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteMoon.png` | a1f9c182b6bdf765e2f16f24c93c768983ea921529781a7474ea3884588298a5 | 2026-12-03 15:33:38 JST | B案の月15×15 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteMoon.png.meta` | 710e6d9358d23e98710ab3ffc8e3b43d4f59d96d22f8d730c4fa1eadfbdd7900 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | 3a373833cfb2f536c8184c74629c16b1d325a29c84c201e7fbad118851e53e21 | 2026-12-03 15:33:38 JST | 7スプライトの参照先だけを変更 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | ed2763b49f0b6a4140d00d8f1785818687ca2aea9d8577e5b32c8eaeb6578c3e | 2026-12-03 15:33:38 JST | 色・寸法・演出のみ変更、公開APIは維持 | 改修済 |
+
+#### 9-2p. 波紋合わせの見た目を釣り場の水面へ刷新
+
+【出所】2026-12-03 JST、本チャットで円形のミニゲームを釣りに関連したデザインにする依頼を受け、9-2oと同じ月下の潮見の画風で作った
+【範囲】RippleMiniGameController・RippleMiniGameSettings・SO_Ripple、判定半径・時間・入力は変更していない　View の公開API（Open・Draw・Feedback・Radius）も維持した
+【実装】上から見た水面、帯の内側を回る魚影、金の縁と飾り、アタリの帯、赤白のウキ、操作説明の羊皮紙と決定キーの札を、Viewが実行時に4倍表示のドット絵として生成する
+大当たりの範囲は境目を付けて明るい金で示し、寄ってくる波紋だけは滑らかな光の輪として描き、表示と判定半径を一致させた
+説明文は「赤い輪」から「波紋が金の帯に重なったら J」へ変更した　生成した素材はViewのOnDestroyで解放する
+【前提の限界】作業前のRippleMiniGameView.csは未追跡ファイルで、Gitに変更前の版がない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | Unity 6000.6.0f1、Unity CLI 1.0.1のPipeline接続でrecompile合格　エラー0 |
+| 既存回帰 | FishingMiniGameChecks.Run合格 |
+| 画面 | 空の未保存シーンのPlay Modeで実Viewを開き、半径0.9・0.86・0.71とGreatのしぶきを1920×1080でcaptureして目視確認　帯の明度差、魚影、札の幅を調整後に再確認 |
+| Console | ミニゲーム由来のerrorは0件　CLIの要求がメインスレッドで4秒を超えた記録が1件あり、ゲームの処理とは別 |
+| 未確認 | 実際の釣り場からの起動、Jキーでの通し操作、1920×1080以外の解像度 |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | ab79ef644c2195036465d54449c8646973814ed4470ed8ddbb9170f528ea8dba | 2026-12-03 15:40:09 JST | 見た目と素材生成のみ変更、公開APIと判定は維持 | 改修済 |
+
+#### 9-2q. 潮路の釣りの背景を外す
+
+【出所】2026-12-03 JST、本チャットで矢印キーのミニゲームの背景は不要かもしれないという指摘を受けた
+【変更】海図の金枠の外側（夜空・星・月の後光）を透明にし、Viewの画面全体を暗くする「夜の幕」を削除した　盤面・金枠・題字の飾り線・下欄の羊皮紙・月時計・水底の目は残す
+9-2oのRouteChart.pngとRouteMiniGameView.csのハッシュは変更前の固定記録として保持する　他の6素材は再生成後もハッシュが一致した
+【検証】recompileでエラー0　空のシーンに単色の背景を置いたPlay Modeで実Viewを開き、1920×1080で盤面の外側から背後が見えること、題字と残り時間が読めることを目視確認した　ミニゲーム由来のConsoleのerrorは0件
+【未確認】実際の釣り場の明るい場面・暗い場面での題字と残り時間の読みやすさ
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png` | 8d12eda54a1e334da710ce4e1bb4baf12b54358a85b220d5ab33ced53c967283 | 2026-12-03 17:00:21 JST | 金枠の外側を透明化 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | 3c96a5d89b460532d1146dd40d823376e92a99d2f4a34e7f98a037abe099d286 | 2026-12-03 17:00:21 JST | 夜の幕を削除、公開APIは維持 | 改修済 |
+
+#### 9-2r. 潮路の時間帯別の盤面と、波紋合わせの難易度・予兆
+
+【出所】2026-12-03 JST、本チャットで次の4点を依頼された
+- 潮路の釣りの題字を外す
+- 盤面の海を朝・夕方・夜の3種類にする
+- 波紋合わせの難易度を魚と釣り道具の強さで変える
+- 光の輪が来る時機を分かりやすくする
+
+【潮路】題字と飾り線を削除した　盤面はRouteChart（夜）に加えてRouteChartMorning・RouteChartEveningを同じ配置で描き、RouteMiniGameSettings.ChartAtで選ぶ
+明け方と昼は朝、夕方は夕方、夜は夜の盤面とし、未設定の盤面は夜で代用する　時間帯は開始時のGameProgress.CurrentTimeOfDayで決め、月時計と光も日・夕日の色に染める
+RouteMiniGameControllerのコンストラクタにGameProgressを追加した　DIはRootの既存登録で解決する
+
+【波紋の難易度】RippleRoundを追加し、SO_RippleをNormal・未強化の基準とした　難易度0〜3に応じて時間は1.3倍〜約0.68倍、帯の幅は1.15倍〜0.7倍にする
+釣り道具の強さは潮路と同じFishingGainMultiplierを使い、倍率1を超えた分の半分だけ時間と幅を広げる　最大強化の1.7倍で1.35倍になる
+帯は中心を保ち、外周0.95・内周0.2で抑える　SO_Rippleの値とRippleMiniGameSettings.Judgeは変更していない
+【判断】現在の通常魚8件はEasy、怪魚4件はNormalのため、通常魚は以前より遅く太い帯になり、怪魚は以前と同じになる
+
+【波紋の予兆】波紋が動き出す前の1.2秒に、ウキが一定の間隔で3回沈み、ウキから小さな波紋が出て、縁の輪が浮かび上がる　この間の押下は判定せず捨てる
+動いている輪が帯に入っている間は帯を光らせ、輪の周りを金（大当たりはさらに明るい色）にする　輪の芯は白のまま、帯を通り過ぎた輪は暗くする
+【原因の判断】基準の2秒では、縁から帯に入るまで約0.36秒しかなく、輪が現れた直後に判定が始まっていた　予兆はこの開始の時機を事前に示す
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | recompileでエラー0 |
+| 自動検証 | FishingMiniGameChecks.Runに波紋の難易度の検証を追加して合格　Normal・未強化と設定の一致、魚の強さと強化の向き、倍率1未満、全難易度×倍率1・1.7・3での帯の順序と境界判定 |
+| 画面 | Play Modeで実Viewを開き、潮路を昼・夕方・夜で、波紋を予兆・接近・大当たり・当たり・通過後とExpertの細い帯でcaptureして目視確認 |
+| Console | ミニゲーム由来のerrorは0件　CLIの旧コマンド名照会、要求のタイムアウト、開いていたシーンのCinemachine設定の案内は別 |
+| 未確認 | 予兆と判定をつないだコントローラーをJキーで通して遊ぶ確認、実際の釣り場と時間帯からの起動、難易度の手触りの調整 |
+
+確認日時: 2026-12-03 17:13:21 JST
+対象集合: 14ファイル、SHA-256 `012b565259664fb39fa2ac39f3d6ea4a978d6bc47861de9b140fdff2c4bd5ed9`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png` | 5dfaba774fc0802f911d2944993db3b377ec7583fd8b8370d6396b6ba828508e | 2026-12-03 17:13:21 JST | 題字の飾り線を削除した夜の盤面 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartMorning.png` | 1f6cd4cb74baeb8c152357baaa1c69c8ada70a15cc06aec7a2767dfc5931d63f | 2026-12-03 17:13:21 JST | 朝の盤面 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartMorning.png.meta` | 6088563ab681e8232b289aa03ae3faef9d3e297dca9b4a0d9b4eedffa6c86a54 | 2026-12-03 17:13:21 JST | Point・非圧縮のSprite設定、新規GUID | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartEvening.png` | fcac146387827eda6a289c1af2d055b72a2bc0945c8deee1ca298dcfba7fc139 | 2026-12-03 17:13:21 JST | 夕方の盤面 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartEvening.png.meta` | 33fa1ea043da2f833e9db0778a31f3e642682bb8f50e73c40458f13914ee4216 | 2026-12-03 17:13:21 JST | Point・非圧縮のSprite設定、新規GUID | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | e00287e97a457e98077371aa90cec7dbf2c16d5c8ac7c90bc6a3583bab1c7deb | 2026-12-03 17:13:21 JST | 朝・夕方の盤面の参照を追加 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameSettings.cs` | 7c08fef6c27f21695ba0dcbbf6f67a56e6a9a6bdf38e72d3e7d9457a517a31b5 | 2026-12-03 17:13:21 JST | 盤面の追加とChartAt | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | 1740f072abcea8f2b59b6315b61c3a3123b7cbae91a7d83903bdb1a0156e49e0 | 2026-12-03 17:13:21 JST | 題字の削除と時間帯の色 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameController.cs` | 656fa7bd7d456771ea32f0eef4d294565c2a6db043fe3a2640422c0260a9f28b | 2026-12-03 17:13:21 JST | 開始時の時間帯を渡す | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs` | 4beaf8dfee20680e885ed7e9e3f8a80a5277af41eeefcddbe4e74abd6bf7e12d | 2026-12-03 17:13:21 JST | 魚と道具による速さと帯の幅 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs.meta` | 903d5c9c12318c296d868d813cdf3b72b16a1452bbb0fb6be5720dcc9ffca5a8 | 2026-12-03 17:13:21 JST | 新規スクリプトのGUID | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameController.cs` | ed8bb95891d9f0f1bef54b6d6da7bb1688ac1c35583f16b01a3e0472bf2b36eb | 2026-12-03 17:13:21 JST | 強化の受け取り、予兆、RippleRoundでの判定 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | 0f02d8295fe4da2749897bf3681389a411d2341fc283859ca5fbbdffe3ec733f | 2026-12-03 17:13:21 JST | 今回の帯、予兆、帯の中の光 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | e4ef3eb0e441119636b5775d39a02e2d0e843e97d4fb19290fb90e4011656a04 | 2026-12-03 17:13:21 JST | 新しいコンストラクタと波紋の難易度の検証 | 改修済 |
+
+#### 9-2s. 潮路の残り時間を日中は太陽の時計にする
+
+【出所】2026-12-03 JST、本チャットで太陽が出ている時間は対応する時計にしてほしいという依頼を受けた
+【変更】15×15ドットの太陽RouteSun.pngを追加し、RouteMiniGameSettings.ClockAtで明け方・昼・夕方は太陽、夜は月を選ぶ　Sunが未設定なら月で代用する
+太陽も右から欠け、欠けた部分は茶色の影で示す　夕方の太陽だけ夕日の色に寄せる　9-2rで月に付けた日中の色付けは太陽に置き換えた
+【検証】recompileでエラー0、FishingMiniGameChecks.Run合格　Play Modeで残り6割の時計を昼・夕方・夜でcaptureし、太陽2種と月の欠け方を目視確認した
+【未確認】実際の釣り場と時間帯からの起動
+
+対象集合: 5ファイル、SHA-256 `b350a1de5481cc1571ae62ec1e863b77b28719f43cd986a266df5ec48262a2c7`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteSun.png` | 63647f38f35c6e7e44589b3df2fa1500d3796c39a031c1fdbeebf6bcadb91b68 | 2026-12-03 17:20:47 JST | 太陽の時計 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteSun.png.meta` | d4be7c2254d06c91cf9bb4489f39598122f7ec52365a6101c4d4bf2ed495ed94 | 2026-12-03 17:20:47 JST | Point・非圧縮のSprite設定、新規GUID | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | 2a1af9e6cb587a0c1b5207d92353bbd27ed183be1ed0b7a3d4659edf9d228269 | 2026-12-03 17:20:47 JST | Sunの参照を追加 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameSettings.cs` | 9162bfc09f476592b9f864446f4bbd05d7992613a3cd7ad850d3f44175128ee9 | 2026-12-03 17:20:47 JST | SunとClockAt | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | 38aa60210b9eb335098218af04a7301040b6bba9a75dac78244aeaada804476d | 2026-12-03 17:20:47 JST | 時間帯で太陽と月の時計を切り替え | 改修済 |
+
+#### 9-2t. 潮路の経路と障害物を毎回抽選する
+
+【変更】釣りの開始時に逃走先まで連続する経路を生成し、残るマスに長靴とわかめを配置する　基準配置の手数・個数と制限時間の計算は維持する
+
+【検証】Unityのコンパイラとプロジェクトの応答ファイルで本体・Editorのコンパイルに合格　独立したMonoプロセスで固定1000シード×4難易度×2強化倍率を検査し、8000ラウンドすべてで盤面内の配置・非重複・隣接移動・捕獲に合格　UnityのPlay画面での操作と描画は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | `2a1af9e6cb587a0c1b5207d92353bbd27ed183be1ed0b7a3d4659edf9d228269` | 2026-12-03 JST | 基準配置と個数を確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `2eb7552b99ecae7c2f7d724452931fcd0c38c30166faabd4ced8aee849b5149a` | 2026-12-03 JST | 128シードの検証を追加 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameController.cs` | `656fa7bd7d456771ea32f0eef4d294565c2a6db043fe3a2640422c0260a9f28b` | 2026-12-03 JST | 開始ごとのラウンド生成を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameSettings.cs` | `dc519cf5acbd50b5e863f40db38d6127e318cd4a619d74ea76375345e72e6c24` | 2026-12-03 JST | 基準配置の用途を明記 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | `d6df6838f5d688dda4cb0a4338354fc71b048ace5812725fd43790429427dbd3` | 2026-12-03 JST | 今回の障害物を描画 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteRound.cs` | `cc649fa6628c2b4037eca6e69a5626628f7d0ea65f47b727a631668f6c19bc9c` | 2026-12-03 JST | 逃走先を含む経路と障害物を生成 | 改修済 |
+
+対象集合のSHA-256 `1436bbc441fa802a2e10b25ad7e23273be014d3fed6892eca9dac4d224c6b33e`
+
+#### 9-2u. 波紋合わせで白い輪を押せる時間を難易度別に調整
+
+未強化の成功受付はEasyから順に約0.86秒、0.44秒、0.29秒、0.20秒　アジと魚ID1009で抽選できる　魚の難易度自体は維持した
+
+【検証】本体とEditorのコンパイルに合格　Monoで4難易度×3強化倍率の成功・大当たりの受付時間と判定境界を確認　両魚の設定参照を照合　Unityでの通しプレイは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1009.asset` | `5a10ed2b8cb6e3e7c157b906dacd1e038597651bfef01b3645280274e591cc46` | 2026-12-03 JST | Normalの抽選候補を追加 | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_Ripple.asset` | `db06dd0d3c1271ed5fd39fd5c2b55a2692195d885b3e6029d37a2e4b9c83a5c6` | 2026-12-03 JST | 基準時間と半径を確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `da7a5089f5d55b7a7414bb3025d79ded6deaf803a7bb5ab07e6011cd51e3ff1c` | 2026-12-03 JST | 受付時間の段階差と魚別抽選を検査 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameSetup.cs` | `2b1d9ac864fa4e88e095ecadd49718743065e5b6ac66523474ae31c44ff64fb1` | 2026-12-03 JST | Normalの魚にも波紋を登録 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameController.cs` | `ed8bb95891d9f0f1bef54b6d6da7bb1688ac1c35583f16b01a3e0472bf2b36eb` | 2026-12-03 JST | 魚の難易度と表示半径での判定を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | `0f02d8295fe4da2749897bf3681389a411d2341fc283859ca5fbbdffe3ec733f` | 2026-12-03 JST | 描画半径と帯を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs` | `e974bb6d9d8f9c9c65c544dd0c34d9c8380a887a1c5cd9b1426b52f02220e9be` | 2026-12-03 JST | 帯の難易度倍率を調整 | 改修済 |
+
+対象集合のSHA-256 `b281bcdbbc1eca7a6d8e8de4959aeb8b3bd7fd0cada35ee205587e890e3cf4a9`
+
+#### 9-2v. 波紋合わせの難易度を白い円の個数に切り替える
+
+9-2uの難易度別の受付時間を置き換える　Easyから順に1〜4個の円を一つずつ押す　全難易度で帯までの時間を円ごとに抽選し、同じ釣具なら帯を通る時間は一定とする
+
+【検証】Unityのコンパイラで本体とEditorがコンパイルに合格　独立Monoで100シード×4難易度×3強化倍率×3釣果を120Hz相当で検査し、3600ラウンドすべてで受付時間・回数・終了結果に合格　固定シードを注入したためUnityのシード取得と画面での通し操作は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `22966d1f786ea72079d9cf226c9da25064d0c9f63b5264ecac76fd11e144954c` | 2026-12-03 JST | 個数・タイミング・釣果の検査 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameController.cs` | `f2c9a5c128fcf32d995d914dfa3db6f2a01699be0f889411148800a5289d7dbe` | 2026-12-03 JST | 各円に新しい押下を要求 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | `2f206cac0b08c548af00092963f86305ee4a81f33be2b7d767a7d47e1e8414d6` | 2026-12-03 JST | 現在の円の番号と総数を表示 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs` | `3f3cc56cd5042177141b26702afdf9b12d91bd67684105e5689147591fca561b` | 2026-12-03 JST | 個数・時間と釣果の管理 | 改修済 |
+
+対象集合のSHA-256 `60e5a0726708206df1f415bdeb536ee1a4ea99b693843cd9af8b4afbdf53acda`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
