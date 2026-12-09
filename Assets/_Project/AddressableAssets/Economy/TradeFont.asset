@@ -419,6 +419,42 @@ MonoBehaviour:
       m_LigatureGlyphID: 10975
     - m_ComponentGlyphIDs: 5f0e0000a5080000u
       m_LigatureGlyphID: 7488
+    - m_ComponentGlyphIDs: 17000000100000001200000012000000u
+      m_LigatureGlyphID: 9650
+    - m_ComponentGlyphIDs: 170000001000000018000000u
+      m_LigatureGlyphID: 9630
+    - m_ComponentGlyphIDs: 17000000100000001200000012000000u
+      m_LigatureGlyphID: 9603
+    - m_ComponentGlyphIDs: 170000001000000018000000u
+      m_LigatureGlyphID: 9583
+    - m_ComponentGlyphIDs: 18000000100000001200000012000000u
+      m_LigatureGlyphID: 9651
+    - m_ComponentGlyphIDs: 18000000100000001200000013000000u
+      m_LigatureGlyphID: 9657
+    - m_ComponentGlyphIDs: 18000000100000001200000011000000u
+      m_LigatureGlyphID: 9643
+    - m_ComponentGlyphIDs: 180000001000000019000000u
+      m_LigatureGlyphID: 9634
+    - m_ComponentGlyphIDs: 18000000100000001a000000u
+      m_LigatureGlyphID: 9639
+    - m_ComponentGlyphIDs: 18000000100000001200000012000000u
+      m_LigatureGlyphID: 9604
+    - m_ComponentGlyphIDs: 18000000100000001200000013000000u
+      m_LigatureGlyphID: 9610
+    - m_ComponentGlyphIDs: 18000000100000001200000011000000u
+      m_LigatureGlyphID: 9596
+    - m_ComponentGlyphIDs: 180000001000000019000000u
+      m_LigatureGlyphID: 9587
+    - m_ComponentGlyphIDs: 18000000100000001a000000u
+      m_LigatureGlyphID: 9592
+    - m_ComponentGlyphIDs: 1a000000100000001200000012000000u
+      m_LigatureGlyphID: 9653
+    - m_ComponentGlyphIDs: 1a000000100000001200000011000000u
+      m_LigatureGlyphID: 9644
+    - m_ComponentGlyphIDs: 1a000000100000001200000012000000u
+      m_LigatureGlyphID: 9606
+    - m_ComponentGlyphIDs: 1a000000100000001200000011000000u
+      m_LigatureGlyphID: 9597
     m_GlyphPairAdjustmentRecords:
     - m_FirstAdjustmentRecord:
         m_GlyphIndex: 962
