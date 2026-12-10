@@ -1,48 +1,137 @@
+
 using R3;
-using SceneLoadServices;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using SceneLoadServices;
 
 namespace PauseMenu
 {
-    /// <summary>タイトルへ戻る確認パネルを表示する</summary>
+    /// <summary>
+    /// ポーズメニューと各サブ画面の表示を管理する
+    /// </summary>
     public sealed class PauseMenuView : MonoBehaviour
     {
+        [Header("ポーズメニュー")]
+        [SerializeField] private GameObject _canvas;
         [SerializeField] private GameObject _panel;
-        [SerializeField] private Button _resumeButton;
-        [SerializeField] private Button _returnToTitleButton;
+
+        [Header("音量調節")]
+        [SerializeField] private Button _audioUpButton;
+        [SerializeField] private Button _audioDownButton;
+        [SerializeField] private TMP_Text _audioValue;
+
+        [Header("操作説明")]
+        [SerializeField] private Button _guideOpenButton;
+        [SerializeField] private GameObject _guideCanvas;
+        [SerializeField] private Button _guideBackButton;
+
+        [Header("タイトル確認")]
+        [SerializeField] private Button _titleOpenButton;
+        [SerializeField] private GameObject _titleConfirmCanvas;
+        [SerializeField] private Button _titleConfirmButton;
+        [SerializeField] private Button _titleCancelButton;
+
+        [Header("シーン")]
         [SerializeField] private SceneReference _titleScene = new();
 
-        public bool IsConfigured => _panel != null && _resumeButton != null && _returnToTitleButton != null;
+        public bool IsConfigured =>
+            _panel != null &&
+            _audioUpButton != null &&
+            _audioDownButton != null &&
+            _audioValue != null &&
+            _guideOpenButton != null &&
+            _guideCanvas != null &&
+            _guideBackButton != null &&
+            _titleOpenButton != null &&
+            _titleConfirmCanvas != null &&
+            _titleConfirmButton != null &&
+            _titleCancelButton != null;
+
         public SceneReference TitleScene => _titleScene;
-        public Observable<Unit> OnResumeClicked => _resumeButton.OnClickAsObservable();
-        public Observable<Unit> OnReturnToTitleClicked => _returnToTitleButton.OnClickAsObservable();
+        public Observable<Unit> OnAudioUpClicked =>
+            _audioUpButton.OnClickAsObservable();
 
-        /// <summary>開始時は確認パネルを隠す</summary>
-        private void Awake() => Hide();
+        public Observable<Unit> OnAudioDownClicked =>
+            _audioDownButton.OnClickAsObservable();
 
-        /// <summary>確認パネルを表示してゲームに戻るボタンを選ぶ</summary>
-        /// <example>通常操作中にEscを押したときに呼ぶ</example>
+        public Observable<Unit> OnGuideOpenClicked =>
+            _guideOpenButton.OnClickAsObservable();
+
+        public Observable<Unit> OnGuideBackClicked =>
+            _guideBackButton.OnClickAsObservable();
+
+        public Observable<Unit> OnTitleOpenClicked =>
+            _titleOpenButton.OnClickAsObservable();
+
+        public Observable<Unit> OnTitleConfirmClicked =>
+            _titleConfirmButton.OnClickAsObservable();
+
+        public Observable<Unit> OnTitleCancelClicked =>
+            _titleCancelButton.OnClickAsObservable();
+
+
+
+        /// <summary>ポーズメニューを初期表示する</summary>
         public void Show()
         {
+            _canvas.SetActive(true);
+
             _panel.SetActive(true);
-            _resumeButton.Select();
+            _guideCanvas.SetActive(false);
+            _titleConfirmCanvas.SetActive(false);
         }
 
-        /// <summary>確認パネルを閉じる</summary>
-        /// <example>ゲームへ戻るときやSceneを離れるときに呼ぶ</example>
+        /// <summary>操作説明画面を表示する</summary>
+        public void ShowGuide()
+        {
+            _panel.SetActive(false);
+            _guideCanvas.SetActive(true);
+            _titleConfirmCanvas.SetActive(false);
+
+            _guideBackButton.Select();
+        }
+
+        /// <summary>タイトル確認画面を表示する</summary>
+        public void ShowTitleConfirmation()
+        {
+            _panel.SetActive(false);
+            _guideCanvas.SetActive(false);
+            _titleConfirmCanvas.SetActive(true);
+
+            _titleCancelButton.Select();
+        }
+
+        /// <summary>全てのポーズ関連画面を非表示にする</summary>
         public void Hide()
         {
-            if (_panel != null) _panel.SetActive(false);
+            if (_canvas != null)
+                _canvas.SetActive(false);
         }
 
-        /// <summary>シーン読み込み中のボタン連打を防ぐ</summary>
-        /// <param name="interactable">操作を受け付ける場合はtrue</param>
-        /// <example>Title読み込み中はfalseにする</example>
+        /// <summary>音量表示を更新する</summary>
+        public void SetAudioValue(float volume)
+        {
+            _audioValue.text = Mathf.RoundToInt(volume * 100f).ToString();
+        }
+
+        /// <summary>音量ボタンの操作可否を変更する</summary>
+        public void SetAudioInteractable(bool interactable)
+        {
+            _audioUpButton.interactable = interactable;
+            _audioDownButton.interactable = interactable;
+        }
+
+        /// <summary>シーン遷移中などに全ボタンの操作を制限する</summary>
         public void SetInteractable(bool interactable)
         {
-            _resumeButton.interactable = interactable;
-            _returnToTitleButton.interactable = interactable;
+            _audioUpButton.interactable = interactable;
+            _audioDownButton.interactable = interactable;
+            _guideOpenButton.interactable = interactable;
+            _titleOpenButton.interactable = interactable;
+            _guideBackButton.interactable = interactable;
+            _titleConfirmButton.interactable = interactable;
+            _titleCancelButton.interactable = interactable;
         }
     }
 }
