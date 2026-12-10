@@ -286,6 +286,8 @@ XMLコメントの記法はMicrosoft公式資料を参照し、どの関数へ�
 【事実】調査時のUnityは `6000.6.0f1`、主な仕組みはuGUI／VContainer／R3／UniTask／Input System／URP／FMODである
 版の正本は `ProjectSettings/ProjectVersion.txt`、依存の参照は `Packages/manifest.json`、解決結果は `Packages/packages-lock.json` とする
 
+自作ゲームアセットを動的に読み込む場合はAddressablesへ登録するか、登録済みアセットの依存として参照する
+
 依存は必要最小限とし、追加・更新時に版・入手元・許諾・通信・権限を確認する
 依頼にないmajor更新やパッケージ再解決を行わない
 MCP利用時は対象プロジェクト・Editorを確認し、接続状況を古い文書名だけで判断しない
@@ -446,11 +448,34 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 | --- | --- | --- |
 | ECON-01 | 確定 | お金と物の購入・売却を区別し、画面と処理が同じ残高・所持数を参照する |
 | ECON-02 | 確定 | 残高不足・材料不足・無効数量・連続決定で片側だけ更新しない |
-| UPG-01 | 部分確定 | お金を消費する自己強化を用意する　項目・上限・価格・実効果はTBD-03 |
-| ALC-01 | 確定 | 強化画面から魚を直接消費してポーションと交換する要素を用意する |
+| UPG-01 | 確定 | 交換所で移動速度・釣りゲージ増加速度を各5回まで購入し即反映する　段階別の価格・追加割合をSOで定義する　数値は8-5aの仮値 |
+| ALC-01 | 確定 | 交換所でアジ1匹を直接消費し、気配消しのポーション1本を所持品へ追加する |
 | ALC-02 | 部分確定 | ポーション使用で敵に見つかりにくくなる　反映先・量・期間・重ねがけはTBD-04 |
 | QUOTA-01 | 部分確定 | TUT-03の時点でノルマを提示する　数量・期限・納品方法・未達成時の結果はTBD-01 |
 | QUOTA-02 | 暫定 | 売却・調合とノルマ納品は別操作とする　納品契約を確定するまでは売買成功通知でノルマを達成させない |
+
+#### 8-5a. 強化と調合の実装契約（2026-11-12 JST）
+
+【確定】本チャットのユーザー回答と実装依頼に基づき、強化はアイテムを経由せず、購入済み段階を所持数とは分離して保持する
+価格と効果量は `Assets/_Project/AddressableAssets/Economy/Upgrades/` の2つのSOで段階別に編集する
+未強化はLv0、最大はLv5とし、効果は「元の値 × (1 + 購入済み段階の追加割合の合計)」で計算する
+移動は水平方向の速度、釣りはゲージ式ミニゲームで魚がバー内にいる間の増加速度へ反映する
+購入は1段階ずつ確定し、残高・強化段階を同時に保存する　シーン移動・翌日・再起動で保持する
+旧セーブに強化段階がなければ未強化として扱い、既存の音量と会話履歴を保持する
+調合は既存の魚とアイテムの交換処理を再利用し、支払い・材料・保存の失敗で一部だけを更新しない
+【対象外】今回のポーション実装は作成・所持・保存までとし、使用・発見判定への効果・持続時間・重ねがけは含めない
+
+| 購入段階 | 価格（両強化共通の初期値） | 移動速度の追加割合 | 釣りゲージ増加速度の追加割合 |
+| --- | --- | --- | --- |
+| 1 | 100 | 5% | 10% |
+| 2 | 200 | 5% | 10% |
+| 3 | 300 | 10% | 15% |
+| 4 | 500 | 10% | 15% |
+| 5 | 800 | 15% | 20% |
+
+【暫定】上記はユーザーが採用した調整用の仮値であり、最終バランスではない　最大倍率は移動1.45倍、釣り1.70倍となる
+TBD-03の強化項目・上限・反映方法、TBD-04のこの調合材料・個数、TBD-05のこの取引の保存時点、TBD-07の強化調整値の置き場所は本節で確定する
+各TBDのその他の未決事項は維持する
 
 ### 8-6. 画面・入力・表現とモックの境界
 
@@ -882,7 +907,229 @@ Unity 6000.6.0f1の対象プロジェクトで再コンパイル完了、Console
 | Assets/_Project/Scripts/Dialogue/DialogueTrigger.cs | f16765ac30c891b16c4f7d0e3bdb342092dd6923b2466469f978f8a39c02834a | 2026-11-05 JST | 重複定義除去・任意の操作案内の依存解決を確認 | 改修済 |
 | Assets/_Project/Scripts/Dialogue/GameplayDialogueStartup.cs | fa173abb8bdfa632b1913bd6077993edc7b281b9ea1e4fa686eb7dd50456f39e | 2026-11-05 JST | 重複定義除去・任意の操作案内の依存解決を確認 | 改修済 |
 
-#### 9-2g. CampStageのラジオ会話時の立ち位置
+#### 9-2g. 交換所の即時強化とアジの調合（UPG-01・ALC-01）
+
+【出所】2026-11-12 JSTの本チャットで、実装計画と段階別仮値の採用をユーザーが明示した
+作業開始時はbranch `main`、HEAD `3280115e95ddc1a2e9044c38959323b8bcc1d1f4`、既存差分なし
+【実装】強化SO2件、Root共有サービス、アイテム所持数とは別の強化段階、残高との同時保存、移動とゲージへの倍率反映、交換所4タブ、アジから薬へのレシピを追加した
+薬は既存のTool分類と所持欄を利用し、購入価格0の調合専用として登録した　アイコンはこの作業で生成した簡素な薬瓶を使用する
+購入段階はSOへ書き込まずセーブに保持する　SOは名前・説明・上限・段階別価格・段階別追加割合を定義し、今回の2件の上限は5とする
+
+| 検証 | 結果・範囲 |
+| --- | --- |
+| 変更前 | EconomyChecks.Run合格、Unity 6000.6.0f1 |
+| コンパイル・初期アセット | UpgradeSetup.Run合格、強化2件・薬・レシピ・ItemCatalogの参照を生成 |
+| 取引・保存 | EconomyChecks.RunとUpgradeChecks.Run合格　段階別価格、累積45%/70%、最大5回、古い段階の再送、残高不足、材料不足、無効数量、薬の保存復元、旧セーブ、不正な段階、音量・会話保持を確認 |
+| 保存失敗 | 一時保存先に書き込みできない条件を作り、残高・強化・魚・薬・保存済みファイルを保持することを確認　ログ内の2件のUnauthorizedAccessExceptionは意図した失敗条件 |
+| 能力反映 | PlayerMovementの速度計算とGaugeMiniGameModelの同一乱数・同一時間で比較し合格　既存FishingMiniGameChecks.Runも合格 |
+| Play ModeのUI | EconomyUIChecks.Run合格　実Prefabの売却・購入・交換・強化タブ、購入、同一フレーム二重決定、残高不足、上限、調合、薬の所持欄表示を確認　フレーム進行も確認 |
+| 実シーン | UpgradeSceneChecks.Run合格　CampStageで購入→FishingStage→CampStageで同じ強化を共有し、速度への反映と保存復元を確認　Rootの保存先だけ一時ファイルに差し替えて実施 |
+| 検証コードの修正 | 実シーン検証の初回は保存先差し替えがRoot生成に間に合わず停止　次回はVContainerの同一実装型登録が競合したため、Root生成前に別実装型のテスト保存先を登録する方法へ修正　最終実行で合格 |
+| 表示 | Library/UpgradeAfter.png、UpgradeMaximum.png、AlchemyBefore.png、PotionInventory.pngを1920x1080で取得し主要画面を目視確認　1280x720は詳細の画像取得のみで、全解像度の一覧表示保証には使わない |
+| 既存警告 | DOTweenの旧PluginImporter、Cinemachineの既存警告などを変更前から確認　既存依存を更新・警告抑制していない |
+| 差分 | 検証で更新されたTradeFontとLiberationSansの動的キャッシュを開始時へ復元し対象外にした　git diff --check合格 |
+| 限界 | 入力を接続したUIメソッドからの自動操作であり、人のキーボード・マウス操作の通しQA、チュートリアル全体、敵遭遇、最終バランス、配布ビルドは未確認　ポーション使用と効果は今回対象外 |
+
+【独立レビュー】未実施　メイン担当の差分確認とUnityの複数の検証手段で照合した
+【配送】コミット・pushは依頼されておらず未実施
+
+確認日時: 2026-11-12 18:08:09 JST
+対象集合: 41ファイル、SHA-256 `861d4f71f96e73a200cd65eac971420f1da3b877b8abf02669996a304fa0e5dc`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Resources/Economy/Exchange_Aji_StealthPotion.asset` | 3a0b839279f89f22989b20e9e84ef6c8923096210995eee37f21ca48781d32b2 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Resources/Economy/Exchange_Aji_StealthPotion.asset.meta` | ecf10dc098b8de7046ecb1524cba45e84c79873205732f56ca40208e81ae4da4 | 2026-11-12 18:08:09 JST | 新規アセットとスクリプトのGUID、Unity生成結果を保持 | 改修済 |
+| `Assets/_Project/Resources/Economy/StealthPotion.asset` | a07fe07b1c4dc1618b754844702cdd5f84f2b40dac869cf0a497439542d1566b | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Resources/Economy/StealthPotion.asset.meta` | 42e309dea7d9b08527f7f871dd416cade69bdcb72b7e9cbf085f0ea6c7a57468 | 2026-11-12 18:08:09 JST | 新規アセットとスクリプトのGUID、Unity生成結果を保持 | 改修済 |
+| `Assets/_Project/Resources/Economy/StealthPotion.png` | a9f49029f6e752adcb7078dcda42fc465fb714b29d23067ef8c2d5c0594bea33 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Resources/Economy/StealthPotion.png.meta` | 0b046ea8ecc9d251f9c850081e66848d03ae56bdeabc995c5a887f3b9085f6a0 | 2026-11-12 18:08:09 JST | 新規アセットとスクリプトのGUID、Unity生成結果を保持 | 改修済 |
+| `Assets/_Project/Resources/Economy/Upgrades.meta` | ef538782f10f34b3e6baf623bf15ba294ce474f24834691f68b98dcdc750ff02 | 2026-11-12 18:08:09 JST | 新規アセットとスクリプトのGUID、Unity生成結果を保持 | 改修済 |
+| `Assets/_Project/Resources/Economy/Upgrades/FishingGain.asset` | 1a383769a6df3e19a0ccd04d547dcc7e04826c21f33a2836fd33569f409169b2 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Resources/Economy/Upgrades/FishingGain.asset.meta` | 4b5366416819614776675c00dbf8dad12c603b1975a6509a76f36dfc1772e235 | 2026-11-12 18:08:09 JST | 新規アセットとスクリプトのGUID、Unity生成結果を保持 | 改修済 |
+| `Assets/_Project/Resources/Economy/Upgrades/MoveSpeed.asset` | 22a3b5ad328817d180362517a4b6daaebc341a028ead7288154c24385bad1aae | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Resources/Economy/Upgrades/MoveSpeed.asset.meta` | c8bcd7349997246fdca86e459be3a4310a4f2bae44f29922f98f404c1e302171 | 2026-11-12 18:08:09 JST | 新規アセットとスクリプトのGUID、Unity生成結果を保持 | 改修済 |
+| `Assets/_Project/SO/Item/ItemCatalog.asset` | d1c69f28facafcb9c8ca1bd03beed1be59a7885bc8033cb570c7a942d30b6bb3 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/Data/Exchange/ExchangeRecipeDefinition.cs` | 8e62627bd9b1e9eb380dbcd7cd3d0391a4b5affce97ad29b60f15f7f5aa1b672 | 2026-11-12 18:08:09 JST | 既存の取引・保存・表示・DIとの接続を確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | 406d1b8f8e760a26d06d767d3e144b287d4f53d7b7c2d9e129cd61d3a073c392 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs.meta` | 8ec94277998869624bef3ba522b2b79d8e444d764fd933d73108efd469d77df1 | 2026-11-12 18:08:09 JST | 新規アセットとスクリプトのGUID、Unity生成結果を保持 | 改修済 |
+| `Assets/_Project/Scripts/Editor/EconomyChecks.cs` | e1f8bd9558786d293d808b75db7fb17bd8ca9c543b03774f42bfa153c9e47977 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/Editor/EconomyUIChecks.cs` | b1b3dfd123e251cc761af5dc76fe534b748bcb3301d8b137acb624dc749146de | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | 891ab018cb6c679e70f9aaafd16700448d58db4bc939b3de7e538bc433a9d421 | 2026-11-12 18:08:09 JST | 既存の取引・保存・表示・DIとの接続を確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/UpgradeChecks.cs` | 3447ed259c735806fce547ec74e95e10d65190102422d78882499b0bff66b188 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeChecks.cs.meta` | af9a74c8021ed6c8232148eb8b7dacc35b52d978f27cd60edf358f509964b50a | 2026-11-12 18:08:09 JST | 新規アセットとスクリプトのGUID、Unity生成結果を保持 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeSceneChecks.cs` | 8ba373dd63f03d19d7df110d6d1d22f1ba9fa85f96be22f23f11348d85940452 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeSceneChecks.cs.meta` | e0ba57fe5219aa748948ceb82af3709d24bad32ba89890d22daaff82710b15de | 2026-11-12 18:08:09 JST | 新規アセットとスクリプトのGUID、Unity生成結果を保持 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeSetup.cs` | c8421f1634690497a60181be3b6b5720de6929f0fc97018a730e8264953d2887 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeSetup.cs.meta` | 97d874abef349c87908a5b53ea6f9b1211823962adba4f0ffd1d34314d201a51 | 2026-11-12 18:08:09 JST | 新規アセットとスクリプトのGUID、Unity生成結果を保持 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/ExchangePointService.cs` | f8ea2cacc71dbfd8e962e952934d366409afbd979aedd2f3a20145ba409da3a4 | 2026-11-12 18:08:09 JST | 既存の取引・保存・表示・DIとの接続を確認 | 分析済 |
+| `Assets/_Project/Scripts/ExchangePoint/ExchangePointView.cs` | 3e2e9e295cb4914add9346a53b9d9c78f6dcf3c4cb6b4934d9e43dd509f27551 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | f1355e657c25639ced69cca789cd3e5de22f2942a57bd85becc4818f4fefd0b3 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs` | ca30a69cf0b12dd93cc9e501558431dae065c0377562de56a9391dc40e48fbb8 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs.meta` | 83726b862a8fb6c7d59f9b4fe6aab6b0e1be7e0e9cebc0d22a4a3e151f7d33f5 | 2026-11-12 18:08:09 JST | 新規アセットとスクリプトのGUID、Unity生成結果を保持 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | 442952476f14308ac05e5505089221cdad283fec52d11a50c90ffe735de60fdc | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/InventoryPresenter.cs` | ff9a7c037e595f989ad910100d125afe9f4397df7efd9b9a9298967dd9a6745d | 2026-11-12 18:08:09 JST | 既存の取引・保存・表示・DIとの接続を確認 | 分析済 |
+| `Assets/_Project/Scripts/Inventory/Inventoryview.cs` | 8f72c9c64a03ecad1aa81583902229cad35daa4b51c039da007527c0eba6c863 | 2026-11-12 18:08:09 JST | 既存の取引・保存・表示・DIとの接続を確認 | 分析済 |
+| `Assets/_Project/Scripts/LifetimeScopes/CampStageLifetimeScope.cs` | d43ac40d7d337b498fb1d40f8f90bd559db59f3ae93e5b14372135e9fe1d7ce7 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | 98875e5dff2fe3d42f7526acccb7d4ca6097fde7905a152663343a01ba3466d0 | 2026-11-12 18:08:09 JST | 既存の取引・保存・表示・DIとの接続を確認 | 分析済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs` | e2b38d1dcec99dc3ebc2dea6810c836ef504f26444fefbf09a3cf47528369226 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/Gauge/GaugeMiniGameController.cs` | 7d6e0842829a24db25c6a7cf7cb01c420edc963e3794469d3d3daf92e0e3350f | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/Gauge/GaugeMiniGameModel.cs` | c62c91773329c308cbef81063a4c3159ae90f7c160cb3b887b666134d8daea5d | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/Movement/PlayerMovement.cs` | dc2bcc2e8d292da87556dea6f1b1e0265ba4f1dd518c6b3aa19c5ff98d482267 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | 60264f42d8baa07289f2d02ff1b174cdb977e9a1d69f688e48d84c8518813d81 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/SaveService.cs` | 665435ffc11aa2e14835be547e636401fef98dfe076633bf5ed4f5ff85324044 | 2026-11-12 18:08:09 JST | 既存の取引・保存・表示・DIとの接続を確認 | 分析済 |
+| `Assets/_Project/Scripts/View/ItemMenuNavigation.cs` | d76b69cf48e4015a7b55a1119fa12037211eaeb5897b212c8e36a893b7c24d94 | 2026-11-12 18:08:09 JST | 購入・能力反映・調合・UI・保存・検証の今回対象 | 改修済 |
+
+ローカルの固定検証ログ（生成物のため共有差分には含めない）
+
+| 相対パス | SHA-256 |
+| --- | --- |
+| `Library/UpgradeBaseline.log` | 552400b3067da169c649fed558d2005025e53e4fb9bd4e4f5c449c3c1abffa95 |
+| `Library/UpgradeSetupFinal.log` | 67c1a6b18cf1e2512f34991b07f22588d4eb202c179ee16d75c79f3b83f45b38 |
+| `Library/UpgradeUIFinal.log` | 294bfd9915caa97117a76303f91c128b783e84b1d2af8eb0ff06ff2535f3e1e4 |
+| `Library/UpgradeScenesVerified.log` | 51cb124de83e20c16c0cd9b58a71efa41b0e8a0c47bc08b01b73c75c8ae4fdfe |
+
+#### 9-2h. ポーション画像をユーザー提供素材へ差し替え
+
+【出所】2026-11-12 JST、本チャットで提供されたpotion.pngをポーション画像として使う依頼
+【変更】StealthPotion.pngを提供画像の原寸・透過を維持して差し替えた　9-2gの自動生成アイコンを置き換える
+【検証】提供画像とのバイト一致、既存metaのGUID、SOのSprite参照、Single Spriteと透過設定を静的確認した
+交換所と所持欄は同じItemDefinitionの画像を参照するため、両方で差し替え後の素材を使用する
+【未確認】差し替え後のUnity再インポート・Play表示は未実行　取引・効果・保存のコード変更はない
+9-2gのハッシュと画面検証は差し替え前の固定記録として保持する
+
+対象集合: 3ファイル、SHA-256 `20479b85b5df56f098444799a156ad9924cb3d215290ecf871966ce4ddf0b523`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Resources/Economy/StealthPotion.asset` | a07fe07b1c4dc1618b754844702cdd5f84f2b40dac869cf0a497439542d1566b | 2026-11-12 19:02:59 JST | 既存GUID・Sprite参照・透過設定を維持 | 分析済 |
+| `Assets/_Project/Resources/Economy/StealthPotion.png` | 846e253df899972fefbaace7e0e179cd628b86989fb18a021514f1e4859a4a3f | 2026-11-12 19:02:59 JST | ユーザー提供画像へ差し替え、元画像とバイト一致 | 改修済 |
+| `Assets\_Project\Resources\Economy\StealthPotion.png.meta` | 0b046ea8ecc9d251f9c850081e66848d03ae56bdeabc995c5a887f3b9085f6a0 | 2026-11-12 19:02:59 JST | 既存GUID・Sprite参照・透過設定を維持 | 分析済 |
+
+#### 9-2i. 自作ResourcesのAddressables移行
+
+経済アセットは `EconomyAssets` からカタログ・強化・レシピ・表示素材をまとめて取得する　レシピ追加時はその参照を一覧に登録する
+水しぶき材質は `FishingCatchSplash` で初回の釣り成功時にロードする　各ハンドルはRootと釣りViewがそれぞれ解放する
+外部パッケージが配置を要求するResourcesは対象外
+
+【合格】Unity 6000.6.0f1で経済・強化検証、キャンプと釣り場の往復、交換所UI検証、Windows向けAddressablesビルドを実行した
+既存ビルドを使うPlay Modeでも交換・調合・強化UI検証が合格し、水しぶき材質からProject/OceanCaptureParticlesシェーダーを取得できた
+【未確認】単体Playerでの起動、実釣り中の水しぶきの目視
+
+対象集合は46ファイル、SHA-256 `0f33f82de678408046ccc617241a08668237a913cd9be3ddec20e472f54da73b`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/AddressableAssetsData/AssetGroups/Default Local Group.asset` | 45e9711e92a38d9f0c6714948a8be892ab6b2af6d9a2f2afd6d3be55701f03c5 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets.meta` | 089e30ed495a2d395453abbd34a605c9cf72dc415196cf6937d4e19a2ebb84d2 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy.meta` | 6694d77f146fd3df8ddea77a83d09f4c97e84bbc0e23b7669b22bea3f220fe6a | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/CollectionCooler.Source.txt` | 4108fac750cbe2a6770c516273490a1e757757f789e5ddc1ea797885774a5eaa | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/CollectionCooler.Source.txt.meta` | 3fb6ec951140edaeed9f7651e5b36e6d663ca40a48c9b6fcb33150224acdcaef | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/CollectionCooler.png` | 3932c8718ef1ec06f5eb31c78c3bbbc33bddb2447cc38e03a234b5dd6eee8934 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/CollectionCooler.png.meta` | 238954a58d846085d7ad64baca5ed7eb872c7427a38248b3de203380e25b0260 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/EconomyAssets.asset` | a2474da72023454e2dbd0faa1af28387bcde9d735781feb79ec834e78d76f70a | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/EconomyAssets.asset.meta` | 8e65b4147fb9946fd8eb1c734e319668a976be76ed6a803f51b71d95c80fc30d | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Exchange_Aji_SO_Gear_2000_Lure.asset` | c048ccedab151574ee2b057a18a90f54480a9c113d3e515b4f58ea58bf346fbb | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Exchange_Aji_SO_Gear_2000_Lure.asset.meta` | 4a4d8487382acb1e56c80f84f139d1593ba20c7851c7b91040d477e72fcc9d9d | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Exchange_Aji_SO_Material_4000_Taimatsu.asset` | 5e56d1814e788e2bc21a1c9252d879bb5c50cb9a0b8110e508553d83f6c930ec | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Exchange_Aji_SO_Material_4000_Taimatsu.asset.meta` | 5dee574790b17b088261309e58ad21621b8fc8e786b03ac16068c3a5f96608c3 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Exchange_Aji_StealthPotion.asset` | 3a0b839279f89f22989b20e9e84ef6c8923096210995eee37f21ca48781d32b2 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Exchange_Aji_StealthPotion.asset.meta` | ecf10dc098b8de7046ecb1524cba45e84c79873205732f56ca40208e81ae4da4 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/ShellCurrency.Source.txt` | ce50779cd82e50f66ba0c00ed69c3572f0149823d7b30c0934894b9620bfe344 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/ShellCurrency.Source.txt.meta` | 2e6beae08ed8bcb83045d12faa7e387940b0f9c0d7bb83b5d7275cbb93d102f8 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/ShellCurrency.png` | 9b39550531c3a56490ae093d0cea2f8216faa163161ca6f6472a28384724b4ca | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/ShellCurrency.png.meta` | 42770a95c6cc9eb2cb0c26d91acad77c2bdbacf52242aa6dc9f176edb2fd0c33 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/StealthPotion.asset` | a07fe07b1c4dc1618b754844702cdd5f84f2b40dac869cf0a497439542d1566b | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/StealthPotion.asset.meta` | 42e309dea7d9b08527f7f871dd416cade69bdcb72b7e9cbf085f0ea6c7a57468 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/StealthPotion.png` | 846e253df899972fefbaace7e0e179cd628b86989fb18a021514f1e4859a4a3f | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/StealthPotion.png.meta` | 0b046ea8ecc9d251f9c850081e66848d03ae56bdeabc995c5a887f3b9085f6a0 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/TradeFont.asset` | 4768109a1b1514f052d2c4f2a544bb3d606ff9d8885023f1c630fec3f0cd7ce8 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/TradeFont.asset.meta` | 90d617bf72c45470041caa54a56e9c6609611230faedc71a47d58ef3d5d63682 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades.meta` | ef538782f10f34b3e6baf623bf15ba294ce474f24834691f68b98dcdc750ff02 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/FishingGain.asset` | 1a383769a6df3e19a0ccd04d547dcc7e04826c21f33a2836fd33569f409169b2 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/FishingGain.asset.meta` | 4b5366416819614776675c00dbf8dad12c603b1975a6509a76f36dfc1772e235 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/MoveSpeed.asset` | 22a3b5ad328817d180362517a4b6daaebc341a028ead7288154c24385bad1aae | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/MoveSpeed.asset.meta` | c8bcd7349997246fdca86e459be3a4310a4f2bae44f29922f98f404c1e302171 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/FishingCatchSplash.mat` | 65d7857441c8009665145def5601f8b91bd1f616e9441e98b20df57dfeaee799 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/AddressableAssets/FishingCatchSplash.mat.meta` | fe09b75f942190035f525317acef98f6156990bcafaa87abf50778a35e4b9c00 | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/Prefab/GameLifetimeScope.prefab` | 59c895cb82ef9443210ffd0ff01ac2ec0e5753959788d5e22e82f3110fa7084c | 2026-11-19 10:12:33 JST | GUIDと移行先の照合 | 改修済 |
+| `Assets/_Project/Scripts/Data/EconomyAssets.cs` | 6d899adaff3b8611c3e1f0a9a4485e6ead254dfa336a16aa7f926adfc3c79ec4 | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/Data/EconomyAssets.cs.meta` | c97ccbfc52bb1e8adf304bdf4e1b6ddbd98f0628f2996569ac9d5e2df1d0cbfa | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/Editor/EconomyChecks.cs` | 509a99dd4e023e7f8eb0a9995454d79cb86831463ba253f9d0ca277c99edd8ea | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/Editor/EconomyUIChecks.cs` | 7328dbc96afd4a7953d4ce5c6cf61dde4b70659c1a8e92b91aaf1d4d0b705323 | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeChecks.cs` | d92cee52e68fb310bfaa4d136196df4fb9b847d8c4fe8a43cc1a38d7ce915daa | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeSceneChecks.cs` | 5e8fb8817518ca63902207ca1137697254028a1d72aee6d78f3e0e2bf1079024 | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeSetup.cs` | e89b0912ec4d41e8eafc257be9c94e8570d2aa3f9eab2a0aaf54c0302fcc79a0 | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/ExchangePointView.cs` | 9532c05292d3c0ef4f15720c22f49df46014166de3095badb7c47317b502c83e | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | 7ea101021d81bc226cc8a0e7eeb10db50f586301f5edaa77b51c5a7037423138 | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs` | e0704c6ecaf2f1652ab350150ef1820d6e2e775ce85a6137651a3f3230453c93 | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingCastView.cs` | 6202788d818716294a577df28dcb1fdfdd9856c86a09e9e319b497710e745a0c | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs` | 892be6d0de998645d27fe2294264be570b403a3e5cf1107e4e1248469ff72960 | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+| `Assets/_Project/Scripts/View/ItemMenuNavigation.cs` | 4057db550596d9436cda05a92af0fca032727814f3075a4d5ce54697d20b6ba9 | 2026-11-19 10:12:33 JST | ロード元・所有者・検証の更新 | 改修済 |
+
+#### 9-2j. 松明と気配消しの使用（ALC-01）
+
+【実装】既存IDの所持品を1個消費して発動する　効果中は同じアイテムを追加消費しない
+松明の点灯時間は暫定60秒、気配消しは次のゲーム内4時までとした　気配消しは発見・追跡へ適用し、接触捕獲は従来どおり
+炎は冷却に伴う浮力と発散のない渦速度場で粒子を移流する　迷彩は歩行画像を32本の帯に分けて透過と横ずれを描画する
+
+【合格】Unity Editorのキャンプで一時所持品を使い、選択枠の決定処理で松明、ボタンのクリック処理で薬を使用し、所持数・重複拒否・画面閉鎖を確認した
+カメラ出力と生成シェーダーを確認した　釣り場への効果の持ち越し、検知範囲内での追跡解除、明け方の通常表示への復帰をPlay Modeで確認した
+【未確認】スタンドアロンビルドと実機での描画・性能
+
+対象22ファイルの集合SHA-256は `cc1eba5e641360aa6bb1b10bfb94e66d9cb732635855b007fac4d115ec85501d`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/StealthPotion.asset` | a6708a9e5e44f15748c2144137a51f2a6090fdce0168649a8c9a197a8b62df92 | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/Prefab/Player.prefab` | 2737ca48bd21ed503795292bf6c7ebc6861f39c7104c03b878cd54e5ab43bb75 | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/SO/Item/Material/SO_Material_4000_Taimatsu.asset` | 85a022deadcd4a71659473074158cbc21d0360822b7dfc47f1eac37436d8bdd7 | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeSetup.cs` | fd1e6ac900b6ce9514db3710937cb980c1e1af257a81bb321c95356b7831f2f1 | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyController.cs` | 4de7f07a64677f72dbec481797750a34253095e33dabc9e87c6e6498a082f19f | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/ConsumableEffects.cs` | 4ffc314e7ecc257807bb323e6cf675f6612f938af50b8f9bfa5e7ad1a5e1d983 | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/ConsumableEffects.cs.meta` | 235098cacf33a13378e93921876daa049c96bc8eeb90ff2d1338989850f6103b | 2026-11-19 10:42:02 JST | VFXの依存・参照 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/InventoryPresenter.cs` | cb05553ec922d35709cc938684d0fad3b763ee06a1f5665a07e6abab17c52f63 | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/PlayerItemEffects.cs` | 8a150de19c982951a55a6c169973eeeaac01d804710e8c388003d0452f978f72 | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/PlayerItemEffects.cs.meta` | 2e0a8f0472d457c19cfe671e760391c2a628d5c0b09aeda47e99562ccd560b74 | 2026-11-19 10:42:02 JST | VFXの依存・参照 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs` | 993169fc91bca7893a79a1aae262eddc5381d8a93c1db629a6eabda31490fb08 | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/Scripts/Movement/PlayerMovement.cs` | 90cf2e61d1ab97540d7adbc2348c2a1243e50b32ce184bb715f4615f9a8171cc | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/VFX.meta` | 90ac0c5e908cb06a6c75b498fb2f1b1590172ec4606767c339209a22af0e2761 | 2026-11-19 10:42:02 JST | VFXの依存・参照 | 改修済 |
+| `Assets/_Project/VFX/OpticalCamouflage.vfx` | 7f7eb2f521766a08300d0f814483e6fd429ede0776b208eb5d3beee5d45b74a9 | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/VFX/OpticalCamouflage.vfx.meta` | 988898285a4de21bdb67ad7c4d4bed01d30d8b5824e5da398b2294ebbb6bab3a | 2026-11-19 10:42:02 JST | VFXの依存・参照 | 改修済 |
+| `Assets/_Project/VFX/TorchPlume.vfx` | c180dbb18ce4325724708a38e2888d2badda5098089095cd26f07f120fe62e8d | 2026-11-19 10:42:02 JST | アイテムの発動・表示・解除 | 改修済 |
+| `Assets/_Project/VFX/TorchPlume.vfx.meta` | 7961aa275b8080aaa463e341aa53b38edecd58e49217d5123d553aed101112a7 | 2026-11-19 10:42:02 JST | VFXの依存・参照 | 改修済 |
+| `Assets/_Project/VFX/TorchWood.mat` | 7a0f671812c32a77fac8259be10d5f1f31df925281f8fb6f91013bf30482d6c9 | 2026-11-19 10:42:02 JST | VFXの依存・参照 | 改修済 |
+| `Assets/_Project/VFX/TorchWood.mat.meta` | 6a4f788564c9e4196a0372b4dfb55ea112ce6cdabaf8ea2175bfe7bdba074938 | 2026-11-19 10:42:02 JST | VFXの依存・参照 | 改修済 |
+| `Packages/manifest.json` | 22079eeaf537b36e70369319e5404d643cc630506c934731cf30cdd0ef95ebee | 2026-11-19 10:42:02 JST | VFXの依存・参照 | 改修済 |
+| `Packages/packages-lock.json` | d7548ef0488eb40b7617ce980baab942bade91e9ef62e7dd6eac401957141a17 | 2026-11-19 10:42:02 JST | VFXの依存・参照 | 改修済 |
+| `ProjectSettings/VFXManager.asset` | 028f4dc405631249154ec31ea792a12f96884b4007bfd1276d5082eff0c658df | 2026-11-19 10:42:02 JST | VFXの依存・参照 | 改修済 |
+
+#### 9-2k. 手持ち松明の接地とステージごとの復元
+
+【実装】点火中のフィールド決定操作で足元へ移し、設置後はゲームセッション中灯り続ける　手持ちと設置物が同じPrefabを参照する
+【拡張】IHeldPlaceableは現在の設置用Prefabと設置成功時の装備解除を提供する　StagePlacementsはシーンパス、Prefab、ワールド姿勢を保持する
+
+【Play確認・合格】釣り場でFから素材タブの松明を選び、最初のJで手持ち、次のJで接地することを確認した　一時所持品で装備時だけ1本減り、空中のJでは手持ちを維持した
+釣り場に1m離して2本、キャンプに1本を設置し、両ステージを往復した　復元後の各座標と本数が一致し、すべての灯りと炎の粒子を確認した
+キャンプの設置操作は検証中だけ開始会話の入力制限を一時解除して実行した　会話中に設置入力が抑止されることも別途確認した
+【範囲】ゲーム終了後の保存は対象外　スタンドアロンビルドでの実機検証は未実施
+
+対象10ファイルの集合SHA-256は `982a8666f5e0d85a391333f2c291350e0eba414ed7b5fc2ff386e1c6803ef689`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Prefab/GroundTorch.prefab` | 8c701c040841d6e3f7adcdb17ac53fce52d7e68e6c60ee1004b33310de39d906 | 2026-11-19 10:52:29 JST | 松明の設置・復元経路 | 改修済 |
+| `Assets/_Project/Prefab/GroundTorch.prefab.meta` | dc2be6523288d0641cf324a81b1cb9aa1d6974aee63699f91b9f51f40d2f3385 | 2026-11-19 10:52:29 JST | 松明の設置・復元経路 | 改修済 |
+| `Assets/_Project/Prefab/Player.prefab` | cdd3d12718e52dc7df1499bbfaf54728319c491a1023e62fc9e5bdbdb1580779 | 2026-11-19 10:52:29 JST | 松明の設置・復元経路 | 改修済 |
+| `Assets/_Project/SO/Item/Material/SO_Material_4000_Taimatsu.asset` | f195da6cf989d794c63d8fa07a32497c24bc3ce32ef179a364d50819431937f6 | 2026-11-19 10:52:29 JST | 松明の設置・復元経路 | 改修済 |
+| `Assets/_Project/Scripts/Input/PlayerInputReader.cs` | e8723eb2d19c3299516b1f498ec4000ed89c594d3d6258a1651fe65957a53b8d | 2026-11-19 10:52:29 JST | 松明の設置・復元経路 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/ConsumableEffects.cs` | a836c975b7339b1b01288bf7782eefbd2c857c1f38161e90312e1719e49627c2 | 2026-11-19 10:52:29 JST | 松明の設置・復元経路 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/PlayerItemEffects.cs` | c0bcace27cc861e772eda6589df7072cd5842ed3a769386217eb3c551eb89762 | 2026-11-19 10:52:29 JST | 松明の設置・復元経路 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/StagePlacements.cs` | 9598bf40e3c8667b367f311304c6879c89ccfc4c0750fc4aa4e81fc4c6fcb624 | 2026-11-19 10:52:29 JST | 松明の設置・復元経路 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/StagePlacements.cs.meta` | f0eaf0aaf249547fa2f107be2819db22af2e0fd4b567ed7e9ec3da31e66534a4 | 2026-11-19 10:52:29 JST | 松明の設置・復元経路 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs` | 9e4dbfa0561af3ce77deefea20a9b8955968e95315747452f2699bb1a18cc713 | 2026-11-19 10:52:29 JST | 松明の設置・復元経路 | 改修済 |
+
+#### 9-2l. CampStageのラジオ会話時の立ち位置
 
 2026-11-12 JST、検証シーンのTalkPositionとDialogueTriggerの立ち位置・PlayerMovement参照をCampStageへ移した
 配置と参照をUnityで照合し、ShopInteractionの表示アンカーと反応範囲が検証シーンと一致することを確認した
@@ -897,7 +1144,7 @@ Play中に移動・向きの処理を直接呼び、指定座標への移動と�
 
 対象集合は上記3ファイル、SHA-256は 55900c67f9ecd1781e5311a7e9fd631f5d7b8aff03b32b31dbbc72ab703eb577
 
-#### 9-2h. CampStageの移動・ラジオ操作案内
+#### 9-2m. CampStageの移動・ラジオ操作案内
 
 2026-11-12 JST、CampStageForTutorialの操作案内CanvasをCampStageへ移し、既存のラジオ接近判定と導入会話カメラを接続した
 Play中に案内の開始・接近通知・終了を直接呼び、移動案内からラジオ案内への切り替え、非表示、DIの解決、Consoleエラー0件を確認した
@@ -909,6 +1156,204 @@ Play中に案内の開始・接近通知・終了を直接呼び、移動案内�
 | Assets/_Project/Scenes/CampStageForTutorial.unity | aa1760b459b4da08af6d91bf35f1257d18846ab2a9573524928996b1787063a0 | 2026-11-12 JST | 操作案内の移植元を照合 | 分析済 |
 
 対象集合は上記2ファイル、SHA-256は 0dbb58c0ae6296f3c2522bf6b95e43abb6817ea0c69d281252d0d409b544f992
+
+#### 9-2n. mainのラジオ会話調整とアイテム強化の統合
+
+2026-11-19 JST、両側の台帳を保持し、重複していたラジオ記録の節を9-2l・9-2mとした
+Addressables版TradeFontにmainの「接」「直」を追加し、両親の文字集合の和集合143文字と移行前後のGUID一致を照合した
+
+#### 9-2o. 潮路の釣りの見た目をB案「月下の潮見」へ刷新
+
+【出所】2026-12-03 JST、本チャットで3案のうちB案（ドット絵＋なめらかな光のHD-2D寄り）の採用と、仕組みを変えない条件をユーザーが明示した
+【範囲】RouteRound・RouteMiniGameController・RouteMiniGameSettingsのコードと経路・障害物の配置は変更していない
+SO_TidalRouteの7スプライト参照だけを新規の `Assets/_Project/Graphics/G_MiniGame/Moonlit/` へ切り替え、旧素材は削除・上書きしていない　Typefaceは現行のまま
+【実装】素材は270×172ドットの海図と各スプライトを1倍で描き、Point・非圧縮で取り込み、表示は4倍にそろえた
+Viewは海図1080×688、各sizeDeltaを4の倍数へ変更し、題字・波紋・ウキと月と魚の光・ミス時の揺れ・わかめの揺れ・残り3割からの水底の目を追加した
+光と波紋のテクスチャはView内で生成し、OnDestroyで解放する　Canvasの `pixelPerfect` を有効にした
+【前提の限界】作業前のRouteMiniGameView.csは未追跡ファイルで、Gitに変更前の版がない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | Unity 6000.6.0f1、Unity CLI 1.0.1のPipeline接続でrecompile合格　エラー0 |
+| 素材の取込 | SOの7参照が新規素材を指し、各寸法とFilterMode Pointを確認　IsPlayable合格 |
+| 既存回帰 | FishingMiniGameChecks.Run合格 |
+| 画面 | 空の未保存シーンのPlay Modeで実Viewを開き、1920×1080で開始直後・中盤・残り1秒をcaptureして目視確認　題字・手数・時間・水底の目の表示を調整後に再確認 |
+| Console | Play中のerrorはCLIの旧コマンド名照会のみで、ミニゲーム由来のerrorは0件 |
+| 未確認 | 実際の釣り場からの起動、キー入力での通し操作、逃走時の魚の移動、1920×1080以外の解像度、ドット用フォントへの変更 |
+
+確認日時: 2026-12-03 15:33:38 JST
+対象集合: 17ファイル、SHA-256 `7265b1e91eb9503b822722c59a79a3f436f6cec18a91cbd5b70f49990193127e`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit.meta` | 2702337819a36185a5c83cb56241524d9f80d9982cadf5f0f1783fbbf177c5d7 | 2026-12-03 15:33:38 JST | 新規フォルダのGUID | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteArrow.png` | 1e5b3f2f708f222426bd8a55001db126a821b924c8d0b86c790cab22a918a073 | 2026-12-03 15:33:38 JST | B案の矢印16×16 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteArrow.png.meta` | 67689d6eb7e78a2936362943a9c0a1a435643a7f6ccc63ab7a2e4614a4c040b8 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteBoot.png` | 8a0a31a483130af4bb0e7efbfc65592f9bd3316870d8514310a087f81f266084 | 2026-12-03 15:33:38 JST | B案の長靴23×23 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteBoot.png.meta` | fae5fe0e336baf38525271cdb61d0b051ea2bc24bca6f520799e38e81a29bb92 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png` | b1b0d66ccaa1262345bbf68d7bdb1007aa494db33243f2e0349ebb849622da9e | 2026-12-03 15:33:38 JST | B案の海図270×172 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png.meta` | 931eb40735a9873891509407812f22ea25e106a386d353b2f55c7a542fcb4b06 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteFocus.png` | 14ff751237d2b1d923d4f7ccdf30bb5aeb57551332c84f011f107e46dfb21ff9 | 2026-12-03 15:33:38 JST | B案の角飾りカーソル48×28 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteFocus.png.meta` | bfbd68e362db8554c850d179ee6380ce115fe1b331846c891e4c3838bc6bbf23 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteHook.png` | 204edaa1ccd60623705cc1d8c87e9058c522623bb8d8e8a8e2748cb5ded6b06d | 2026-12-03 15:33:38 JST | B案のウキ22×22 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteHook.png.meta` | 4ad634a89f1d3d13b5d41a05706f9d43aa7fadbf29196d8f6cdfecf23226d1c3 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteKelp.png` | 3fb12934aa0023400a8852faba4a428d3f7e3ea0e74bd4e782ed777070c21ed4 | 2026-12-03 15:33:38 JST | B案のわかめ25×25 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteKelp.png.meta` | e21107a21f231f768f42221363c6a9b4052d73dbf485c357fccba5de9bdb0e73 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteMoon.png` | a1f9c182b6bdf765e2f16f24c93c768983ea921529781a7474ea3884588298a5 | 2026-12-03 15:33:38 JST | B案の月15×15 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteMoon.png.meta` | 710e6d9358d23e98710ab3ffc8e3b43d4f59d96d22f8d730c4fa1eadfbdd7900 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | 3a373833cfb2f536c8184c74629c16b1d325a29c84c201e7fbad118851e53e21 | 2026-12-03 15:33:38 JST | 7スプライトの参照先だけを変更 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | ed2763b49f0b6a4140d00d8f1785818687ca2aea9d8577e5b32c8eaeb6578c3e | 2026-12-03 15:33:38 JST | 色・寸法・演出のみ変更、公開APIは維持 | 改修済 |
+
+#### 9-2p. 波紋合わせの見た目を釣り場の水面へ刷新
+
+【出所】2026-12-03 JST、本チャットで円形のミニゲームを釣りに関連したデザインにする依頼を受け、9-2oと同じ月下の潮見の画風で作った
+【範囲】RippleMiniGameController・RippleMiniGameSettings・SO_Ripple、判定半径・時間・入力は変更していない　View の公開API（Open・Draw・Feedback・Radius）も維持した
+【実装】上から見た水面、帯の内側を回る魚影、金の縁と飾り、アタリの帯、赤白のウキ、操作説明の羊皮紙と決定キーの札を、Viewが実行時に4倍表示のドット絵として生成する
+大当たりの範囲は境目を付けて明るい金で示し、寄ってくる波紋だけは滑らかな光の輪として描き、表示と判定半径を一致させた
+説明文は「赤い輪」から「波紋が金の帯に重なったら J」へ変更した　生成した素材はViewのOnDestroyで解放する
+【前提の限界】作業前のRippleMiniGameView.csは未追跡ファイルで、Gitに変更前の版がない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | Unity 6000.6.0f1、Unity CLI 1.0.1のPipeline接続でrecompile合格　エラー0 |
+| 既存回帰 | FishingMiniGameChecks.Run合格 |
+| 画面 | 空の未保存シーンのPlay Modeで実Viewを開き、半径0.9・0.86・0.71とGreatのしぶきを1920×1080でcaptureして目視確認　帯の明度差、魚影、札の幅を調整後に再確認 |
+| Console | ミニゲーム由来のerrorは0件　CLIの要求がメインスレッドで4秒を超えた記録が1件あり、ゲームの処理とは別 |
+| 未確認 | 実際の釣り場からの起動、Jキーでの通し操作、1920×1080以外の解像度 |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | ab79ef644c2195036465d54449c8646973814ed4470ed8ddbb9170f528ea8dba | 2026-12-03 15:40:09 JST | 見た目と素材生成のみ変更、公開APIと判定は維持 | 改修済 |
+
+#### 9-2q. 潮路の釣りの背景を外す
+
+【出所】2026-12-03 JST、本チャットで矢印キーのミニゲームの背景は不要かもしれないという指摘を受けた
+【変更】海図の金枠の外側（夜空・星・月の後光）を透明にし、Viewの画面全体を暗くする「夜の幕」を削除した　盤面・金枠・題字の飾り線・下欄の羊皮紙・月時計・水底の目は残す
+9-2oのRouteChart.pngとRouteMiniGameView.csのハッシュは変更前の固定記録として保持する　他の6素材は再生成後もハッシュが一致した
+【検証】recompileでエラー0　空のシーンに単色の背景を置いたPlay Modeで実Viewを開き、1920×1080で盤面の外側から背後が見えること、題字と残り時間が読めることを目視確認した　ミニゲーム由来のConsoleのerrorは0件
+【未確認】実際の釣り場の明るい場面・暗い場面での題字と残り時間の読みやすさ
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png` | 8d12eda54a1e334da710ce4e1bb4baf12b54358a85b220d5ab33ced53c967283 | 2026-12-03 17:00:21 JST | 金枠の外側を透明化 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | 3c96a5d89b460532d1146dd40d823376e92a99d2f4a34e7f98a037abe099d286 | 2026-12-03 17:00:21 JST | 夜の幕を削除、公開APIは維持 | 改修済 |
+
+#### 9-2r. 潮路の時間帯別の盤面と、波紋合わせの難易度・予兆
+
+【出所】2026-12-03 JST、本チャットで次の4点を依頼された
+- 潮路の釣りの題字を外す
+- 盤面の海を朝・夕方・夜の3種類にする
+- 波紋合わせの難易度を魚と釣り道具の強さで変える
+- 光の輪が来る時機を分かりやすくする
+
+【潮路】題字と飾り線を削除した　盤面はRouteChart（夜）に加えてRouteChartMorning・RouteChartEveningを同じ配置で描き、RouteMiniGameSettings.ChartAtで選ぶ
+明け方と昼は朝、夕方は夕方、夜は夜の盤面とし、未設定の盤面は夜で代用する　時間帯は開始時のGameProgress.CurrentTimeOfDayで決め、月時計と光も日・夕日の色に染める
+RouteMiniGameControllerのコンストラクタにGameProgressを追加した　DIはRootの既存登録で解決する
+
+【波紋の難易度】RippleRoundを追加し、SO_RippleをNormal・未強化の基準とした　難易度0〜3に応じて時間は1.3倍〜約0.68倍、帯の幅は1.15倍〜0.7倍にする
+釣り道具の強さは潮路と同じFishingGainMultiplierを使い、倍率1を超えた分の半分だけ時間と幅を広げる　最大強化の1.7倍で1.35倍になる
+帯は中心を保ち、外周0.95・内周0.2で抑える　SO_Rippleの値とRippleMiniGameSettings.Judgeは変更していない
+【判断】現在の通常魚8件はEasy、怪魚4件はNormalのため、通常魚は以前より遅く太い帯になり、怪魚は以前と同じになる
+
+【波紋の予兆】波紋が動き出す前の1.2秒に、ウキが一定の間隔で3回沈み、ウキから小さな波紋が出て、縁の輪が浮かび上がる　この間の押下は判定せず捨てる
+動いている輪が帯に入っている間は帯を光らせ、輪の周りを金（大当たりはさらに明るい色）にする　輪の芯は白のまま、帯を通り過ぎた輪は暗くする
+【原因の判断】基準の2秒では、縁から帯に入るまで約0.36秒しかなく、輪が現れた直後に判定が始まっていた　予兆はこの開始の時機を事前に示す
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | recompileでエラー0 |
+| 自動検証 | FishingMiniGameChecks.Runに波紋の難易度の検証を追加して合格　Normal・未強化と設定の一致、魚の強さと強化の向き、倍率1未満、全難易度×倍率1・1.7・3での帯の順序と境界判定 |
+| 画面 | Play Modeで実Viewを開き、潮路を昼・夕方・夜で、波紋を予兆・接近・大当たり・当たり・通過後とExpertの細い帯でcaptureして目視確認 |
+| Console | ミニゲーム由来のerrorは0件　CLIの旧コマンド名照会、要求のタイムアウト、開いていたシーンのCinemachine設定の案内は別 |
+| 未確認 | 予兆と判定をつないだコントローラーをJキーで通して遊ぶ確認、実際の釣り場と時間帯からの起動、難易度の手触りの調整 |
+
+確認日時: 2026-12-03 17:13:21 JST
+対象集合: 14ファイル、SHA-256 `012b565259664fb39fa2ac39f3d6ea4a978d6bc47861de9b140fdff2c4bd5ed9`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png` | 5dfaba774fc0802f911d2944993db3b377ec7583fd8b8370d6396b6ba828508e | 2026-12-03 17:13:21 JST | 題字の飾り線を削除した夜の盤面 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartMorning.png` | 1f6cd4cb74baeb8c152357baaa1c69c8ada70a15cc06aec7a2767dfc5931d63f | 2026-12-03 17:13:21 JST | 朝の盤面 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartMorning.png.meta` | 6088563ab681e8232b289aa03ae3faef9d3e297dca9b4a0d9b4eedffa6c86a54 | 2026-12-03 17:13:21 JST | Point・非圧縮のSprite設定、新規GUID | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartEvening.png` | fcac146387827eda6a289c1af2d055b72a2bc0945c8deee1ca298dcfba7fc139 | 2026-12-03 17:13:21 JST | 夕方の盤面 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartEvening.png.meta` | 33fa1ea043da2f833e9db0778a31f3e642682bb8f50e73c40458f13914ee4216 | 2026-12-03 17:13:21 JST | Point・非圧縮のSprite設定、新規GUID | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | e00287e97a457e98077371aa90cec7dbf2c16d5c8ac7c90bc6a3583bab1c7deb | 2026-12-03 17:13:21 JST | 朝・夕方の盤面の参照を追加 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameSettings.cs` | 7c08fef6c27f21695ba0dcbbf6f67a56e6a9a6bdf38e72d3e7d9457a517a31b5 | 2026-12-03 17:13:21 JST | 盤面の追加とChartAt | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | 1740f072abcea8f2b59b6315b61c3a3123b7cbae91a7d83903bdb1a0156e49e0 | 2026-12-03 17:13:21 JST | 題字の削除と時間帯の色 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameController.cs` | 656fa7bd7d456771ea32f0eef4d294565c2a6db043fe3a2640422c0260a9f28b | 2026-12-03 17:13:21 JST | 開始時の時間帯を渡す | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs` | 4beaf8dfee20680e885ed7e9e3f8a80a5277af41eeefcddbe4e74abd6bf7e12d | 2026-12-03 17:13:21 JST | 魚と道具による速さと帯の幅 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs.meta` | 903d5c9c12318c296d868d813cdf3b72b16a1452bbb0fb6be5720dcc9ffca5a8 | 2026-12-03 17:13:21 JST | 新規スクリプトのGUID | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameController.cs` | ed8bb95891d9f0f1bef54b6d6da7bb1688ac1c35583f16b01a3e0472bf2b36eb | 2026-12-03 17:13:21 JST | 強化の受け取り、予兆、RippleRoundでの判定 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | 0f02d8295fe4da2749897bf3681389a411d2341fc283859ca5fbbdffe3ec733f | 2026-12-03 17:13:21 JST | 今回の帯、予兆、帯の中の光 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | e4ef3eb0e441119636b5775d39a02e2d0e843e97d4fb19290fb90e4011656a04 | 2026-12-03 17:13:21 JST | 新しいコンストラクタと波紋の難易度の検証 | 改修済 |
+
+#### 9-2s. 潮路の残り時間を日中は太陽の時計にする
+
+【出所】2026-12-03 JST、本チャットで太陽が出ている時間は対応する時計にしてほしいという依頼を受けた
+【変更】15×15ドットの太陽RouteSun.pngを追加し、RouteMiniGameSettings.ClockAtで明け方・昼・夕方は太陽、夜は月を選ぶ　Sunが未設定なら月で代用する
+太陽も右から欠け、欠けた部分は茶色の影で示す　夕方の太陽だけ夕日の色に寄せる　9-2rで月に付けた日中の色付けは太陽に置き換えた
+【検証】recompileでエラー0、FishingMiniGameChecks.Run合格　Play Modeで残り6割の時計を昼・夕方・夜でcaptureし、太陽2種と月の欠け方を目視確認した
+【未確認】実際の釣り場と時間帯からの起動
+
+対象集合: 5ファイル、SHA-256 `b350a1de5481cc1571ae62ec1e863b77b28719f43cd986a266df5ec48262a2c7`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteSun.png` | 63647f38f35c6e7e44589b3df2fa1500d3796c39a031c1fdbeebf6bcadb91b68 | 2026-12-03 17:20:47 JST | 太陽の時計 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteSun.png.meta` | d4be7c2254d06c91cf9bb4489f39598122f7ec52365a6101c4d4bf2ed495ed94 | 2026-12-03 17:20:47 JST | Point・非圧縮のSprite設定、新規GUID | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | 2a1af9e6cb587a0c1b5207d92353bbd27ed183be1ed0b7a3d4659edf9d228269 | 2026-12-03 17:20:47 JST | Sunの参照を追加 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameSettings.cs` | 9162bfc09f476592b9f864446f4bbd05d7992613a3cd7ad850d3f44175128ee9 | 2026-12-03 17:20:47 JST | SunとClockAt | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | 38aa60210b9eb335098218af04a7301040b6bba9a75dac78244aeaada804476d | 2026-12-03 17:20:47 JST | 時間帯で太陽と月の時計を切り替え | 改修済 |
+
+#### 9-2t. 潮路の経路と障害物を毎回抽選する
+
+【変更】釣りの開始時に逃走先まで連続する経路を生成し、残るマスに長靴とわかめを配置する　基準配置の手数・個数と制限時間の計算は維持する
+
+【検証】Unityのコンパイラとプロジェクトの応答ファイルで本体・Editorのコンパイルに合格　独立したMonoプロセスで固定1000シード×4難易度×2強化倍率を検査し、8000ラウンドすべてで盤面内の配置・非重複・隣接移動・捕獲に合格　UnityのPlay画面での操作と描画は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | `2a1af9e6cb587a0c1b5207d92353bbd27ed183be1ed0b7a3d4659edf9d228269` | 2026-12-03 JST | 基準配置と個数を確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `2eb7552b99ecae7c2f7d724452931fcd0c38c30166faabd4ced8aee849b5149a` | 2026-12-03 JST | 128シードの検証を追加 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameController.cs` | `656fa7bd7d456771ea32f0eef4d294565c2a6db043fe3a2640422c0260a9f28b` | 2026-12-03 JST | 開始ごとのラウンド生成を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameSettings.cs` | `dc519cf5acbd50b5e863f40db38d6127e318cd4a619d74ea76375345e72e6c24` | 2026-12-03 JST | 基準配置の用途を明記 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | `d6df6838f5d688dda4cb0a4338354fc71b048ace5812725fd43790429427dbd3` | 2026-12-03 JST | 今回の障害物を描画 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteRound.cs` | `cc649fa6628c2b4037eca6e69a5626628f7d0ea65f47b727a631668f6c19bc9c` | 2026-12-03 JST | 逃走先を含む経路と障害物を生成 | 改修済 |
+
+対象集合のSHA-256 `1436bbc441fa802a2e10b25ad7e23273be014d3fed6892eca9dac4d224c6b33e`
+
+#### 9-2u. 波紋合わせで白い輪を押せる時間を難易度別に調整
+
+未強化の成功受付はEasyから順に約0.86秒、0.44秒、0.29秒、0.20秒　アジと魚ID1009で抽選できる　魚の難易度自体は維持した
+
+【検証】本体とEditorのコンパイルに合格　Monoで4難易度×3強化倍率の成功・大当たりの受付時間と判定境界を確認　両魚の設定参照を照合　Unityでの通しプレイは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1009.asset` | `5a10ed2b8cb6e3e7c157b906dacd1e038597651bfef01b3645280274e591cc46` | 2026-12-03 JST | Normalの抽選候補を追加 | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_Ripple.asset` | `db06dd0d3c1271ed5fd39fd5c2b55a2692195d885b3e6029d37a2e4b9c83a5c6` | 2026-12-03 JST | 基準時間と半径を確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `da7a5089f5d55b7a7414bb3025d79ded6deaf803a7bb5ab07e6011cd51e3ff1c` | 2026-12-03 JST | 受付時間の段階差と魚別抽選を検査 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameSetup.cs` | `2b1d9ac864fa4e88e095ecadd49718743065e5b6ac66523474ae31c44ff64fb1` | 2026-12-03 JST | Normalの魚にも波紋を登録 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameController.cs` | `ed8bb95891d9f0f1bef54b6d6da7bb1688ac1c35583f16b01a3e0472bf2b36eb` | 2026-12-03 JST | 魚の難易度と表示半径での判定を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | `0f02d8295fe4da2749897bf3681389a411d2341fc283859ca5fbbdffe3ec733f` | 2026-12-03 JST | 描画半径と帯を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs` | `e974bb6d9d8f9c9c65c544dd0c34d9c8380a887a1c5cd9b1426b52f02220e9be` | 2026-12-03 JST | 帯の難易度倍率を調整 | 改修済 |
+
+対象集合のSHA-256 `b281bcdbbc1eca7a6d8e8de4959aeb8b3bd7fd0cada35ee205587e890e3cf4a9`
+
+#### 9-2v. 波紋合わせの難易度を白い円の個数に切り替える
+
+9-2uの難易度別の受付時間を置き換える　Easyから順に1〜4個の円を一つずつ押す　全難易度で帯までの時間を円ごとに抽選し、同じ釣具なら帯を通る時間は一定とする
+
+【検証】Unityのコンパイラで本体とEditorがコンパイルに合格　独立Monoで100シード×4難易度×3強化倍率×3釣果を120Hz相当で検査し、3600ラウンドすべてで受付時間・回数・終了結果に合格　固定シードを注入したためUnityのシード取得と画面での通し操作は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `22966d1f786ea72079d9cf226c9da25064d0c9f63b5264ecac76fd11e144954c` | 2026-12-03 JST | 個数・タイミング・釣果の検査 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameController.cs` | `f2c9a5c128fcf32d995d914dfa3db6f2a01699be0f889411148800a5289d7dbe` | 2026-12-03 JST | 各円に新しい押下を要求 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | `2f206cac0b08c548af00092963f86305ee4a81f33be2b7d767a7d47e1e8414d6` | 2026-12-03 JST | 現在の円の番号と総数を表示 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs` | `3f3cc56cd5042177141b26702afdf9b12d91bd67684105e5689147591fca561b` | 2026-12-03 JST | 個数・時間と釣果の管理 | 改修済 |
+
+対象集合のSHA-256 `60e5a0726708206df1f415bdeb536ee1a4ea99b693843cd9af8b4afbdf53acda`
 
 ### 9-3. 未解決所見・検証限界
 
@@ -1007,3 +1452,20 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 
 【時計更新口統一後の文書QA】2026-11-04 17:24:38 JST、9-2dの13ファイルと集合のSHA-256、本文ハッシュ、表の列数、ローカルリンクを照合し合格　対象差分のgit diff --checkも合格
 9-8より前の時計更新口統一後本文SHA-256: 40ecec79d4bb1686c9e90e8cd4ea354c89a401882a260bbe30023c1b508bbb7d
+
+【交換所強化・調合追加後の文書QA】2026-11-12 18:08:09 JST、9-2gの対象41ファイルのハッシュと集合ハッシュを照合し、仕様と仮値、実行結果と未確認範囲を区別した
+9-8より前の改修後本文SHA-256: `e2f742fd6941850cc98718029232f5cdccc413d3e7617c979887bab9a463948e`
+
+【ポーション画像差し替え後の文書QA】2026-11-12 19:02:59 JST、9-2hの3ファイルと集合のSHA-256を照合した
+9-8より前の改修後本文SHA-256: `efba9f25ce323e267fadccd829aaf715a4588cf288f84f672ce492357b8e8ea9`
+
+【Addressables移行後の文書QA】2026-11-19 10:12:33 JST、9-2iのファイルと集合のSHA-256を照合した
+9-8より前の改修後本文SHA-256: `d505ddacec027ef431115fb4910b62853df6cdbae7390843cb3d46cb1d7a601c`
+
+【松明・気配消し追加後の文書QA】2026-11-19 10:42:02 JST、9-2jの対象ファイルのSHA-256と集合ハッシュを計算した
+9-8より前の改修後本文SHA-256: `bbff4c8da336e924648d1cf01ff15a5813924392f6a804fe4b6c9d856858755f`
+
+【松明設置後の文書QA】2026-11-19 10:52:29 JST、9-2kの対象ファイルのSHA-256と集合ハッシュを照合した
+9-8より前の改修後本文SHA-256: `e2f03986fffc4f8c3248f77eff676215355ad074d7dab550fe571d1e308cf6a2`
+
+【main統合後の文書QA】2026-11-19 JST、9-8より前の本文SHA-256: `7df403f7be4063e8d925822914993a9d2e3a8fe7d5d6935f2890c1239f07485a`
