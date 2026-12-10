@@ -50,13 +50,14 @@ namespace _Project.Scripts.Fishing
             _cast = reader.GetComponent<FishingCastView>();
         }
 
-        /// <summary>魚影を確保し、一回の釣りを開始する</summary>
+        /// <summary>魚影を確保し、操作可能なチュートリアル段階で一回の釣りを開始する</summary>
         /// <param name="fish">キャスト時に確定した魚</param>
         /// <param name="spot">確保する釣り場</param>
         /// <example>インタラクト時にStartFishing(fish, spot)を呼ぶ</example>
         public void StartFishing(FishDefinition fish, FishingSpot spot)
         {
-            if (_disposed || IsFishing || !_reader.CanStartGameplayAction || fish == null || spot == null) return;
+            if (_disposed || IsFishing || !_reader.CanStartGameplayAction || !_tutorial.CanStartFishing
+                || fish == null || spot == null) return;
             if (_cast == null || !_cast.IsConfigured)
             { Debug.LogError("釣り道具の参照を設定してください"); return; }
             var reservation = spot.TryReserve();

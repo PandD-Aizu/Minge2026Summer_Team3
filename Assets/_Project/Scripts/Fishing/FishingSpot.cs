@@ -51,12 +51,19 @@ namespace _Project.Scripts.Fishing
         [SerializeField, Tooltip("初回の固定魚を獲得するまで、このスポットの通常出現を待つ")]
         private bool _waitForFirstCatch;
         private TutorialController _tutorial;
+        private System.IDisposable _tutorialStepSubscription;
 
-        /// <summary>初回釣果の達成状態を受け取り、出現方法を切り替える</summary>
+        /// <summary>初回釣果と段階別の釣り可否を受け取り、魚影の出現・接近判定を切り替える</summary>
         /// <param name="tutorial">シーンをまたいで共有する進行状態</param>
         /// <example>FishingSpotLifetimeScopeから注入する</example>
         [Inject]
-        public void Construct(TutorialController tutorial) => _tutorial = tutorial;
+        public void Construct(TutorialController tutorial)
+        {
+            _tutorialStepSubscription?.Dispose();
+            _tutorial = tutorial;
+            _tutorialStepSubscription = tutorial.OnStepChanged.Subscribe(_ => UpdateInteractionAvailability());
+            UpdateInteractionAvailability();
+        }
 
         private FishShadow _shadow;
         private CancellationTokenSource _spawnCancellation;
@@ -72,8 +79,9 @@ namespace _Project.Scripts.Fishing
         private IInteractableTarget _currentTarget;
         private FishingTargetProvider _targetProvider;
 
-        // インタラクトできる魚影が出てるかどうか
-        public bool CanInteractShadow => !_isReserved && _currentTarget != null && _currentTarget.CanInteract;
+        /// <summary>現在のチュートリアル段階と接近状態から魚影を操作できるかを返す</summary>
+        public bool CanInteractShadow => _tutorial != null && _tutorial.CanStartFishing
+            && !_isReserved && _currentTarget != null && _currentTarget.CanInteract;
 
         /// <summary>釣り中の魚影を確保し、解放時に現在位置から遊泳を再開する</summary>
         /// <returns>確保を解除するオブジェクト、確保できない場合はnull</returns>
@@ -93,9 +101,18 @@ namespace _Project.Scripts.Fishing
                     // 中断後も古い経路へ瞬間移動させず、初回の魚だけ中央へ泳いで戻す
                     _returningToCenter = _fixedPosition;
                     _movementTarget = _fixedPosition ? Vector3.zero : PickSwimTarget();
-                    _shadow.SetInteractionAvailable(true);
+                    _shadow.SetInteractionAvailable(_tutorial != null && _tutorial.CanStartFishing);
                 }
             });
+        }
+
+        /// <summary>チュートリアル段階に合わせて魚影の接近判定と操作案内を切り替える</summary>
+        /// <example>進行段階の変更後と魚影の生成後に呼ぶ</example>
+        private void UpdateInteractionAvailability()
+        {
+            if (_shadow == null || _isReserved) return;
+
+            _shadow.SetInteractionAvailable(_tutorial != null && _tutorial.CanStartFishing);
         }
 
         /// <summary>浮きを投げる魚影の現在位置、未出現ならスポットの海面位置</summary>
@@ -267,7 +284,7 @@ namespace _Project.Scripts.Fishing
                 _shadow.gameObject.SetActive(true);
                 _shadow.EmitRipple(true);
                 await _shadow.FadeToAsync(1f, _fadeInDuration, cancellationToken);
-                _shadow.SetInteractionAvailable(true);
+                _shadow.SetInteractionAvailable(_tutorial.CanStartFishing);
                 _isMoving = !isFirstCatch;
 
                 // ミスやキャンセルでは進行が変わらないので、同じ位置で何度でも挑戦できる
@@ -365,6 +382,14 @@ namespace _Project.Scripts.Fishing
             _isMoving = false;
             _returningToCenter = false;
             if (_shadow != null) _shadow.gameObject.SetActive(false);
+        }
+
+        /// <summary>チュートリアル進行段階の購読を解放する</summary>
+        /// <example>釣り場シーンを破棄するときにUnityが呼ぶ</example>
+        private void OnDestroy()
+        {
+            _tutorialStepSubscription?.Dispose();
+            _tutorialStepSubscription = null;
         }
 
         /// <summary>選択中のスポットの出現範囲をSceneビューに表示する</summary>

@@ -39,9 +39,11 @@ namespace Presentation
             var guideFirstFish = _service.GuideFirstFish && _tutorial.IsFirstFishingPending;
             var guideFishingStage = !_service.GuideFirstFish
                 && (step == TutorialStep.CatchDayFish || step == TutorialStep.GoNightFishing);
-            var guideReturn = !_tutorial.IsFirstCollectionAccessed && (step == TutorialStep.ReturnToCollectionAtNight
-                || (!_service.GuideFirstFish && (step == TutorialStep.TalkToRadioBeforeFirstExchange
-                    || step == TutorialStep.ExchangeFirstFish)));
+            var guideFirstNightRetreat = step == TutorialStep.RetreatFromFirstNightEncounter;
+            var guideReturn = guideFirstNightRetreat || (!_tutorial.IsFirstCollectionAccessed
+                && (step == TutorialStep.ReturnToCollectionAtNight
+                    || (!_service.GuideFirstFish && (step == TutorialStep.TalkToRadioBeforeFirstExchange
+                        || step == TutorialStep.ExchangeFirstFish))));
             Vector3? destination = guideRadio || guideFirstFish ? _service.RadioPosition
                 : guideFishingStage ? _service.FishingStagePosition
                 : guideReturn ? _service.FirstCatchReturnPosition : null;

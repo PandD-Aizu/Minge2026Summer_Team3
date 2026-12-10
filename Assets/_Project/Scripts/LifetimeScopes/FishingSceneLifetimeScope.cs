@@ -7,6 +7,7 @@ using Enemy;
 using MiniGame;
 using PauseMenu;
 using Presentation;
+using Unity.Cinemachine;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -30,6 +31,8 @@ namespace LifetimeScopes
         [SerializeField, Tooltip("初回釣果後に案内するCampStageへのワープ地点")]
         private Transform _firstCatchReturnTarget;
         [SerializeField] private View.NavigationArrowView _navigationView;
+        [SerializeField, Tooltip("初回遭遇時に敵へ視点を移す専用Cinemachineカメラ")]
+        private CinemachineCamera _firstNightEncounterCamera;
 
         protected override void Configure(IContainerBuilder builder)
         {
@@ -90,11 +93,14 @@ namespace LifetimeScopes
             // GameOverの演出関連
             builder.RegisterComponentInHierarchy<CameraShaker>();
             builder.RegisterComponentInHierarchy<GameOverCameraView>();
+            builder.RegisterComponent(_firstNightEncounterCamera);
+            builder.RegisterComponentInHierarchy<CinemachineBrain>();
             builder.RegisterEntryPoint<GameOverPresenter>();
 
 
             // 釣り場への到着をチュートリアルへ通知する
             builder.RegisterEntryPoint<TutorialFishingStageEntryPoint>();
+            builder.RegisterEntryPoint<TutorialUpperBeingEncounterEntryPoint>();
             builder.RegisterEntryPoint<TimeOfDayPresenter>();
 
             if (_pauseMenuView != null)

@@ -1355,11 +1355,67 @@ RouteMiniGameControllerのコンストラクタにGameProgressを追加した　
 
 対象集合のSHA-256 `60e5a0726708206df1f415bdeb536ee1a4ea99b693843cd9af8b4afbdf53acda`
 
+#### 9-2w. 初回夜の遭遇・撤退・同夜帰還
+
+【出所】2026-12-10 JST、ユーザーの実装依頼とTUT-01・TUT-02・AC-01
+【実装】初回夜釣り中にVisionEnemyDetectSensorが発見したら撤退段階へ移し、FishingSpotとFishingFlowPresenterの両方で釣り操作を止める　NavigationArrowPresenterは既存のCampStage行き出口を案内する
+出口からの通常帰還とGameOverPresenterによる捕獲帰還の両方をTutorialCollectionReturnEntryPointで受け、FirstNightEncounterReturnedを記録して同じ夜を維持する　初回撤退では魚・FirstNightFishingCompletedを追加せず、時刻を進めない
+新しいTutorialStepは既存のInspector値を保つため13・14を割り当て、StoryFlagは既存値の後ろへ追加した　再出発や後続段階への遷移は今回の対象外
+
+【範囲】帰還後の報告会話、ノルマ、夜の掟、交換・強化、再出発までの進行は今回の実装対象外　AC-01全体とAC-02は未確認
+未追跡の `SO_Tutorial_AfterFirstContactEnemy` とmetaは既存会話本文を確認後も変更せず保持した　今回の帰還処理では参照しない
+
+【静的検査】依存登録、敵検知購読の破棄、釣り操作と魚影Colliderの制限、帰還用矢印の条件、帰還時に時間を進めない分岐を読解　`git diff --check` は合格
+【未確認】Unityコンパイル、Play Modeでの入力操作、NavMesh上の経路、出口からのシーン往復、捕獲演出からのシーン往復は実行していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+$15b76fc2748113c84426beb3c3f4a58d69888c8934a0260dbe242adc2b56d613e` | 2026-12-10 14:04:49 JST | 遭遇・帰還状態、釣り開始条件、時刻維持 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialStep.cs` | `fbe02e380f6e4ec62bf5451e02ff23520174886ef36d4d3d67e5ae8d3dffcf36` | 2026-12-10 14:04:49 JST | 既存値を保った撤退・帰還段階の追加 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `2a630c6a6e0066388f5806a9a5e35fa4399ee0ca6d656516fa0406b772055eab` | 2026-12-10 14:04:49 JST | 敵検知購読とDispose | 改修済 |
+| `Assets/_Project/Scripts/Core/StoryFlag.cs` | `ccd707433c228714d9e29705f7fdae617671fcda7d984d16542404433b0b54c5` | 2026-12-10 14:04:49 JST | 初回遭遇からの帰還フラグを末尾へ追加 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `ba8a910b24aabf15808a4aad159e8ba6f8b1a134c7d2c53804e5d00005c6213f` | 2026-12-10 14:04:49 JST | 釣り開始の進行条件 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | `2b9b08802ce7a133c23a731e1591ebda0e5e55e09ecd878ab4fda3d1a1f3a017` | 2026-12-10 14:04:49 JST | 魚影の接近判定と購読寿命 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `64e34706ba6ce68851c784457b298db1f43091042c41466bcc3195840bb95bf7` | 2026-12-10 14:04:49 JST | 敵遭遇EntryPointの登録 | 改修済 |
+| `Assets/_Project/Scripts/NavigationArrowService/NavigationArrowPresenter.cs` | `a8d38f4cb3ea667d73f3c149b9f0792bb9beeb1ee59999ad6f7e745a34348d0a` | 2026-12-10 14:04:49 JST | 初回撤退中のCampStage出口案内 | 改修済 |
+| `Assets/_Project/Scripts/Core/GameProgress.cs` | `48d3506bb808c33a90160002a7548200132946a5823c1901a068bc5c856ed346` | 2026-12-10 14:04:49 JST | 時間帯・事実フラグの共有先 | 分析済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyDetectSensor.cs` | `6ff93af4f88f0ed3f7bcc79fff76df4952481783e3ce6a80aec0a7a52ff975f4` | 2026-12-10 14:04:49 JST | 発見イベントとPlayer判定 | 分析済 |
+| `Assets/_Project/Scripts/GameOver/GameOverPresenter.cs` | `bd4656a994d48bb0a3ed69632c91c2760bb4a25e025574971b05762c4da7dcb2` | 2026-12-10 14:04:49 JST | 捕獲時のCampStage帰還経路 | 分析済 |
+| `Assets/_Project/Scripts/Editor/FirstCatchReturnNavigationSetup.cs` | `1f38668a2c0423ba86025074ace2b9f8052e5032ba94efd3f6a383b0cce144fd` | 2026-12-10 14:04:49 JST | 既存帰還先がCampStage出口内にあることを確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/ClockControllerChecks.cs` | `aee747bb3825e5a3444f713fbbeacb7df77f25ac213e14e3238954349ad3f8dc` | 2026-12-10 14:04:49 JST | 既存時間検証との呼出し互換を確認　今回は未実行 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingInteractPresenter.cs` | `b4c894bd03f299723e7e99e882b92598681bbc3efcc35a563c53e3488951322f` | 2026-12-10 14:04:49 JST | FishingSpotの操作条件を呼ぶことを確認 | 分析済 |
+| `Assets/_Project/Scripts/LifetimeScopes/CampStageLifetimeScope.cs` | `d43ac40d7d337b498fb1d40f8f90bd559db59f3ae93e5b14372135e9fe1d7ce7` | 2026-12-10 14:04:49 JST | 帰還EntryPointの登録を確認 | 分析済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `63d36f2b146bd115795b83580742f3a2844ab041f90a95eeb21adaea5b9a006b` | 2026-12-10 14:04:49 JST | 釣り場と帰還案内の既存参照 | 分析済 |
+| `Docs/GameLoopMockup/TutorialFlow.md` | `986bbeaf4916510e78966e80748d222c4f640bf2b9b5c352c855cba1cb848a8b` | 2026-12-10 14:04:49 JST | 初回遭遇前の釣り禁止・同夜撤退の設計根拠 | 分析済 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstContactEnemy.asset` | `bc3f8995e414bdf4ef1a5a70e71c3c1e49d12818551babc77250f79c36d2cee6` | 2026-12-10 14:04:49 JST | 未追跡のため未編集・未接続で保持 | 保留 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstContactEnemy.asset.meta` | `ca31bd9c7a74eedb00733a90414b64eafaa86dea4ef6fb0c4976507aa5a8a74b` | 2026-12-10 14:04:49 JST | 未追跡のため未編集・未接続で保持 | 保留 |
+
+#### 9-2x. 初回遭遇時の敵注視カメラ
+
+【出所】2026-12-10 JST、ユーザーの追加依頼と初回遭遇演出の計画
+【実装】FishingStageに既存のTargetEnemyCameraを初回遭遇用として登録し、敵検知段階が初回撤退へ進む場合だけ通常のFollowPlayerCameraから切り替える　Priority 15で通常カメラ10より高く、捕獲用GameOverCameraの20より低くする
+CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブレンドを一時設定し、敵検知後は敵カメラの優先度をFollowカメラより下げてFollowPlayerCameraでプレイヤーを2秒映してから敵カメラへ切り替える　敵を0.7秒注視して通常カメラへ戻す　既定の全体ブレンドは変更しない　約3.8秒だけPlayerInputReaderのゲーム入力を止め、終了・中断・破棄でカメラ優先度、ブレンド、入力を復元する
+検知範囲内でFishingStageが開始した場合もPlayerInsideを確認し、発見イベントを取りこぼさないようにした
+
+【静的検査】Cinemachine 6.6.0のPrioritySettings・CinemachineBrain・CinemachineBlenderSettingsのパッケージソース、既存の検知・入力停止・捕獲カメラ処理を読解　対象C#差分の `git diff --check` は合格
+【差分上の注意】FishingStage.unityの既存TargetEnemyCamera・Target Group追加行に空の `m_Name` の末尾空白が4件あり、全体の `git diff --check` はこの行で警告するため保持した
+【追加調整・検証】2026-12-10 18:47 JST、初回検知後に敵カメラの優先度をFollowPlayerCameraより下げて2秒表示してから敵カメラへ移す処理を追加　Unity Editorのscripts refresh後にコンパイル完了を確認し、ConsoleのErrorは0件　Play Modeは未実行のため敵の画面内構図、実際のブレンド、捕獲演出との遷移は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `56DDABA33579F8104F8E17ACFBFF4E1A54CDB72102DC7F0568A0C26AA1D56A3D` | 2026-12-10 18:47:07 JST | 初回検知後2秒プレイヤーを映し、敵注視後に通常カメラへ復帰・状態復元 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `d568a3fcbe38d3334266de7c8829441be677ce7ed639225e97a8d078d99e3405` | 2026-12-10 18:13:42 JST | EncounterCameraとCinemachineBrainの登録 | 改修済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `66e41c02a60f3011b112bf04a13be4175bb647ece1618ea0066d2e8867478883` | 2026-12-10 18:13:42 JST | 既存TargetEnemyCameraの注入参照 | 改修済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyDetectSensor.cs` | `6ff93af4f88f0ed3f7bcc79fff76df4952481783e3ce6a80aec0a7a52ff975f4` | 2026-12-10 18:13:42 JST | 初回発見イベントとPlayerInsideの挙動 | 分析済 |
+| `Assets/_Project/Scripts/Input/PlayerInputReader.cs` | `af03a970c35f16fc812162bd93a274100276b33f93086901e430bb6842ae8035` | 2026-12-10 18:13:42 JST | ゲーム入力停止の所有・解除方法 | 分析済 |
+| `Assets/_Project/Scripts/GameOver/GameOverCameraView.cs` | `50041d00ef51d3491789360ba3d39765830a45169fc4e8e11d9057d985186da1` | 2026-12-10 18:13:42 JST | 捕獲カメラ優先度と復元処理 | 分析済 |
+| `Assets/_Project/Scripts/GameOver/GameOverPresenter.cs` | `bd4656a994d48bb0a3ed69632c91c2760bb4a25e025574971b05762c4da7dcb2` | 2026-12-10 18:13:42 JST | 捕獲時の入力制限とGameOverCamera起動 | 分析済 |
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
 | --- | --- | --- | --- |
-| R-01 | 仕様差 | TutorialControllerは上位存在を見た後CatchNightFishへ進み、交換が初夜出発前にある　TUT-01と一致しない | 初回撤退・再出発の遷移と呼び出し元を実装時に照合し、AC-01・AC-02で確認する |
+| R-01 | 部分対応・残作業 | 9-2wで初回遭遇から撤退し、魚と時刻を保って同夜に帰還するところまで接続した　報告・ノルマ・夜の掟・交換・強化・再出発は未接続でAC-01全体・AC-02は未確認 | 残りの流れを実装し、AC-01・AC-02をUnityで確認する |
 | R-02 | 対応済み | 9-2dで同時間帯の別時刻・同時刻・過ぎた時刻・翌日指定の契約を実装した | GameTimeChecksの境界検証と9-2dの結果を参照する |
 | R-03 | 対応済み | 9-2cのチュートリアルに続き、9-2dでEditor確認ボタンとStart系APIも時計の更新へ統一した | GameTimeChecksの時刻・時間帯・通知の整合確認と9-2dの結果を参照する |
 | R-04 | 対応済み | 9-2dで_currentDay・_currentWeekを含む派生購読と通知をDisposeし、破棄後の更新を拒否するよう変更した | GameTimeChecksの破棄後更新と二重Disposeの確認を参照する |
@@ -1401,7 +1457,7 @@ RouteMiniGameControllerのコンストラクタにGameProgressを追加した　
 
 | 項目 | 仕様（第8章） | 既存の実装 |
 | --- | --- | --- |
-| 初夜の遭遇と完了 | TUT-01・TUT-05 | 遭遇→夜釣り→帰還→ラジオで完了する制御がある　再出発時の区切りへの接続が必要 |
+| 初夜の遭遇と完了 | TUT-01・TUT-05 | 9-2wで初回遭遇→撤退→同夜帰還を接続した　報告以降と再出発後の区切りは残作業 |
 | ノルマ・夜の掟・強化 | TUT-03・RULE-01・UPG-01 | 読んだTutorialControllerにこの順序の接続はない　別モジュールを含む全実装状況は未確認 |
 | 時間・日付 | TIME-01〜TIME-03 | 9-2dで累積秒からの時刻・日・週・時間帯の更新口を統一　朝の業務処理と保存は残作業 |
 | 状態の共有 | STATE-01 | GameProgressとInventoryのRoot登録あり　通貨・取引の一体更新は今回監査していない |

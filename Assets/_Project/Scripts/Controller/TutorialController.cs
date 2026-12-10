@@ -18,6 +18,13 @@ namespace Controller
         public bool IsFirstFishingPending => !_gameProgress.HasStoryFlag(StoryFlag.FirstFishingCompleted);
         public bool IsFirstCollectionAccessed { get; private set; }
 
+        /// <summary>現在のチュートリアル段階で釣りを開始できるかを返す</summary>
+        /// <returns>釣りを開始できる段階ならtrue</returns>
+        /// <example>FishingSpotと釣りPresenterで入力制限に使う</example>
+        public bool CanStartFishing => IsCompleted
+            || CurrentStep == TutorialStep.CatchDayFish
+            || CurrentStep == TutorialStep.CatchNightFish;
+
         /// <summary>初回釣果後に集荷所へアクセスしたことを記録し、帰還ナビを終了する</summary>
         /// <example>集荷所の操作入力を受け取ったときに呼ぶ</example>
         public void NotifyCollectionAccessed()
@@ -91,12 +98,23 @@ namespace Controller
             return changed;
         }
 
-        /// <summary>釣り場に到着したことを通知し、夜釣りなら上位存在との遭遇段階へ進める</summary>
+        /// <summary>釣り場への到着を通知し、夜釣りの出発段階から進行する</summary>
         /// <returns>チュートリアルが進んだ場合はtrue</returns>
         /// <example>FishingStage開始時のPresenterやSensorから呼ぶ</example>
         public bool NotifyEnteredFishingStage()
         {
-            return TryAdvance(TutorialStep.GoNightFishing, TutorialStep.SeeUpperBeing);
+            var nextStep = _gameProgress.HasStoryFlag(StoryFlag.FirstNightEncounterReturned)
+                ? TutorialStep.CatchNightFish
+                : TutorialStep.SeeUpperBeing;
+            return TryAdvance(TutorialStep.GoNightFishing, nextStep);
+        }
+
+        /// <summary>初回の夜に上位存在へ見つかったことを通知し、撤退段階へ進める</summary>
+        /// <returns>初回遭遇中で段階を進めた場合はtrue</returns>
+        /// <example>夜の敵検知Sensorがプレイヤーを見つけたときに呼ぶ</example>
+        public bool NotifyFirstNightEncounter()
+        {
+            return TryAdvance(TutorialStep.SeeUpperBeing, TutorialStep.RetreatFromFirstNightEncounter);
         }
 
         /// <summary>魚が釣れたことを通知し、昼と夜で次の段階へ進める</summary>
@@ -123,11 +141,18 @@ namespace Controller
             return false;
         }
 
-        /// <summary>集荷所への帰還時に、昼釣り後は夜、夜釣り後は明け方へ切り替える</summary>
+        /// <summary>集荷所への帰還を通知し、初回撤退は同じ夜を保ち、釣果帰還は時間を進める</summary>
         /// <returns>チュートリアルが進んだ場合はtrue</returns>
         /// <example>CampStageへ戻ったときのPresenterやSensorから呼ぶ</example>
         public bool NotifyReturnedToCollection()
         {
+            if (CurrentStep == TutorialStep.RetreatFromFirstNightEncounter)
+            {
+                _gameProgress.SetStoryFlag(StoryFlag.FirstNightEncounterReturned);
+                SetStep(TutorialStep.FirstNightEncounterReturned);
+                return true;
+            }
+
             if (CurrentStep == TutorialStep.ReturnToCollectionAtNight)
             {
                 _gameProgress.AdvanceGameTimeHours(19);
