@@ -57,6 +57,13 @@ namespace Dialogue
             if (returningFromCapture)
                 await _fade.FadeToWhiteAsync(cancellation);
 
+            // 初回遭遇からの帰還時は、ラジオでの報告をプレイヤー操作で始める
+            if (!returningFromCapture &&
+                _tutorialController.CurrentStep == TutorialStep.FirstNightEncounterReturned)
+            {
+                return;
+            }
+
             var dialogue = returningFromCapture
                 ? _captureReturnDialogue.Data
                 : _dialogue;

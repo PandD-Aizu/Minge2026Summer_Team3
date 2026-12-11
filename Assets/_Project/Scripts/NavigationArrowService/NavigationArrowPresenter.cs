@@ -35,7 +35,10 @@ namespace Presentation
 
             // 現在のシーンと進行段階から案内先を選ぶ
             var step = _tutorial.CurrentStep;
-            var guideRadio = !_service.GuideFirstFish && step == TutorialStep.TalkToRadioFirst;
+            var guideRadio = !_service.GuideFirstFish
+                && (step == TutorialStep.TalkToRadioFirst
+                    || step == TutorialStep.FirstNightEncounterReturned
+                    || step == TutorialStep.TalkToRadioAfterFirstNightPreparation);
             var guideFirstFish = _service.GuideFirstFish && _tutorial.IsFirstFishingPending;
             var guideFishingStage = !_service.GuideFirstFish
                 && (step == TutorialStep.CatchDayFish || step == TutorialStep.GoNightFishing);

@@ -25,5 +25,9 @@ MonoBehaviour:
     _text: "\u6355\u307E\u3089\u306A\u3044\u3088\u3046\u306B\u6C17\u3092\u4ED8\u3051\u3066\u30CD"
   - _speaker: 1
     _text: "\u30CE\u30EB\u30DE\u306E\u305F\u3081\u306B\u3082\u30CD"
+  - _speaker: 1
+    _text: "それと、魚のノルマもあるからね"
+  - _speaker: 1
+    _text: "今夜の掟は、3つから一つだけ選んでネ"
   _playOncePerSave: 0
   _saveId: 71abcb4fe2f6a1e4685b646d18abad01

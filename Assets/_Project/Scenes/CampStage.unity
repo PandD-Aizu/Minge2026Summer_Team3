@@ -9132,6 +9132,10 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  firstNightTutorialRules:
+  - {fileID: 11400000, guid: 356d213dc62a47dca05f7cc930df54e9, type: 2}
+  - {fileID: 11400000, guid: 966b60a19f2943dd89106c7670392c37, type: 2}
+  - {fileID: 11400000, guid: 7e30f6817f0543dbbb0142b29aba8c51, type: 2}
   catchExactCount: {fileID: 0}
   dontSellFish: {fileID: 0}
   mustCatchFish: {fileID: 0}
@@ -16698,6 +16702,8 @@ MonoBehaviour:
   _playerInputReader: {fileID: 2576805471629690918}
   _startupDialogue: {fileID: 11400000, guid: 44423fb64b9ea8d42bc5f888d738272c, type: 2}
   _captureReturnDialogue: {fileID: 11400000, guid: b454f49e420585344856fe35fc5e4533, type: 2}
+  _firstNightEncounterReportDialogue: {fileID: 11400000, guid: 71abcb4fe2f6a1e4685b646d18abad01, type: 2}
+  _nightDepartureDialogue: {fileID: 11400000, guid: e3ce84669e4f4524acb27f690548423c, type: 2}
   _triggers:
   - {fileID: 1586639471}
   _radioTalkingAnimation: {fileID: 1166581092}

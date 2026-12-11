@@ -19,6 +19,12 @@ namespace LifetimeScopes
         [SerializeField, Tooltip("敵に捕まってCampStageへ戻ったときの独り言")]
         private DialogueData _captureReturnDialogue;
 
+        [SerializeField, Tooltip("初回の上位存在遭遇から帰還した後にラジオで再生する報告会話")]
+        private DialogueData _firstNightEncounterReportDialogue;
+
+        [SerializeField, Tooltip("初回夜の準備後に再出発を促すラジオ会話")]
+        private DialogueData _nightDepartureDialogue;
+
         [SerializeField]
         private DialogueTrigger[] _triggers =
             System.Array.Empty<DialogueTrigger>();
@@ -45,6 +51,24 @@ namespace LifetimeScopes
                 builder.RegisterComponent(_tutorialGuideController);
             }
 
+            // 掟選択中の入力を管理する既存ルール画面をシーン内から登録する
+            var rulePanel = FindRuleListPanel();
+            var ruleManager = FindRuleManager();
+            if (ruleManager != null)
+            {
+                builder.RegisterComponent(ruleManager);
+
+                if (rulePanel != null)
+                    rulePanel.BindRuleManager(ruleManager);
+
+                var selectionPanel = FindTutorialRuleSelectionPanel();
+                if (selectionPanel != null)
+                {
+                    builder.RegisterComponent(selectionPanel);
+                    builder.RegisterEntryPoint<TutorialNightRuleSelectionPresenter>();
+                }
+            }
+
             // 自動再生は呼び出し側に置き、会話単体のサービスから分離する
             if (_startupDialogue != null)
             {
@@ -62,7 +86,13 @@ namespace LifetimeScopes
                 foreach (var trigger in _triggers)
                 {
                     if (trigger != null)
+                    {
                         container.Inject(trigger);
+                        trigger.AppendTutorialEvent(TutorialStep.FirstNightEncounterReturned,
+                            _firstNightEncounterReportDialogue, true);
+                        trigger.AppendTutorialEvent(TutorialStep.TalkToRadioAfterFirstNightPreparation,
+                            _nightDepartureDialogue, true);
+                    }
                 }
                 if (_radioTalkingAnimation != null)
                     _radioTalkingAnimation.ConfigureSignal(_playerInputReader.transform, HasRadioEvent);
@@ -76,6 +106,48 @@ namespace LifetimeScopes
             foreach (var trigger in _triggers)
                 if (trigger != null && trigger.HasAvailableEvent) return true;
             return false;
+        }
+
+        /// <summary>現在のCampStageに配置された掟画面を取得する</summary>
+        /// <returns>見つかったRuleListPanel、配置されていない場合はnull</returns>
+        /// <example>Configureで同じシーンの画面をDIへ登録する</example>
+        private RuleListPanel FindRuleListPanel()
+        {
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            {
+                var panel = root.GetComponentInChildren<RuleListPanel>(true);
+                if (panel != null) return panel;
+            }
+
+            return null;
+        }
+
+        /// <summary>現在のCampStageに配置された掟Managerを取得する</summary>
+        /// <returns>見つかったRuleManager、配置されていない場合はnull</returns>
+        /// <example>Configureで掟画面とPresenterへ同じManagerを登録する</example>
+        private RuleManager FindRuleManager()
+        {
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            {
+                var manager = root.GetComponentInChildren<RuleManager>(true);
+                if (manager != null) return manager;
+            }
+
+            return null;
+        }
+
+        /// <summary>現在のCampStageにある掟選択専用パネルを取得する</summary>
+        /// <returns>見つかった専用パネル、配置されていない場合はnull</returns>
+        /// <example>Configureで掟選択Presenterへ登録する</example>
+        private TutorialRuleSelectionPanel FindTutorialRuleSelectionPanel()
+        {
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            {
+                var panel = root.GetComponentInChildren<TutorialRuleSelectionPanel>(true);
+                if (panel != null) return panel;
+            }
+
+            return null;
         }
 
     }

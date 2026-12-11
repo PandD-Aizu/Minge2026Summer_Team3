@@ -33,6 +33,8 @@ namespace LifetimeScopes
         [SerializeField] private View.NavigationArrowView _navigationView;
         [SerializeField, Tooltip("初回遭遇時に敵へ視点を移す専用Cinemachineカメラ")]
         private CinemachineCamera _firstNightEncounterCamera;
+        [SerializeField, Tooltip("本編の初回夜遭遇で使うパターン Play中は下の比較ボタンから5案を個別に再生できる")]
+        private FirstNightEncounterPattern _firstNightEncounterPattern = FirstNightEncounterPattern.UneasyPresence;
 
         protected override void Configure(IContainerBuilder builder)
         {
@@ -71,6 +73,24 @@ namespace LifetimeScopes
             // 入力の受付
             builder.RegisterComponent(_playerInputReader);
 
+            // 初回夜に決めた掟を再到着後もルール画面から確認できるよう登録する
+            var rulePanel = FindRuleListPanel();
+            var ruleManager = FindRuleManager();
+            if (ruleManager != null)
+            {
+                builder.RegisterComponent(ruleManager);
+
+                if (rulePanel != null)
+                    rulePanel.BindRuleManager(ruleManager);
+
+                var selectionPanel = FindTutorialRuleSelectionPanel();
+                if (selectionPanel != null)
+                {
+                    builder.RegisterComponent(selectionPanel);
+                    builder.RegisterEntryPoint<TutorialNightRuleSelectionPresenter>();
+                }
+            }
+
             // 初回の魚へ、キャンプと同じ縦横の経路と光の粒で案内する
             if (_firstFishApproach != null && _navigationView != null)
             {
@@ -95,6 +115,8 @@ namespace LifetimeScopes
             builder.RegisterComponentInHierarchy<GameOverCameraView>();
             builder.RegisterComponent(_firstNightEncounterCamera);
             builder.RegisterComponentInHierarchy<CinemachineBrain>();
+            builder.RegisterInstance(_firstNightEncounterPattern);
+            builder.Register<FirstNightEncounterPresentation>(Lifetime.Scoped);
             builder.RegisterEntryPoint<GameOverPresenter>();
 
 
@@ -111,6 +133,48 @@ namespace LifetimeScopes
 
             // シーンに置いた独り言Presenterへ会話と進行を注入する
             builder.RegisterBuildCallback(container => container.Inject(_fishingMonologuePresenter));
+        }
+
+        /// <summary>現在のFishingStageに配置された掟画面を取得する</summary>
+        /// <returns>見つかったRuleListPanel、配置されていない場合はnull</returns>
+        /// <example>Configureで同じシーンの画面をDIへ登録する</example>
+        private RuleListPanel FindRuleListPanel()
+        {
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            {
+                var panel = root.GetComponentInChildren<RuleListPanel>(true);
+                if (panel != null) return panel;
+            }
+
+            return null;
+        }
+
+        /// <summary>現在のFishingStageに配置された掟Managerを取得する</summary>
+        /// <returns>見つかったRuleManager、配置されていない場合はnull</returns>
+        /// <example>Configureで掟画面とPresenterへ同じManagerを登録する</example>
+        private RuleManager FindRuleManager()
+        {
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            {
+                var manager = root.GetComponentInChildren<RuleManager>(true);
+                if (manager != null) return manager;
+            }
+
+            return null;
+        }
+
+        /// <summary>現在のFishingStageにある掟選択専用パネルを取得する</summary>
+        /// <returns>見つかった専用パネル、配置されていない場合はnull</returns>
+        /// <example>Configureで掟選択Presenterへ登録する</example>
+        private TutorialRuleSelectionPanel FindTutorialRuleSelectionPanel()
+        {
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            {
+                var panel = root.GetComponentInChildren<TutorialRuleSelectionPanel>(true);
+                if (panel != null) return panel;
+            }
+
+            return null;
         }
     }
 }

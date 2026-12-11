@@ -136392,6 +136392,10 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  firstNightTutorialRules:
+  - {fileID: 11400000, guid: 356d213dc62a47dca05f7cc930df54e9, type: 2}
+  - {fileID: 11400000, guid: 966b60a19f2943dd89106c7670392c37, type: 2}
+  - {fileID: 11400000, guid: 7e30f6817f0543dbbb0142b29aba8c51, type: 2}
   catchExactCount: {fileID: 0}
   dontSellFish: {fileID: 0}
   mustCatchFish: {fileID: 0}

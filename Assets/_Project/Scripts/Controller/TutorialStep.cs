@@ -19,6 +19,8 @@ namespace Controller
         Completed = 11,
         // 既存のInspector設定に保存されたEnum値をずらさずに初回撤退の段階を追加する
         RetreatFromFirstNightEncounter = 13,
-        FirstNightEncounterReturned = 14
+        FirstNightEncounterReturned = 14,
+        ChooseFirstNightRule = 15,
+        TalkToRadioAfterFirstNightPreparation = 16
     }
 }

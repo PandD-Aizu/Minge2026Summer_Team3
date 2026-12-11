@@ -17,6 +17,7 @@ namespace Controller
         public bool IsCompleted => CurrentStep == TutorialStep.Completed;
         public bool IsFirstFishingPending => !_gameProgress.HasStoryFlag(StoryFlag.FirstFishingCompleted);
         public bool IsFirstCollectionAccessed { get; private set; }
+        public RuleData SelectedFirstNightRule { get; private set; }
 
         /// <summary>現在のチュートリアル段階で釣りを開始できるかを返す</summary>
         /// <returns>釣りを開始できる段階ならtrue</returns>
@@ -54,7 +55,23 @@ namespace Controller
             if (TryAdvance(TutorialStep.TalkToRadioFirst, TutorialStep.CatchDayFish)) return true;
             if (TryAdvance(TutorialStep.TalkToRadioBeforeFirstExchange, TutorialStep.ExchangeFirstFish)) return true;
             if (TryAdvance(TutorialStep.TalkToRadioAfterFirstExchange, TutorialStep.GoNightFishing)) return true;
+            if (TryAdvance(TutorialStep.FirstNightEncounterReturned, TutorialStep.ChooseFirstNightRule)) return true;
+            if (TryAdvance(TutorialStep.TalkToRadioAfterFirstNightPreparation, TutorialStep.GoNightFishing)) return true;
             return TryAdvance(TutorialStep.TalkToRadioAfterNightFishing, TutorialStep.Completed);
+        }
+
+        /// <summary>初回の夜に選んだ掟を保存し、準備後の再出発段階へ進める</summary>
+        /// <param name="rule">今夜に選ぶ掟</param>
+        /// <returns>掟を保存して段階を進めた場合はtrue</returns>
+        /// <example>夜の掟選択画面で決定したときに呼ぶ</example>
+        public bool SelectFirstNightRule(RuleData rule)
+        {
+            if (CurrentStep != TutorialStep.ChooseFirstNightRule) return false;
+            if (rule == null || rule.ruleType != RuleType.TutorialNarrative) return false;
+
+            SelectedFirstNightRule = rule;
+            SetStep(TutorialStep.TalkToRadioAfterFirstNightPreparation);
+            return true;
         }
 
         /// <summary>ラジオ会話の条件を現在のチュートリアル段階と達成済みフラグで確認する</summary>

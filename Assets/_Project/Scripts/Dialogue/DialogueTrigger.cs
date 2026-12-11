@@ -33,6 +33,20 @@ namespace Dialogue
             public StoryFlag? StoryFlagOnComplete => _storyFlagOnComplete == StoryFlag.None
                 ? null : _storyFlagOnComplete;
 
+            /// <summary>実行時に追加するラジオ会話イベントを作る</summary>
+            /// <param name="requiredStep">会話の再生条件にする段階</param>
+            /// <param name="dialogue">条件達成後に再生する会話</param>
+            /// <param name="advanceTutorialOnComplete">会話完了時にラジオ接触の段階遷移を行う場合はtrue</param>
+            /// <example>AppendTutorialEventから呼ぶ</example>
+            public RadioDialogueEntry(TutorialStep requiredStep, DialogueData dialogue,
+                bool advanceTutorialOnComplete)
+            {
+                _requiredTutorialStep = requiredStep;
+                _requiredStoryFlag = StoryFlag.None;
+                _dialogue = dialogue;
+                _advanceTutorialOnComplete = advanceTutorialOnComplete;
+                _storyFlagOnComplete = StoryFlag.None;
+            }
         }
 
         [SerializeField, Tooltip("条件を満たしたときに優先して再生する会話。上から順に確認")]
@@ -64,6 +78,33 @@ namespace Dialogue
         private int _lastRandomIndex = -1;
         private bool _legacyCompleted;
         private TutorialGuideController _tutorialGuideController;
+
+        /// <summary>チュートリアル段階に対応するラジオ会話を一度だけ追加する</summary>
+        /// <param name="requiredStep">会話の再生条件にする段階</param>
+        /// <param name="dialogue">条件達成後に再生する会話</param>
+        /// <param name="advanceTutorialOnComplete">会話完了時に段階を進める場合はtrue</param>
+        /// <example>GameplayDialogueLifetimeScopeの構築時に報告と再出発の会話を登録する</example>
+        public void AppendTutorialEvent(TutorialStep requiredStep, DialogueData dialogue,
+            bool advanceTutorialOnComplete)
+        {
+            if (dialogue == null) return;
+
+            if (_eventDialogues != null)
+            {
+                foreach (var entry in _eventDialogues)
+                {
+                    if (entry != null && entry.RequiredTutorialStep == requiredStep
+                        && entry.Dialogue == dialogue)
+                        return;
+                }
+            }
+
+            var entries = _eventDialogues ?? Array.Empty<RadioDialogueEntry>();
+            Array.Resize(ref entries, entries.Length + 1);
+            entries[entries.Length - 1] = new RadioDialogueEntry(requiredStep, dialogue,
+                advanceTutorialOnComplete);
+            _eventDialogues = entries;
+        }
 
         /// <summary>未消化で条件を満たすイベントがあり、この対象が会話を再生していないかを返す</summary>
         public bool HasAvailableEvent => isActiveAndEnabled && _playCancellation == null
