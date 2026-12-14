@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d28f6b8f7a9667428c7f33046146922, type: 3}
+  m_Name: Rule_FirstNight_AnswerCall
+  m_EditorClassIdentifier: Assembly-CSharp::RuleData
+  ruleName: "\u547C\u3073\u58F0\u306B\u306F\u3001\u5FC5\u305A\u5FDC\u3048\u3088"
+  description: "\u547C\u3073\u58F0\u304C\u805E\u3053\u3048\u305F\u3089\u3001\u5FC5\u305A\u5FDC\u3048\u308B"
+  ruleType: 4
+  targetFish: {fileID: 0}
+  requireCount: 0
+  reward: 0
+  rewardMultiplier: 0

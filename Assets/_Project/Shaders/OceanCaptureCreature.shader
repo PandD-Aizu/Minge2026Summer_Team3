@@ -9,6 +9,8 @@ Shader "Hidden/Project/OceanCaptureCreature"
         _Scare ("Closeup", Float) = 0
         _Focus ("Eye focus", Float) = 0
         _Omen ("Eye only", Float) = 0
+        _LightLevel ("Light level", Range(0,1)) = 1
+        _ShoreFace ("Shore encounter face", Float) = 0
     }
     SubShader
     {
@@ -24,7 +26,7 @@ Shader "Hidden/Project/OceanCaptureCreature"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             CBUFFER_START(UnityPerMaterial)
-            float _Opacity, _Tentacle, _WaterHeight, _Scare, _Focus, _Omen;
+            float _Opacity, _Tentacle, _WaterHeight, _Scare, _Focus, _Omen, _LightLevel, _ShoreFace;
             CBUFFER_END
             struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; float2 uv:TEXCOORD0; };
             struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; float3 normalWS:TEXCOORD1; float2 uv:TEXCOORD2; };
@@ -48,7 +50,18 @@ Shader "Hidden/Project/OceanCaptureCreature"
                 }
                 half4 col = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
                 clip(col.a - 0.1);
-                if (_Scare > 0.5)
+                if (_ShoreFace > 0.5)
+                {
+                    // 目の周りの明るさを保ち、外側の暗い部分から背景へ溶かす
+                    float2 fromEye = (i.uv - 0.5) * float2(1.08, 1.0);
+                    float radius = length(fromEye);
+                    float edge = smoothstep(0.28, 0.45, radius);
+                    float brightness = dot(col.rgb, float3(0.2126, 0.7152, 0.0722));
+                    float contour = radius + edge * (0.012 - 0.032 * saturate(brightness * 2));
+                    col.a *= 1 - smoothstep(0.29, 0.46, contour);
+                    col.rgb *= lerp(1, 0.62, edge);
+                }
+                else if (_Scare > 0.5)
                     col.a *= 1-smoothstep(0.40,0.5,max(abs(i.uv.x-0.5),abs(i.uv.y-0.5)));
                 if (_Omen > 0.5)
                     col.a *= (1-smoothstep(0.16,0.23,length((i.uv-float2(0.5,0.77))*float2(1,0.85))));
@@ -65,7 +78,7 @@ Shader "Hidden/Project/OceanCaptureCreature"
                     col.rgb = col.rgb * lighting + half3(0.15,0.24,0.3) * rim * 0.25;
                 }
                 float depth = max(0, _WaterHeight - i.positionWS.y);
-                col.rgb = lerp(col.rgb, half3(0.015,0.11,0.13), saturate(depth * 0.7));
+                col.rgb = lerp(col.rgb, half3(0.015,0.11,0.13), saturate(depth * 0.7)) * _LightLevel;
                 col.a *= _Opacity * exp(-depth * 0.8);
                 return col;
             }

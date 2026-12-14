@@ -43,6 +43,7 @@ namespace Presentation
         private bool _isOpen;
         private bool _isLoading;
         private bool _isDisposed;
+        private bool _isInitialized;
         private bool _audioReady;
 
         /// <summary>
@@ -74,7 +75,9 @@ namespace Presentation
         /// </summary>
         public void Initialize()
         {
-            if (!_view.IsConfigured)
+            if (_isDisposed || _isInitialized) return;
+
+            if (_view == null || !_view.IsConfigured)
             {
                 Debug.LogError(
                     "PauseMenuViewのInspector設定が不足しています",
@@ -82,6 +85,7 @@ namespace Presentation
                 return;
             }
 
+            _isInitialized = true;
             _view.Hide();
 
             // Escによるポーズ画面の開閉
@@ -137,7 +141,8 @@ namespace Presentation
         /// </summary>
         public void Tick()
         {
-            if (_isDisposed || _audioReady || !_initializer.IsReady)
+            // 設定不足で初期化を中断した場合は、未接続のViewを更新しない
+            if (_isDisposed || !_isInitialized || _audioReady || !_initializer.IsReady)
                 return;
 
             _audioReady = true;

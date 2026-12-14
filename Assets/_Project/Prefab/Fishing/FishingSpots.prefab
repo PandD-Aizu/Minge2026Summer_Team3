@@ -58,6 +58,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -108,6 +109,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &286309179582723915
 GameObject:
   m_ObjectHideFlags: 0
@@ -166,6 +168,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -216,6 +219,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &485387059499776123
 GameObject:
   m_ObjectHideFlags: 0
@@ -274,6 +278,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -324,6 +329,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &1344426796967176397
 GameObject:
   m_ObjectHideFlags: 0
@@ -382,6 +388,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -432,6 +439,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &1745859925078950671
 GameObject:
   m_ObjectHideFlags: 0
@@ -490,6 +498,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -540,6 +549,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &2065527656330095660
 GameObject:
   m_ObjectHideFlags: 0
@@ -598,6 +608,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -648,6 +659,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &2594020405449509655
 GameObject:
   m_ObjectHideFlags: 0
@@ -706,6 +718,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -756,6 +769,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &2623063322170149772
 GameObject:
   m_ObjectHideFlags: 0
@@ -814,6 +828,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -864,6 +879,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &2735403758366143602
 GameObject:
   m_ObjectHideFlags: 0
@@ -953,6 +969,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -1004,6 +1021,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &3031791253228625890
 GameObject:
   m_ObjectHideFlags: 0
@@ -1062,6 +1080,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -1112,6 +1131,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &3164221238159370823
 GameObject:
   m_ObjectHideFlags: 0
@@ -1170,6 +1190,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -1220,6 +1241,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &4165147146715270673
 GameObject:
   m_ObjectHideFlags: 0
@@ -1278,6 +1300,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -1328,6 +1351,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &4242470147772219977
 GameObject:
   m_ObjectHideFlags: 0
@@ -1386,6 +1410,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -1436,6 +1461,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &4307435107584880816
 GameObject:
   m_ObjectHideFlags: 0
@@ -1525,6 +1551,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -1575,6 +1602,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &4733148544535962452
 GameObject:
   m_ObjectHideFlags: 0
@@ -1633,6 +1661,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -1683,6 +1712,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &5499479025831818948
 GameObject:
   m_ObjectHideFlags: 0
@@ -1797,6 +1827,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -1847,6 +1878,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &5795853162970299849
 GameObject:
   m_ObjectHideFlags: 0
@@ -1905,6 +1937,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -1955,6 +1988,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &6083412819871140469
 GameObject:
   m_ObjectHideFlags: 0
@@ -2013,6 +2047,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -2063,6 +2098,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &6096083571285512220
 GameObject:
   m_ObjectHideFlags: 0
@@ -2121,6 +2157,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -2171,6 +2208,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &6595229568258323136
 GameObject:
   m_ObjectHideFlags: 0
@@ -2231,6 +2269,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -2281,6 +2320,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &6796808502449440744
 GameObject:
   m_ObjectHideFlags: 0
@@ -2339,6 +2379,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -2389,6 +2430,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &7008588656547990442
 GameObject:
   m_ObjectHideFlags: 0
@@ -2447,6 +2489,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -2497,6 +2540,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &7291717706175199455
 GameObject:
   m_ObjectHideFlags: 0
@@ -2555,6 +2599,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -2605,6 +2650,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &8070170698260767387
 GameObject:
   m_ObjectHideFlags: 0
@@ -2663,6 +2709,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -2713,6 +2760,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
 --- !u!1 &9013870274602175019
 GameObject:
   m_ObjectHideFlags: 0
@@ -2771,6 +2819,7 @@ MonoBehaviour:
   _surfaceOffset: 0.03
   _movementDistance: 0.5
   _movementPeriod: 6
+  _turnSpeed: 240
   _rippleDistance: 0.12
   _initialDelay: {x: 0, y: 2}
   _fadeInDuration: 0.4
@@ -2821,3 +2870,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f767d8e343cddf54e9b4820b9a85162b, type: 2}
   - {fileID: 11400000, guid: 30a254ab93e52eb47a73a23ddd3b205d, type: 2}
   - {fileID: 11400000, guid: 3ca1f7db05948ea43b39120481ea6e28, type: 2}
+  - {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
