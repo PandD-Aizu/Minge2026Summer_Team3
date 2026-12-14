@@ -2102,11 +2102,295 @@ RouteMiniGameControllerのコンストラクタにGameProgressを追加した　
 
 対象集合のSHA-256 `60e5a0726708206df1f415bdeb536ee1a4ea99b693843cd9af8b4afbdf53acda`
 
+#### 9-2w. 初回夜の遭遇・撤退・同夜帰還
+
+【出所】2026-12-10 JST、ユーザーの実装依頼とTUT-01・TUT-02・AC-01
+【実装】初回夜釣り中にVisionEnemyDetectSensorが発見したら撤退段階へ移し、FishingSpotとFishingFlowPresenterの両方で釣り操作を止める　NavigationArrowPresenterは既存のCampStage行き出口を案内する
+出口からの通常帰還とGameOverPresenterによる捕獲帰還の両方をTutorialCollectionReturnEntryPointで受け、FirstNightEncounterReturnedを記録して同じ夜を維持する　初回撤退では魚・FirstNightFishingCompletedを追加せず、時刻を進めない
+新しいTutorialStepは既存のInspector値を保つため13・14を割り当て、StoryFlagは既存値の後ろへ追加した　再出発や後続段階への遷移は今回の対象外
+
+【範囲】帰還後の報告会話、ノルマ、夜の掟、交換・強化、再出発までの進行は今回の実装対象外　AC-01全体とAC-02は未確認
+未追跡の `SO_Tutorial_AfterFirstContactEnemy` とmetaは既存会話本文を確認後も変更せず保持した　今回の帰還処理では参照しない
+
+【静的検査】依存登録、敵検知購読の破棄、釣り操作と魚影Colliderの制限、帰還用矢印の条件、帰還時に時間を進めない分岐を読解　`git diff --check` は合格
+【未確認】Unityコンパイル、Play Modeでの入力操作、NavMesh上の経路、出口からのシーン往復、捕獲演出からのシーン往復は実行していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+$15b76fc2748113c84426beb3c3f4a58d69888c8934a0260dbe242adc2b56d613e` | 2026-12-10 14:04:49 JST | 遭遇・帰還状態、釣り開始条件、時刻維持 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialStep.cs` | `fbe02e380f6e4ec62bf5451e02ff23520174886ef36d4d3d67e5ae8d3dffcf36` | 2026-12-10 14:04:49 JST | 既存値を保った撤退・帰還段階の追加 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `2a630c6a6e0066388f5806a9a5e35fa4399ee0ca6d656516fa0406b772055eab` | 2026-12-10 14:04:49 JST | 敵検知購読とDispose | 改修済 |
+| `Assets/_Project/Scripts/Core/StoryFlag.cs` | `ccd707433c228714d9e29705f7fdae617671fcda7d984d16542404433b0b54c5` | 2026-12-10 14:04:49 JST | 初回遭遇からの帰還フラグを末尾へ追加 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `ba8a910b24aabf15808a4aad159e8ba6f8b1a134c7d2c53804e5d00005c6213f` | 2026-12-10 14:04:49 JST | 釣り開始の進行条件 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | `2b9b08802ce7a133c23a731e1591ebda0e5e55e09ecd878ab4fda3d1a1f3a017` | 2026-12-10 14:04:49 JST | 魚影の接近判定と購読寿命 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `64e34706ba6ce68851c784457b298db1f43091042c41466bcc3195840bb95bf7` | 2026-12-10 14:04:49 JST | 敵遭遇EntryPointの登録 | 改修済 |
+| `Assets/_Project/Scripts/NavigationArrowService/NavigationArrowPresenter.cs` | `a8d38f4cb3ea667d73f3c149b9f0792bb9beeb1ee59999ad6f7e745a34348d0a` | 2026-12-10 14:04:49 JST | 初回撤退中のCampStage出口案内 | 改修済 |
+| `Assets/_Project/Scripts/Core/GameProgress.cs` | `48d3506bb808c33a90160002a7548200132946a5823c1901a068bc5c856ed346` | 2026-12-10 14:04:49 JST | 時間帯・事実フラグの共有先 | 分析済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyDetectSensor.cs` | `6ff93af4f88f0ed3f7bcc79fff76df4952481783e3ce6a80aec0a7a52ff975f4` | 2026-12-10 14:04:49 JST | 発見イベントとPlayer判定 | 分析済 |
+| `Assets/_Project/Scripts/GameOver/GameOverPresenter.cs` | `bd4656a994d48bb0a3ed69632c91c2760bb4a25e025574971b05762c4da7dcb2` | 2026-12-10 14:04:49 JST | 捕獲時のCampStage帰還経路 | 分析済 |
+| `Assets/_Project/Scripts/Editor/FirstCatchReturnNavigationSetup.cs` | `1f38668a2c0423ba86025074ace2b9f8052e5032ba94efd3f6a383b0cce144fd` | 2026-12-10 14:04:49 JST | 既存帰還先がCampStage出口内にあることを確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/ClockControllerChecks.cs` | `aee747bb3825e5a3444f713fbbeacb7df77f25ac213e14e3238954349ad3f8dc` | 2026-12-10 14:04:49 JST | 既存時間検証との呼出し互換を確認　今回は未実行 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingInteractPresenter.cs` | `b4c894bd03f299723e7e99e882b92598681bbc3efcc35a563c53e3488951322f` | 2026-12-10 14:04:49 JST | FishingSpotの操作条件を呼ぶことを確認 | 分析済 |
+| `Assets/_Project/Scripts/LifetimeScopes/CampStageLifetimeScope.cs` | `d43ac40d7d337b498fb1d40f8f90bd559db59f3ae93e5b14372135e9fe1d7ce7` | 2026-12-10 14:04:49 JST | 帰還EntryPointの登録を確認 | 分析済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `63d36f2b146bd115795b83580742f3a2844ab041f90a95eeb21adaea5b9a006b` | 2026-12-10 14:04:49 JST | 釣り場と帰還案内の既存参照 | 分析済 |
+| `Docs/GameLoopMockup/TutorialFlow.md` | `986bbeaf4916510e78966e80748d222c4f640bf2b9b5c352c855cba1cb848a8b` | 2026-12-10 14:04:49 JST | 初回遭遇前の釣り禁止・同夜撤退の設計根拠 | 分析済 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstContactEnemy.asset` | `bc3f8995e414bdf4ef1a5a70e71c3c1e49d12818551babc77250f79c36d2cee6` | 2026-12-10 14:04:49 JST | 未追跡のため未編集・未接続で保持 | 保留 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstContactEnemy.asset.meta` | `ca31bd9c7a74eedb00733a90414b64eafaa86dea4ef6fb0c4976507aa5a8a74b` | 2026-12-10 14:04:49 JST | 未追跡のため未編集・未接続で保持 | 保留 |
+
+#### 9-2x. 初回遭遇時の敵注視カメラ
+
+【出所】2026-12-10 JST、ユーザーの追加依頼と初回遭遇演出の計画
+【実装】FishingStageに既存のTargetEnemyCameraを初回遭遇用として登録し、敵検知段階が初回撤退へ進む場合だけ通常のFollowPlayerCameraから切り替える　Priority 15で通常カメラ10より高く、捕獲用GameOverCameraの20より低くする
+CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブレンドを一時設定し、敵検知後は敵カメラの優先度をFollowカメラより下げてFollowPlayerCameraでプレイヤーを2秒映してから敵カメラへ切り替える　敵を0.7秒注視して通常カメラへ戻す　既定の全体ブレンドは変更しない　約3.8秒だけPlayerInputReaderのゲーム入力を止め、終了・中断・破棄でカメラ優先度、ブレンド、入力を復元する
+検知範囲内でFishingStageが開始した場合もPlayerInsideを確認し、発見イベントを取りこぼさないようにした
+
+【静的検査】Cinemachine 6.6.0のPrioritySettings・CinemachineBrain・CinemachineBlenderSettingsのパッケージソース、既存の検知・入力停止・捕獲カメラ処理を読解　対象C#差分の `git diff --check` は合格
+【差分上の注意】FishingStage.unityの既存TargetEnemyCamera・Target Group追加行に空の `m_Name` の末尾空白が4件あり、全体の `git diff --check` はこの行で警告するため保持した
+【追加調整・検証】2026-12-10 18:47 JST、初回検知後に敵カメラの優先度をFollowPlayerCameraより下げて2秒表示してから敵カメラへ移す処理を追加　Unity Editorのscripts refresh後にコンパイル完了を確認し、ConsoleのErrorは0件　Play Modeは未実行のため敵の画面内構図、実際のブレンド、捕獲演出との遷移は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `56DDABA33579F8104F8E17ACFBFF4E1A54CDB72102DC7F0568A0C26AA1D56A3D` | 2026-12-10 18:47:07 JST | 初回検知後2秒プレイヤーを映し、敵注視後に通常カメラへ復帰・状態復元 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `d568a3fcbe38d3334266de7c8829441be677ce7ed639225e97a8d078d99e3405` | 2026-12-10 18:13:42 JST | EncounterCameraとCinemachineBrainの登録 | 改修済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `66e41c02a60f3011b112bf04a13be4175bb647ece1618ea0066d2e8867478883` | 2026-12-10 18:13:42 JST | 既存TargetEnemyCameraの注入参照 | 改修済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyDetectSensor.cs` | `6ff93af4f88f0ed3f7bcc79fff76df4952481783e3ce6a80aec0a7a52ff975f4` | 2026-12-10 18:13:42 JST | 初回発見イベントとPlayerInsideの挙動 | 分析済 |
+| `Assets/_Project/Scripts/Input/PlayerInputReader.cs` | `af03a970c35f16fc812162bd93a274100276b33f93086901e430bb6842ae8035` | 2026-12-10 18:13:42 JST | ゲーム入力停止の所有・解除方法 | 分析済 |
+| `Assets/_Project/Scripts/GameOver/GameOverCameraView.cs` | `50041d00ef51d3491789360ba3d39765830a45169fc4e8e11d9057d985186da1` | 2026-12-10 18:13:42 JST | 捕獲カメラ優先度と復元処理 | 分析済 |
+| `Assets/_Project/Scripts/GameOver/GameOverPresenter.cs` | `bd4656a994d48bb0a3ed69632c91c2760bb4a25e025574971b05762c4da7dcb2` | 2026-12-10 18:13:42 JST | 捕獲時の入力制限とGameOverCamera起動 | 分析済 |
+
+#### 9-2y. VisionEnemy初回恐怖遭遇5パターンの比較
+
+【出所】2026-12-11 JST、ユーザーの依頼「VisionEnemyとの最初の恐怖の遭遇の演出パターンを５つ考えて実装して、比較できるようにして」
+【設計】VisionEnemyの初回検知・チュートリアル進行条件は維持し、遭遇カメラの待ち時間・ブレンド・画角・Impulseを5案に分けた　FishingStageLifetimeScopeの既定は「なんとなく不気味」とし、Inspectorのドロップダウンで本編採用案を選べる　FishingStageのLifetimeScope InspectorにはPlay中に5案を個別再生する比較カードを表示し、プレビューでは初回遭遇の進行状態を消費しない
+
+| パターン | 演出 | 狙い |
+| --- | --- | --- |
+| 1. 突然の恐怖 | 短い間の後に敵カメラへカットし、Impulseで揺らす | 即時の驚き |
+| 2. なんとなく不気味 | 静止を挟み、広い画角からゆっくり敵へ視線を移す | 予兆の薄い不安 |
+| 3. 見間違い | 敵を一瞬見せて戻し、間を空けて再び映す | 見たかどうかを迷わせる |
+| 4. 安心しかけて再注視 | 敵カメラから一度戻し、短い間の後に再表示する | 安心が崩れる感覚 |
+| 5. 遠くから見られている | 長く静止し、広い画角で距離を保って見せる | 環境に潜む視線 |
+
+【実装】FirstNightEncounterPresentationが入力停止とカメラ優先度・画角・一時ブレンド・IgnoreTimeScaleを管理し、正常終了・キャンセル時に元の値を復元する　突然の恐怖ではFishingStageにあるCameraShakerを利用する　比較Inspectorの再生ボタンはTutorialControllerへ通知しない
+【検証】2026-12-11 00:42 JST、`git diff --check` 合格　Unity EditorログでTundra build successを確認し、コンソールのgroundTruthはcompilationFailed=false・compiling=false・consoleErrors=0　既存の34件の警告は対象ファイルに由来しない
+【未確認】Play Modeは未実行　5案それぞれの画面構図、Impulseの見え方、実操作停止と復帰、プレイ中プレビューの操作性は未確認　自動テストは追加・実行していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterPresentation.cs` | `ae47be92f187691569b748446ca9ea6d856fc26b31ba24aa2f446ec11e4c04ba` | 2026-12-11 00:42 JST | 5案のタイミング・画角・ブレンド・入力と状態復元 | 改修済 |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterPresentation.cs.meta` | `dc217f8509ec26e65200e9544210dff4ac435a193771e6b1577c5e74d912e1a0` | 2026-12-11 00:42 JST | 新規演出サービスのUnity識別情報 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `e37d0bc4bcf6cf13f6fa32fe28db75dab7aa4afad740830d66b9322fbdedba1c` | 2026-12-11 00:42 JST | 初回遭遇時にScopeの選択案を一度再生 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingSceneLifetimeScopeEditor.cs` | `6ffd8301d0428fe0377d2f1e2b97b692173a99a77f805641f12913ea3ec11aec` | 2026-12-11 00:42 JST | Play中の5案比較カードと状態を消費しないプレビュー | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `14b80f641d9b9d2fac5ed57bcffa849fe770aa8ef869a1597bdc5a8c4e70283c` | 2026-12-11 00:42 JST | 既定パターンと演出サービスのDI登録 | 改修済 |
+
+対象集合: 5ファイル、SHA-256 `936932a2b6f2c70e8859ce606e85db19413fdac73d116ea24076697ab618077a`
+
+#### 9-2z. VisionEnemy初回遭遇後の強制帰還と同夜の再出発
+
+【出所】2026-12-11 JST、ユーザーが初回遭遇後のキャンプ帰還を必須にし、報告・準備の後に同じ夜へ再出発する進行を希望
+【設計】初回遭遇演出後は入力を止めたままCampStageを読み込み、既存の帰還処理で時刻と昼の魚を保つ　帰還後はプレイヤーがラジオで遭遇を報告し、数を定めないノルマ案内と今回だけの掟選択を行う　交換・強化・調合は任意のまま、ラジオの励ましの後に再出発する
+【実装】報告と再出発の会話をRadioDialogueEntryへ段階条件付きで接続し、初回帰還時だけ通常の自動開始会話を抑止する　掟はW/Sで選びJで確定し、TutorialControllerへ保存してFishingStageのルール帳から確認できる　帰還後と掟確定後は矢印をラジオへ案内する
+【検証】2026-12-11 01:36 JST、Unity `unity recompile --project-path C:\Unity_project\Minge2026Summer_Team3 --format json` はcompleted・compilationFailed=false・エラー0　`console get --since 379 --level error` の新規エラー0　警告は未変更のGameOver系コードとDOTweenのメタデータ　`git diff --check` 合格　Play Modeと一連の手動操作は未実行
+【限界】掟の選択と表示は初回夜のTutorialController内で保持する　3つの掟に対応するRuleManagerの違反・効果処理は既存契約と実装が未確定のため追加していない　ノルマの数量・期限・納品処理は確定せず、会話にはノルマの存在だけを案内する
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstContactEnemy.asset` | `dcf0c320797b415c483fab7182adda9b5834ce2f50841cf1eb9a01dc30b29f8b` | 2026-12-11 01:37 JST | 帰還報告にノルマの存在と掟選択を追加 | 改修済 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_NightDeparture.asset` | `d8e262979c03f0abf7a1796a4e29bb4bf7ffa06d4b75aaa4606cc634c76999c6` | 2026-12-11 01:37 JST | 準備後に同じ夜へ再出発するラジオ会話 | 改修済 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_NightDeparture.asset.meta` | `a83cee50fbaee2808b1465744d25d8344a7a9058a3fee1d5ce72d64ad6102331` | 2026-12-11 01:37 JST | 新規会話アセットのUnity識別情報 | 改修済 |
+| `Assets/_Project/Scenes/CampStage.unity` | `a2ec37b30011344ff8831577c297f2c95443557ee79ae60b6714187c1588e6d6` | 2026-12-11 01:37 JST | ラジオ報告・再出発会話のアセット参照 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `4cfd433f66bd23a6f9456c1a07436b055c4db472cbbce3db15d17c7ae9fc49d5` | 2026-12-11 01:37 JST | 帰還・掟選択・準備後のラジオから再出発への段階遷移 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialNightRuleSelectionPresenter.cs` | `f5ccfa687cd4e1b4d6d4b38f28e35977294e3e25a59bee44b1f5444ab1f16ef5` | 2026-12-11 01:37 JST | 選択入力、歩行停止、同一入力の誤配信防止、掟表示 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialNightRuleSelectionPresenter.cs.meta` | `697b1c48081ac6119cd0d54906277a8e775c59cd162bfc65067ac49e30042e89` | 2026-12-11 01:37 JST | 新規PresenterのUnity識別情報 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `d85181871cb98ef03ff95f8f37a43a61eea4abf3a3f620b6b25f0ad779c5ea92` | 2026-12-11 01:37 JST | 初回遭遇後の強制帰還と失敗時の再試行 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialStep.cs` | `01e563b661279dc8475ea7eb0ee1bca6791ac2d633e3ee11d74d80caf419784b` | 2026-12-11 01:37 JST | 既存値を保ったまま初回夜の掟・準備段階を追加 | 改修済 |
+| `Assets/_Project/Scripts/Dialogue/DialogueTrigger.cs` | `8d2d5756faa8cc2272891b8202626a560416ba8d6cbd004ea738ef45b287ccde` | 2026-12-11 01:37 JST | 条件付きラジオ会話の実行時登録 | 改修済 |
+| `Assets/_Project/Scripts/Dialogue/GameplayDialogueStartup.cs` | `baf1adb237af3e9626a3766f43f78ae821cd64f080845fc1aaf0ad85aeeeebbf` | 2026-12-11 01:37 JST | 帰還報告と自動開始会話の競合防止 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `8b8f8fd23fd03a6928fd986d044c2c3be388dff7a041099469ae8bb04104ead4` | 2026-12-11 01:37 JST | 再到着後の掟帳画面とPresenter登録 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs` | `deb3bde70cb63a700c2d5fe36079de8b7c92d17dd1f6478e3c81886db8b09858` | 2026-12-11 01:37 JST | キャンプの掟帳・会話イベント接続 | 改修済 |
+| `Assets/_Project/Scripts/NavigationArrowService/NavigationArrowPresenter.cs` | `4a86897e25bde9972f71f856d266dacf44ec0710c0d26556d98c69a1d9f917ad` | 2026-12-11 01:37 JST | 帰還報告と準備後のラジオへ案内 | 改修済 |
+| `Assets/_Project/Scripts/Rule/RuleListPanel.cs` | `fba9c0a3a2d9ff46b1087fb4acc6ba8aef351efb7e061a96747fb7b009448ef7` | 2026-12-11 01:37 JST | 初回の3択と確定済み掟の表示 | 改修済 |
+
+対象集合: 15ファイル、SHA-256 `db53c1d657b67be413d8f637fcd9bc3993f6c72c7a7f2df3eeb411d51b922cea`
+
+#### 9-2aa. 初回夜の掟選択をRuleManagerへ接続
+
+【出所】2026-12-11 JST、ユーザーが独自の掟選択状態ではなく既存のRuleManagerなどを活用するよう指定
+【設計】既存RuleTypeの値0〜3を維持し、初回夜の3つを値4のTutorialNarrative RuleDataとして分離　RuleManagerが候補・確定中の掟を持ち、TutorialControllerはシーンをまたぐ初回進行用に同じRuleData参照を保持する　通常日の候補は変更しない
+【実装】掟3件をRuleDataアセット化し、CampStage・FishingStageのRuleManagerに同じ候補を登録　既存RuleListPanelは候補とCurrentRuleをRuleManagerから表示し、両シーンのLifetimeScopeが既存Managerと画面を接続　選択確定後はFishingStage側ManagerへRuleDataを復元する
+【制限】既存の効果型は匹数・売却・ミニゲーム条件で、魚を海へ戻さない・夜に走らない・呼び声へ応える、という3件の違反処理とは一致しない　TutorialNarrativeは選択・保持・表示だけで、違反の検出やペナルティは実装していない
+【検証】2026-12-11 JST、旧TutorialNightRule enumの参照が残っていないこと、3候補のGUIDが各アセットmetaと両シーンにあること、選択と復元がRuleManager.SelectRuleを呼ぶことを静的に照合　git diff --checkは合格
+【未確認】Unity CLIのrecompileはdc.services.visualstudio.comへの通信がサンドボックスで遮断されて完了せず、Unity Editor状態は古い取得値でcompiling=trueのためコンパイル結果を確認できない　UnityMCP read_consoleも応答待ちで終了　Play Modeで選択UI、画面表示、CampStageからFishingStageへの復元、帰還後の同夜再出発を実操作していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/CampStage.unity` | `f35b1f42c821e84fee3722714fb834ed715d4fc4631c70a1cf837768a9c0c2aa` | 2026-12-11 08:53 JST | 初回夜RuleData候補をManagerへ登録 | 改修済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `a7318238a7b51d671a20f336b45fe7675084f6b61444c93a14e87920be69b60c` | 2026-12-11 08:53 JST | 同じ初回夜RuleData候補をManagerへ登録 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `cdb60c3a0bd7a9091b1eb46379e612982e44b4ae3b9898583f8a26036eefc652` | 2026-12-11 08:53 JST | 選択済RuleDataを初回進行状態として保持 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialStep.cs` | `17513e6a06a24c78706e6a4f22c381b9b8b06a07797eabc5559e54239b1bca5b` | 2026-12-11 08:53 JST | 未使用になった独自掟enumを削除 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialNightRuleSelectionPresenter.cs` | `bd73ef3b734469ef5636f85b07536df4d5642437a45e8bdc3f57eec766eaece9` | 2026-12-11 08:53 JST | Managerでの確定とFishingStageでの復元 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `c0f6cf74b8da7f0d7836349e65df3d919a4e3662d2a7a3e4ce2ef2c8999f2c7a` | 2026-12-11 08:53 JST | シーン既存Managerと掟画面のDI接続 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs` | `303224d9778c1efd21a7f5d8fc9493ca2aadf3b801206958d020ec037f1dd536` | 2026-12-11 08:53 JST | キャンプの既存Managerと掟画面のDI接続 | 改修済 |
+| `Assets/_Project/Scripts/Rule/RuleListPanel.cs` | `36aeff07411b53a650fd5caaba5e3973f21fb0705570f1c135e6ce1a46041c06` | 2026-12-11 08:53 JST | 候補・確定掟の表示元をRuleManagerへ統一 | 改修済 |
+| `Assets/_Project/Scripts/Rule/RuleManager.cs` | `4acbe863706f472af591216c0d4d71711337bfe337a12d601e182f4728b6df4c` | 2026-12-11 08:53 JST | 初回夜候補・確定・Narrative掟の選択を管理 | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_ReturnFish.asset` | `5041ebf75026c67a7df3da3fb59ee188dfa142f6d88d584df0bf58b7df70655b` | 2026-12-11 08:53 JST | 「釣った魚を、海へ返すな」のRuleData | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_ReturnFish.asset.meta` | `bd8868362c286de6e59a131e727a65fa0987494ffd7803379a24a119db8e8ee7` | 2026-12-11 08:53 JST | RuleDataアセットのUnity識別情報 | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_NoRunning.asset` | `d575ad023b3997c6ae319e2b78a40fb905a414e4623313307a84377cb96d5217` | 2026-12-11 08:53 JST | 「夜の海では、走るな」のRuleData | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_NoRunning.asset.meta` | `8a6d18c7807fdf7c688bb4980ac2e38e1017a7888084759858755ef83669dfe9` | 2026-12-11 08:53 JST | RuleDataアセットのUnity識別情報 | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_AnswerCall.asset` | `2eb69297c0cfdebbc4ec5c191c156f2a0f4f1d261bf3a1cb8d964d21e9d89152` | 2026-12-11 08:53 JST | 「呼び声には、必ず応えよ」のRuleData | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_AnswerCall.asset.meta` | `549772e76544e6b9d906f6c8d4d14fc89eb6aeefc70a1392fff805e2ee1dba81` | 2026-12-11 08:53 JST | RuleDataアセットのUnity識別情報 | 改修済 |
+
+対象集合: 15ファイル、SHA-256 `c1131f86dead831a12216f09bc173c9aa6df427ab839a55f124919b0adf0a63f`
+
+#### 9-2ab. 掟選択UIとルール表示パネルの分離
+
+【出所】2026-12-11 JST、ユーザーがRuleManagerへの最小追加と、RuleListPanelは選択用ではなく掟の表示用であることを指定
+【設計】RuleListPanelは既存の日次掟表示を残し、Manager.CurrentRuleにある初回夜の選択済み掟を表示する　3択UIはRuleCanvas内の別パネルとTutorialRuleSelectionPanelへ分離する　RuleManagerは初回夜候補リストと選択確定口だけを追加し、既存ActivateRuleのAPIを維持する
+【実装】TutorialNightRuleSelectionPresenterがRuleCanvas内の別パネルを操作し、Manager.SelectTutorialRuleで確定する　確定イベントから表示専用RuleListPanelを更新し、FishingStageへ移るとTutorialControllerが保持するRuleDataをシーン側Managerへ反映する　既存ActivateRuleのAPIと日次候補表示を維持する
+【制限】3つのRuleDataは選択・保持・表示のみで、既存効果型にない違反検出・ペナルティは未実装
+【検証】2026-12-11 10:06 JST、旧RuleListPanelの選択API参照なし、RuleCanvas prefabの別選択パネルとスクリプト参照、RuleManager.SelectTutorialRuleの接続、git diff --checkを確認
+【中断状態】ユーザー指示でここで作業を停止　コードとPrefabの編集は済んだがUnity Editorのコンパイル、パネルの表示・レイアウト、Play Modeでの一連の操作は未確認　再コンパイル要求はテレメトリー通信がサンドボックスに遮断され、UnityMCPのConsole読み出しもタイムアウト
+【再開時】UnityでRuleCanvas prefabを開いて選択パネルを表示確認 → スクリプト再コンパイル → CampStageでW/S・Jの選択、RuleListPanelの確定済み掟表示、FishingStageでのRuleData復元を確認する
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Prefab/Canvas/RuleCanvas.prefab` | `b77fc122626ab7643529e13ba897f9e6fabcb5dac7029a63a3798bb9be010053` | 2026-12-11 10:06 JST | RuleListPanelと別の初回夜選択パネルを追加 | 改修中 |
+| `Assets/_Project/Scripts/Controller/TutorialNightRuleSelectionPresenter.cs` | `7b434e68ec3dc0e3a1ea715f1bea047301da580703878d612a2d9b6957d45be0` | 2026-12-11 10:06 JST | 選択入力とRuleManager確定を専用パネルへ接続 | 改修中 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `30e5062218e6b291c7b80faca08315a98211585a959f34fedba5c86945183f53` | 2026-12-11 10:06 JST | FishingStageのManager・専用パネルをDIへ登録 | 改修中 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs` | `f39ac4c8ecdf0a7359f894ffd38317b968f513a306c64f4868b724764ffee7dd` | 2026-12-11 10:06 JST | CampStageのManager・専用パネルをDIへ登録 | 改修中 |
+| `Assets/_Project/Scripts/Rule/RuleData.cs` | `a27fe6fe0d4502242bd5a9676c05333d98a8e338a37d416b7409544518b92460` | 2026-12-11 10:06 JST | 初回夜のNarrative型を追加 | 改修中 |
+| `Assets/_Project/Scripts/Rule/RuleListPanel.cs` | `393d642cf79d6bd240df70187777cf5550a4f6a8aff924669b0fee4ef046a866` | 2026-12-11 10:06 JST | 日次一覧を維持し、選択済み掟の表示に限定 | 改修中 |
+| `Assets/_Project/Scripts/Rule/RuleManager.cs` | `72f80b0420635636c3494b117a2f2da221bea66dd061d4b28c8b4abd104bdb62` | 2026-12-11 10:06 JST | 候補リストとSelectTutorialRuleを追加 | 改修中 |
+| `Assets/_Project/Scripts/Rule/TutorialRuleSelectionPanel.cs` | `fa98e62fe0c0cf0bbe3c3a9296dcc1e7853bd4eaf580b5d325091bfb50694e5c` | 2026-12-11 10:06 JST | 選択専用UIの表示と確認結果 | 改修中 |
+| `Assets/_Project/Scripts/Rule/TutorialRuleSelectionPanel.cs.meta` | `a2a5e2628b6fd65bed19c8fe3131a0404d692fbbc5697db9ece4eeebe32195b9` | 2026-12-11 10:06 JST | 新規パネルスクリプトのUnity識別情報 | 改修中 |
+
+対象集合: 9ファイル、SHA-256 `370575e8d48ba062c276caffff95936e1f0d3ab3a51556956f5af68d1f929814`
+
+#### 9-2ac. 初回夜のキャストから一人称の遭遇へ
+
+【出所】2026-12-12 JST、ユーザー承認の[VisionEnemy初回遭遇の一人称演出](https://chatgpt.com/space/page_2ccfe5b6f02481918927dee7c1fb96c6)
+【設計】通常の釣り操作で竿を振った瞬間に主人公の一人称へ切り替え、背後に演出用のVisionEnemyを置く　着水直後にFMODの波音だけを止めて自動で振り向き、暗がりの顔を一拍見せる　既存の触手メッシュを一本だけカメラへ伸ばして、暗転したままCampStageへ帰還する
+【実装】初回夜だけ着水から襲撃へ進み、通常の敵による追跡と捕獲を抑止する　帰還時刻を変えず、同夜の報告と準備につなげる　帰還の読み込みが失敗した場合は最大3回まで試み、失敗時は釣り直せる段階へ戻す　既存5案の比較プレビューは維持する
+【検証】Unity 6000.6.0f1付属Roslynを既存のEditor向けBeeレスポンスファイルで実行し、対象ソースを含むAssembly-CSharpを一時出力先へコンパイル　C#エラー0、既存の非推奨API警告5件　シーンの波音エミッター参照とgit diff --checkを照合
+【実装時の未確認】起動中のEditorへの再コンパイル要求はテレメトリー通信の遮断で完了を取得できず、Editorのメインスレッド確認とフォーカス要求もタイムアウト
+【Play確認】2026-12-13 18:44 JST、ディスクからFishingStageを開き直して波音の参照を確認し、昼の前提段階を省略して初回夜へ進めた　魚影の接近判定を経たJ入力で、1日目19:00のキャストから暗転・CampStage帰還まで実行した
+- 着水判定と同時にFMODのSeaWavesが一時停止し、再生位置を保って約0.88秒後に再開した　聴感による評価は未実施
+- カメラの位置を保って約165度振り向き、顔が先に見え、約0.49秒後に右から腕が伸び始めることを各時点のフレーム番号とGame Viewのキャプチャで確認した　暗がりの顔は識別できるが、外縁が四角い板状に見える
+- 暗転状態でCampStageに到着し、明転後も1日目19:00で初回遭遇の帰還報告待ちになった　Unity Consoleのエラー0件　報告操作以降と他の釣り位置は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/FishingStage.unity` | `c5f5de55acf72bce2a5c39f56472e2efcfb92fdd5d8c344cd2fc2d7a6b0b2b11` | 2026-12-12 10:39 JST | 海岸の波音エミッターを初回遭遇へ割り当て | 改修済 |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterSequence.cs` | `abcdf02ca1b5fb1d25f487aa2a85e586cf69a7557f47ac5b3f5644591912a87d` | 2026-12-12 10:39 JST | キャスト、主観の振り向き、暗転と帰還を接続 | 改修済 |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterSequence.cs.meta` | `67de3d086c32847205a591c0592c716fe9d0d35ec7e76e07c7aef70719f59e2e` | 2026-12-12 10:39 JST | 初回遭遇の新規スクリプト識別子 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `4ff801938d75f422e06de91290e5a6bf53ffe309bb878c7f663b81f96643e118` | 2026-12-12 10:39 JST | 初回夜だけキャスト許可、帰還失敗時の再試行 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `4e64bc714c0b9f3d55148bbe80f7093bba3edfa3cdf634fec71b9b35208f445c` | 2026-12-12 10:39 JST | 旧検知イベントを起点とする帰還を削除 | 改修済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyController.cs` | `44b275f805e60fc68e275568224b3fe4024724ad01d6b4412cccf7f8c0e2219a` | 2026-12-12 10:39 JST | 初回遭遇中の通常追跡と捕獲判定を抑止 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `3b467e78067ddf21a1f289e7f8e655833d5cbcab46807e304026e6cc851b6c31` | 2026-12-12 10:39 JST | 着水から初回遭遇へ分岐し食いつき前で終了 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | `af29e4b99b0ae42c684ed620041ea6ce4efda2dac40fc3012fd975653f3a07b2` | 2026-12-12 10:39 JST | 初回夜に魚影からキャストできるようにする | 改修済 |
+| `Assets/_Project/Scripts/GameOver/GameOverCameraView.cs` | `f655de8b5de8be9002890786f7e009250cc81f3d508aa88489c3a3fcf21d96bd` | 2026-12-12 10:39 JST | 既存の一人称位置、顔、着水音の参照を再利用 | 改修済 |
+| `Assets/_Project/Scripts/GameOver/GameOverPresenter.cs` | `3e168936f16f4b37c6161b0dcc0b9c2bb80986c22c76af929b41571d709da124` | 2026-12-12 10:39 JST | 初回遭遇中に通常の捕獲が競合しないようにする | 改修済 |
+| `Assets/_Project/Scripts/GameOver/GameOverView.cs` | `7d53c5aee9e3d1dd0c1ecc5a14980176f132f55ad38e661344cf187e1ad2c1d3` | 2026-12-12 10:39 JST | 釣り場のHUDを隠し共有Canvasで暗転を維持 | 改修済 |
+| `Assets/_Project/Scripts/GameOver/OceanCaptureCreature.cs` | `3a647b42f0ff2aa54b496233cb88aff8eed557d4445797bd519ad0a6c6eeab88` | 2026-12-12 10:39 JST | 顔の描画と触手メッシュを地上の襲撃へ再利用 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `2b4b5d896db9f251715f5af69477dbc7647b5f5b7e8ad2b48d180729b7ab7bae` | 2026-12-12 10:39 JST | 初回遭遇と波音の依存関係をシーンに登録 | 改修済 |
+| `Assets/_Project/Scripts/NavigationArrowService/NavigationArrowPresenter.cs` | `5b74ff79e4bbb8a09af18814432f92c6a79b97c4c5ac61931778ad097474a593` | 2026-12-12 10:39 JST | 強制帰還演出中に手動撤退の矢印を出さない | 改修済 |
+| `Assets/_Project/Shaders/OceanCaptureCreature.shader` | `c27ba20d8df7a30801f40654b9234ed5693282ead36ae3aa0b97cfd8b0ce46cb` | 2026-12-12 10:39 JST | 初回遭遇の顔に暗がりの明るさを設定 | 改修済 |
+
+対象集合: 15ファイル、SHA-256 `4ab9e78ee11efabdcec84bd4ef6b9b9c4aa9d80fb30a58248cba79b1cb709707`
+
+#### 9-2ad. 初回遭遇の顔の外縁を暗がりに溶かす
+
+【出所】2026-12-13 JST、9-2acのPlay確認で板状に見えた顔の輪郭だけを調整する依頼
+【実装】初回夜の顔マテリアルにだけ輪郭用の設定を加え、目の中央の明るさと不透明度を保ちながら、その外側を楕円に沿って減衰させる　外縁では顔画像の暗い部分から先に背景へ溶かす
+【検証】2026-12-13 20:58 JST、Unity EditorでFishingStageの初回夜を再生　修正前後のGame Viewを比較し、黄色い目とまぶたが見えた状態で四角い外枠が消えたことを確認　腕が伸びて暗転し、1日目19:00のCampStageへ帰還した　シェーダーとUnity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/GameOver/OceanCaptureCreature.cs` | `2feef68dd75355d1f08c07e98f2d4d35d929ee5e477517a1a4a070652d1073c3` | 2026-12-13 20:58 JST | 初回夜の顔に輪郭用の設定を適用 | 改修済 |
+| `Assets/_Project/Shaders/OceanCaptureCreature.shader` | `7f7dd643d5dfb5aa8d2fa2ac1edb5bd40f9ea49411948a04398da1a8ed051f96` | 2026-12-13 20:58 JST | 目を残し、外縁の明るさと不透明度を減衰 | 改修済 |
+
+対象集合: 2ファイル、SHA-256 `6675d5b42f101ed669aad900449466ec2a7634dff29998beaf3c1b5ab56f8fc1`
+
+#### 9-2ae. 初回遭遇の顔をゆっくり見せ、帰還直後に会話を表示
+
+【出所】2026-12-14 JST、顔が現れる間を伸ばし、Camp帰還後に「！....」を表示する依頼
+【実装】自動で振り向く終盤に顔の不透明度を30%まで上げ、振り向いたあと0.48秒かけて100%にする　顔を見せる間を取ってから腕を伸ばす　既存の捕獲帰還フラグを使って暗転をCampに渡し、明転後に渚の「！....」を1度表示する　セリフを閉じたらラジオでの報告はプレイヤー操作で始められる
+【検証】2026-12-14 JST、Unity Play Modeで初回夜の釣り場からJキーでキャスト　着水時の波音停止、顔の不透明度30%→61%→100%、腕の伸びと暗転を確認　帰還後も1日目19:00で、明転後に「！....」が表示された　Jキーで閉じると操作が戻り、ラジオ報告待ちの進行状態を確認　Unity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_FirstNightReturn.asset.meta` | `e2ec96563493b8f69b978e4d2cc5029242f334fb3c7f78bf73ae260f352fa321` | 2026-12-14 JST | 会話アセットのGUIDを定義 | 追加済 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_FirstNightReturn.asset` | `914c81ed93597978e65ede717dd94cf1388123f3fad7308b4a0e9bcd643e1dee` | 2026-12-14 JST | 渚のセリフ「！....」を設定 | 追加済 |
+| `Assets/_Project/Scenes/CampStage.unity` | `bc0d217d98ed0d861d1e07ec826b1006004c7841ae7edf36eeeab9413060b0bf` | 2026-12-14 JST | 帰還時の会話アセットをCampの開始処理に設定 | 改修済 |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterSequence.cs` | `947dcc21e888293f88b4a4a4ebbe08ce45996f7f2df8eaa77cb1a491217b7e55` | 2026-12-14 JST | 顔の段階表示と暗転から到着会話への引き継ぎ | 改修済 |
+| `Assets/_Project/Scripts/Dialogue/GameplayDialogueStartup.cs` | `7ff815d9ab1c20789f0b8dc43229c0f157a0a2a951d43d87dbca3d4a64e11785` | 2026-12-14 JST | 初回遭遇から帰還したときだけ明転後の独り言を再生 | 改修済 |
+| `Assets/_Project/Scripts/GameOver/OceanCaptureCreature.cs` | `2fd4adb87d70bbe1d52e52e92f0bf0f4f58a1be92449a363c622bd3d4ee7e9a4` | 2026-12-14 JST | 初回遭遇の顔を透明にして生成し、表示濃度を変更できるようにする | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs` | `7923b992ccc866d17e589f414d8cf77476f2a0af318e9da6ad816b5c42bfbe65` | 2026-12-14 JST | 帰還用の会話アセットを開始処理に渡す | 改修済 |
+
+対象集合: 7ファイル、SHA-256 `39abc2c7bf682df547feece29c9377c1d01cb3546a804b97c6422e243ba9d280`
+
+#### 9-2af. 初回夜は掟を選ばずラジオ報告から再出発へ進む
+
+【出所】2026-12-14 JST、初回の夜は掟選択を行わず、初回遭遇の帰還後にラジオ報告と再出発を通しで確認する依頼
+【実装】初回遭遇後のラジオ報告が完了すると掟選択へ進んでいた遷移を夜釣りの出発段階へつなぐ　報告の最後を再出発を促すセリフに差し替える
+【検証】2026-12-14 JST、初回夜の釣り場を開始状態に設定し、Unity Play Modeのキー入力でキャスト　Camp帰還後に「！....」を閉じてラジオへ歩き、報告の全8行を進めた　掟選択パネルが開かず未選択のままCampの出口に入って、1日目19:00のFishingStageで通常の夜釣りが可能な進行段階を確認　Unity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstContactEnemy.asset` | `02e7afa12ba3163a1d1bb763609d0b1b1df06a5f923275522849a70c328234a6` | 2026-12-14 JST | 報告会話の最後を同じ夜の再出発を促すセリフに差し替え | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `3efde08e1853f3064f8cbfcbc608b0b00537c7933270debdecbebccba8b2319a` | 2026-12-14 JST | 初回遭遇後のラジオ報告を終えたら夜釣りの出発段階へ進む | 改修済 |
+
+対象集合: 2ファイル、SHA-256 `394d0419d043d7ed9239a73de399d0d647956f393b5f10a9dd3d3e199518fb81`
+
+#### 9-2ag. Inspectorから初回の夜釣り直前へ移動する
+
+【出所】2026-12-14 JST、時刻変更ボタンを初回の夜釣り直前まで進める確認用ボタンに変更する依頼
+【実装】CampStageとFishingStageのInspectorにある夜の時刻変更ボタンを「初回の夜釣り直前へ（遭遇確認）」に差し替えた　Play中に釣り場をロードし、進行を初回キャスト待ちに切り替え、既存の岸辺の案内位置に移動する　夜の途中で押した場合は同じ夜を使い、初回遭遇で帰還したあとも繰り返せる
+【検証】2026-12-14 JST、Unity Play ModeでInspectorの確認ボタンに接続された処理を昼のFishingStageと遭遇帰還後のCampStageから実行　どちらも岸辺の初回キャスト待ちに移動し、Jキーで着水後の一人称遭遇が始まった　初回は顔の表示からCamp帰還時の「！....」まで、再確認は顔の表示まで確認　Unity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `e4a8e0d0a1daeed940a6ae7d60aff4d1f2247f6771b8613354c811a1fa8eae05` | 2026-12-14 JST | 確認用に初回夜のキャスト待ちへ進行を切り替える | 改修済 |
+| `Assets/_Project/Scripts/Core/GameProgress.cs` | `3867419d7c467e303ef95bce2228cf470754eeed294b5499df42cb8de70bf748` | 2026-12-14 JST | 確認用に夜釣り前のフラグと時間帯を整える | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingSceneLifetimeScopeEditor.cs` | `ef60cb90cbe51de973a295336a4f1147ae765bcc2e8fa7233af9525da6b56724` | 2026-12-14 JST | Inspectorに釣り場への移動と岸辺への配置を行う確認ボタンを設置 | 改修済 |
+
+対象集合: 3ファイル、SHA-256 `ac49d19ca9634f24397b6b7b8df309c3c3579a41598cc1a012b2917fee932f52`
+
+#### 9-2ah. 初回遭遇の着水後と振り向きの秒数を調整する
+
+【出所】2026-12-14 JST、初回遭遇でウキを投げてから振り向くまでの間と振り向きの時間を伸ばし、Inspectorで調整する依頼
+【実装】FishingSceneLifetimeScopeの「初回遭遇の振り向き時間」に、着水後の待ち時間と振り向きにかける時間を設けた　初期値は順に0.55秒と1.0秒　着水時に両方の値を読み、待ち時間と一人称カメラの回転に使う
+【検証】2026-12-14 JST、Unity Play Modeでシーンの初期値と、Inspector経由で0.85秒と1.35秒に編集した値が実行中の演出へ届くことを確認　初回夜にキャストし、着水と波音停止からカメラが動き出すまで、振り向きの始まりから波音再開までを計測　顔が見えてから腕が伸び、同じ夜のCampで「！....」を表示　Unity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/FishingStage.unity` | `c4fc032b405e32bff7877926c917107588b4757efeed15429b2a8dfa1e7c22ca` | 2026-12-14 JST | 既存の釣り場に着水後0.55秒と振り向き1.0秒を設定 | 改修済 |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterSequence.cs` | `acb92ab93f25b8f6ac69b5f9fee9b524f5b1d03e64d52bb4efa604d1d51fae26` | 2026-12-14 JST | 着水時にInspectorの秒数を読み、待機と振り向きに使う | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `4165361e3a458616d41237e654a2629ab4568dbf135c8e8994d64d3cc7b93822` | 2026-12-14 JST | 初回の振り向き時間をInspectorと遭遇処理に接続 | 改修済 |
+
+対象集合: 3ファイル、SHA-256 `513efe37f614dde308ccfc503567c7e552873a2ba68b22d1c9acb091ca81d711`
+
+#### 9-2ai. 初回の売却後はラジオ報告まで釣り場への出口を閉じる
+
+【出所】2026-12-14 JST、魚を売ったあとにラジオへ話しかけず釣り場に出ようとした場合、通行を止めてDialogueを表示する依頼
+【実装】初回の取引完了から取引後のラジオ会話が終わるまで、Campの両方の釣り場行き出口を閉じる　接触したら通常の会話UIで「釣り場に行く前に、ラジオで報告しないと。」と表示する　会話を閉じたあとも物理的に通行を止め、出口から離れるまで同じ案内を繰り返さない　ラジオ会話が完了したら両方の出口を開く
+【検証】2026-12-14 JST、Unity Play Modeで売却完了時と同じチュートリアル通知から開始し、両方の出口に歩いて接触　案内が表示され、閉じたあとに進み続けても出口を通れないことを確認　実際にJキーでラジオを操作して売却後の会話を最後まで再生すると両方の出口が開き、釣り場へ移動できた　Unity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_FishingExitBlockedAfterSale.asset.meta` | `462ddff54fe7966f21dce97059b9e1fa118d81b22240eceee4932b5e961aa013` | 2026-12-14 JST | 案内会話のGUIDを登録 | 追加済 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_FishingExitBlockedAfterSale.asset` | `2cf03146716cc3ca83538ae7e1d50a0c32bfc82e17b92b844bd07cfc5ff3c632` | 2026-12-14 JST | 釣り場へ出る前にラジオで報告するよう案内 | 追加済 |
+| `Assets/_Project/Scenes/CampStage.unity` | `0d2927040e2602ed986f48865a72590336c6fe9e5d953c1a6f29098b588ef7a2` | 2026-12-14 JST | Campの両出口と案内会話を会話Scopeに設定 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs` | `14036bea8a27ff783ea60c30daead32c687432000d50535e3d413fac68d85214` | 2026-12-14 JST | 売却後のラジオ待ち段階と出口の通行制限を接続 | 改修済 |
+| `Assets/_Project/Scripts/SceneLoadServices/SceneTransitionTrigger.cs` | `5197731950192c86405a9ae6c5157b29d37d9abaf71372b473143338b338e5d1` | 2026-12-14 JST | 任意の通行制限で移動を止め、接触時の案内を呼ぶ | 改修済 |
+
+対象集合: 5ファイル、SHA-256 `01e07e730affc7c4c39a27498a1a84baa501a9d00ca0b7e29f3b221a5afc75f7`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
 | --- | --- | --- | --- |
-| R-01 | 仕様差 | TUT-07により遭遇待ちを暫定的に通さずCatchNightFishへ進む　交換は初夜出発前にあり、TUT-01の完成経路とは一致しない | 初回撤退・再出発の遷移と呼び出し元を実装時に照合し、AC-01・AC-02で確認する |
+| R-01 | 実装済み・一部実行確認 | 9-2acで初回夜のキャストから同夜Camp帰還、報告待ちまでをPlay確認した　報告操作・掟選択・準備・再出発は未確認　掟の違反時の効果は未実装 | AC-01全体・AC-02の残りをUnityで確認する |
 | R-02 | 対応済み | 9-2dで同時間帯の別時刻・同時刻・過ぎた時刻・翌日指定の契約を実装した | GameTimeChecksの境界検証と9-2dの結果を参照する |
 | R-03 | 対応済み | 9-2cのチュートリアルに続き、9-2dでEditor確認ボタンとStart系APIも時計の更新へ統一した | GameTimeChecksの時刻・時間帯・通知の整合確認と9-2dの結果を参照する |
 | R-04 | 対応済み | 9-2dで_currentDay・_currentWeekを含む派生購読と通知をDisposeし、破棄後の更新を拒否するよう変更した | GameTimeChecksの破棄後更新と二重Disposeの確認を参照する |
@@ -2148,8 +2432,8 @@ RouteMiniGameControllerのコンストラクタにGameProgressを追加した　
 
 | 項目 | 仕様（第8章） | 既存の実装 |
 | --- | --- | --- |
-| 初夜の遭遇と完了 | TUT-01・TUT-05 | TUT-07の暫定経路で遭遇待ちを通さず夜釣り→帰還→最終ラジオで完了する　TUT-01の完成経路は未実装 |
-| ノルマ・夜の掟・強化 | TUT-03・RULE-01・UPG-01 | 読んだTutorialControllerにこの順序の接続はない　別モジュールを含む全実装状況は未確認 |
+| 初夜の遭遇と完了 | TUT-01・TUT-05 | 9-2acで初回キャストから一人称の遭遇と強制帰還を接続した　報告から同夜の再出発は9-2z参照　AC-01全体のUnity実操作は未確認 |
+| ノルマ・夜の掟・強化 | TUT-03・RULE-01・UPG-01 | ノルマ提示と任意準備を9-2z、RuleManagerからの掟選択・表示を9-2aa・9-2abで追加した　3つの掟の違反効果、ノルマ達成、AC-02全体の実行は未確認 |
 | 時間・日付 | TIME-01〜TIME-03 | 9-2dで累積秒からの時刻・日・週・時間帯の更新口を統一　朝の業務処理と保存は残作業 |
 | 状態の共有 | STATE-01 | GameProgressとInventoryのRoot登録あり　通貨・取引の一体更新は今回監査していない |
 | 保存 | SAVE-01 | GameDataは音量と会話履歴　進行データの追加が必要 |
@@ -2295,3 +2579,39 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 対象集合SHA-256: 6b2a02bc6fed601ee671a3ef9085ac8a9bb8d397ca1e5a65e08ee82f45770bb7
 9-8より前の本文SHA-256（改行LF・UTF-8）: 2473181c8f81ffbe1450ef1f0b3c2fd8022a03b587db6a8e989f73af2b841e28
 独立レビューは未実施　実測による再現、修正前の不合格と修正後の全回帰合格、作業ファイル名に依存していた検証の更新、Playの保存エラーなしを9-2agへ記録した
+
+【VisionEnemy初回遭遇5案追加後の文書QA】2026-12-11 00:45 JST、9-2yの5ファイルの生バイトSHA-256と対象集合ハッシュを照合し、コンパイル確認・未確認範囲・git diff --checkの結果を記録
+9-8より前の本文SHA-256: `97211fd26113d4f7a7156258acb2a3d7562e388957ebfcbf3d8ed2ae885e19df`
+
+【初回遭遇後の強制帰還・同夜再出発追加後の文書QA】2026-12-11 01:37 JST、9-2zの15ファイルの生バイトSHA-256と対象集合ハッシュを照合　Unityコンパイルとコンソールの新規エラー0、実操作未確認、差分検査結果を記録
+9-8より前の本文SHA-256: `9fdd1b16ab000d68b8be30d47512567717eb46aada9b1c6de1a018077201c339`
+
+【RuleManager掟選択接続後の文書QA】2026-12-11 08:59 JST、9-2aaの15ファイルの生バイトSHA-256と対象集合ハッシュを再照合　旧enum参照なし、GUID参照、表の列数、git diff --checkを確認　Unity EditorのコンパイルとPlay Modeの実行は未確認
+9-8より前の本文SHA-256: `860237f307e4d3ee5d342353052ad59f5383262be47313fde9ecb1ab9cb82ab6`
+
+【掟選択UI分離・作業中断記録後の文書QA】2026-12-11 10:06 JST、9-2abの9ファイルの生バイトSHA-256と集合ハッシュ、表の列数、旧選択API参照、git diff --checkを確認　ユーザー指示で実装途中に停止し、UnityコンパイルとPlay Modeは未確認
+9-8より前の本文SHA-256: `b149c16c6724835ddea0288c58e3e0c7102fe7918965cc227b2bdfecfc4a3cf8`
+
+【初回夜の一人称遭遇を追加後の文書QA】2026-12-12 JST、9-2acの15ファイルの生バイトSHA-256と集合ハッシュを照合　C#コンパイルの合格とUnity Editorの実操作未確認を区別して記録
+9-8より前の本文SHA-256: `b0a6673a8ef1a2032f703b94a71cf7e6a41bd030b60bd501fd1613e0ed0266b0`
+
+【初回夜の通し確認後の文書QA】2026-12-13 JST、9-2acにPlay Modeの確認区間と残りの範囲を追記
+9-8より前の本文SHA-256: `1aa6539ad33c976c99ce9fc7bbd92135954918139d02ea277d3c93dd9bfb04a2`
+
+【顔の輪郭調整後の文書QA】2026-12-13 JST、9-2adの2ファイルの生バイトSHA-256と集合ハッシュを照合し、Unityでの描画とCamp帰還の確認を記録
+9-8より前の本文SHA-256: `b1fbe20dd4829d1058019323b6d48803182e34889e8c773d4a0b63bd23322da2`
+
+【顔の出現と帰還時の会話追加後の文書QA】2026-12-14 JST、9-2aeの7ファイルの生バイトSHA-256と集合ハッシュを照合　Unity Play Modeで顔の出現からCamp帰還時の会話表示と操作復帰まで確認
+9-8より前の本文SHA-256: `f3e3954b3d4e26e81324a78d9e39ce99377ee5d3881d83082333228d3b6ab63c`
+
+【初回夜の掟選択解除と同夜再出発の文書QA】2026-12-14 JST、9-2afの2ファイルの生バイトSHA-256と対象集合ハッシュを照合　Unity Play Modeで初回遭遇、帰還会話、ラジオ報告、1日目19:00の釣り場への再入場を確認
+9-8より前の本文SHA-256: `4f5fe300340c43b8afdc8d226a12bf60d90ce2eb6319ebf3b60a78e039d3d0a0`
+
+【初回夜への確認ボタン追加後の文書QA】2026-12-14 JST、9-2agの3ファイルの生バイトSHA-256と対象集合ハッシュを照合　Unity Play Modeで両シーンの確認ボタンの処理とキャスト後の初回遭遇を確認
+9-8より前の本文SHA-256: `980154952470fc272a001cf001cf8e647fd571ea47c4f1b4d6d98088ba56095c`
+
+【初回夜の振り向き時間追加後の文書QA】2026-12-14 JST、9-2ahの3ファイルの生バイトSHA-256と対象集合ハッシュを照合　Unity Play ModeでInspectorの調整値と着水から振り向きまでの時間、Camp帰還を確認
+9-8より前の本文SHA-256: `2bd41570420a7cc5a9877fb003017c0d50a67fa5bbba03e9f27ff33c226be794`
+
+【売却後の釣り場出口制限追加後の文書QA】2026-12-14 JST、9-2aiの5ファイルの生バイトSHA-256と対象集合ハッシュを照合　Unity Play Modeで両出口の案内と通行制限、ラジオ会話後の解除と釣り場への移動を確認
+9-8より前の本文SHA-256: `05ae0fe1e3d35c6a4fd9689deb2651096171b3e51f898a5ae7e3448d0f4294c8`

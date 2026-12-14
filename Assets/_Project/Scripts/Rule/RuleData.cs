@@ -7,7 +7,8 @@ public enum RuleType
     CatchExactCount,
     MustCatchFish,
     DontSellFish,
-    HardMinigame
+    HardMinigame,
+    TutorialNarrative = 4
 }
 
 [CreateAssetMenu(fileName = "NewRule", menuName = "FishingGame/Rule")]

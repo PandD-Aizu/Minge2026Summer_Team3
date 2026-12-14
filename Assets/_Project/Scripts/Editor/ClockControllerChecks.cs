@@ -19,7 +19,7 @@ public static class ClockControllerChecks
         ValidateOwnership();
         ValidateTutorial();
         ValidateMorningRadio();
-        return "PASS: 停止の所有権、毎朝のラジオ待ち、会話後の進行、遭遇待ちを通さない夜釣り、釣果後の進行、朝と本編開始の境界、重複通知、破棄時解除";
+        return "PASS: 停止の所有権、毎朝のラジオ待ち、会話後の進行、初回遭遇と同夜の再出発、釣果後の進行、朝と本編開始の境界、重複通知、破棄時解除";
     }
 
     /// <summary>停止の解除順序と二重Disposeが他の所有者に影響しないことを検証する</summary>
@@ -104,8 +104,25 @@ public static class ClockControllerChecks
             tutorial.NotifyEnteredFishingStage();
             Check(clock.IsPaused, "夜釣り開始で他の停止要求を解除した");
         }
-        Check(tutorial.CurrentStep == TutorialStep.CatchNightFish,
-            "未接続の遭遇通知を待たないと夜の釣果を受け付けられない");
+        Check(tutorial.CurrentStep == TutorialStep.SeeUpperBeing && tutorial.CanCast && !tutorial.CanStartFishing,
+            "初回夜に遭遇用キャスト以外の釣りが許可された");
+        Check(!tutorial.NotifyFishCaught() && !progress.HasStoryFlag(StoryFlag.FirstNightFishingCompleted),
+            "遭遇前に夜釣り完了を記録した");
+        Check(tutorial.NotifyFirstNightEncounter() && tutorial.ControlsFirstNightEncounter
+            && !tutorial.NotifyFirstNightEncounter(), "初回遭遇の段階を二重に進めた");
+
+        // 帰還失敗なら投げ直し、帰還成功なら魚と時計を保って報告へ進む
+        tutorial.RetryFirstNightEncounter();
+        Check(tutorial.IsFirstNightCastPending && tutorial.NotifyFirstNightEncounter(),
+            "帰還失敗後に遭遇をやり直せない");
+        Check(tutorial.NotifyReturnedToCollection() && !tutorial.NotifyReturnedToCollection()
+            && progress.HasStoryFlag(StoryFlag.FirstNightEncounterReturned)
+            && !progress.HasStoryFlag(StoryFlag.FirstNightFishingCompleted)
+            && progress.GameSeconds.CurrentValue == nightSeconds,
+            "初回帰還が夜釣り完了や翌日の時刻を記録した");
+        Check(tutorial.NotifyRadioInteracted() && tutorial.NotifyEnteredFishingStage()
+            && tutorial.CurrentStep == TutorialStep.CatchNightFish && tutorial.CanStartFishing,
+            "初回遭遇の報告後に同じ夜の釣りを始められない");
         Check(!clock.IsPaused && progress.GameSeconds.CurrentValue == nightSeconds,
             "夜釣り開始後もチュートリアルの停止が残る");
         tutorial.NotifyFishCaught();
@@ -267,6 +284,12 @@ public static class ClockControllerChecks
         tutorial.NotifyReturnedToCollection();
         tutorial.NotifyRadioInteracted();
         tutorial.NotifyExchangeCompleted();
+        tutorial.NotifyRadioInteracted();
+        tutorial.NotifyEnteredFishingStage();
+
+        // 初回遭遇から帰還してラジオへ報告し、同じ夜に釣り場へ戻る
+        tutorial.NotifyFirstNightEncounter();
+        tutorial.NotifyReturnedToCollection();
         tutorial.NotifyRadioInteracted();
         tutorial.NotifyEnteredFishingStage();
 

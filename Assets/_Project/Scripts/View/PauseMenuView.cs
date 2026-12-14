@@ -36,6 +36,7 @@ namespace PauseMenu
         [SerializeField] private SceneReference _titleScene = new();
 
         public bool IsConfigured =>
+            _canvas != null &&
             _panel != null &&
             _audioUpButton != null &&
             _audioDownButton != null &&
@@ -80,6 +81,9 @@ namespace PauseMenu
             _panel.SetActive(true);
             _guideCanvas.SetActive(false);
             _titleConfirmCanvas.SetActive(false);
+
+            // 開き直した場合も、キーボードで操作できるボタンを選択する
+            _guideOpenButton.Select();
         }
 
         /// <summary>操作説明画面を表示する</summary>

@@ -18,11 +18,19 @@ namespace GameOver
         /// <example>死亡通知を受けて操作を止めた直後に呼ぶ</example>
         public void HideGameplayUI()
         {
+            HideGameplayUI(gameObject.scene);
+        }
+
+        /// <summary>指定シーンのHUDを暗転用の画像と分けて隠す</summary>
+        /// <param name="scene">操作案内やHUDが置かれているゲームシーン</param>
+        /// <example>初回夜の演出はFishingStageを指定する</example>
+        public void HideGameplayUI(UnityEngine.SceneManagement.Scene scene)
+        {
             if (_hiddenGraphics != null) return;
             var graphics = new System.Collections.Generic.List<UnityEngine.UI.Graphic>();
             foreach (var graphic in FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (graphic.gameObject.scene != gameObject.scene || graphic.transform.IsChildOf(_canvasGroup.transform)) continue;
+                if (graphic.gameObject.scene != scene || graphic.transform.IsChildOf(_canvasGroup.transform)) continue;
                 graphics.Add(graphic);
             }
             _hiddenGraphics = graphics.ToArray();

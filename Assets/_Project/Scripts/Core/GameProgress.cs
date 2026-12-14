@@ -274,6 +274,22 @@ namespace _Project.Scripts.Core
             return storyFlags.Contains(storyFlag);
         }
 
+#if UNITY_EDITOR
+        /// <summary>初回の昼釣りと交換を済ませ、初回夜の遭遇と釣果を確認前の状態に戻す</summary>
+        /// <example>UnityのInspectorから同じ遭遇を繰り返し確認するときに呼ぶ</example>
+        public void PrepareFirstNightFishingPreview()
+        {
+            SetStoryFlag(StoryFlag.FirstFishingCompleted);
+            SetStoryFlag(StoryFlag.FirstExchangeCompleted);
+            storyFlags.Remove(StoryFlag.FirstNightEncounterReturned);
+            storyFlags.Remove(StoryFlag.FirstNightFishingCompleted);
+            storyFlags.Remove(StoryFlag.FirstNightExchangeCompleted);
+            ClearCaptureReturn();
+
+            if (CurrentTimeOfDay != TimeOfDay.Night) StartNight();
+        }
+#endif
+
         /// <summary>
         /// ゲーム内時刻から、その時刻の時間帯を判定する
         /// </summary>

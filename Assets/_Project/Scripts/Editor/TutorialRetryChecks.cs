@@ -91,6 +91,10 @@ public static class TutorialRetryChecks
             Check(fixture.Effects.TryUse(ConsumableEffects.PotionId), "検証用の薬を使えない");
             Check(fixture.Upgrades.TryBuy(fixture.Upgrade, 1, out _), "検証用の強化を購入できない");
             fixture.Tutorial.NotifyEnteredFishingStage();
+            fixture.Tutorial.NotifyFirstNightEncounter();
+            fixture.Tutorial.NotifyReturnedToCollection();
+            fixture.Tutorial.NotifyRadioInteracted();
+            fixture.Tutorial.NotifyEnteredFishingStage();
             fixture.Progress.RecordFishCaught(1001);
             fixture.Tutorial.NotifyFishCaught();
             fixture.Tutorial.NotifyReturnedToCollection();
@@ -134,6 +138,12 @@ public static class TutorialRetryChecks
             fixture.Progress.ConsumeRetryReturn();
 
             // 復元後にノルマを達成した場合も、本編の目標へ進める
+            fixture.Tutorial.NotifyEnteredFishingStage();
+            Check(fixture.Tutorial.IsFirstNightCastPending,
+                "保存点へ戻しても初回遭遇が復元されない");
+            fixture.Tutorial.NotifyFirstNightEncounter();
+            fixture.Tutorial.NotifyReturnedToCollection();
+            fixture.Tutorial.NotifyRadioInteracted();
             fixture.Tutorial.NotifyEnteredFishingStage();
             fixture.Progress.RecordFishCaught(1001);
             fixture.Tutorial.NotifyFishCaught();

@@ -33,6 +33,7 @@ namespace Dialogue
         private readonly GameplayDialogueController _controller;
         private readonly DialogueData _dialogue;
         private readonly CaptureReturnDialogue _captureReturnDialogue;
+        private readonly DialogueData _firstNightReturnDialogue;
         private readonly RetryReturnDialogue _retryReturnDialogue;
         private readonly Input.MenuInputService _menu;
         private readonly GameProgress _progress;
@@ -45,6 +46,7 @@ namespace Dialogue
         /// <param name="controller">会話中の操作と時計停止</param>
         /// <param name="dialogue">通常到着の会話</param>
         /// <param name="captureReturnDialogue">上位存在からの帰還会話</param>
+        /// <param name="firstNightReturnDialogue">初回夜の遭遇からの帰還会話</param>
         /// <param name="retryReturnDialogue">ノルマ失敗からの帰還会話</param>
         /// <param name="progress">帰還予約の取り出し先</param>
         /// <param name="fade">帰還後の明転</param>
@@ -56,6 +58,7 @@ namespace Dialogue
             GameplayDialogueController controller,
             DialogueData dialogue,
             CaptureReturnDialogue captureReturnDialogue,
+            DialogueData firstNightReturnDialogue,
             RetryReturnDialogue retryReturnDialogue,
             GameProgress progress,
             GameOverView fade,
@@ -66,6 +69,7 @@ namespace Dialogue
             _controller = controller;
             _dialogue = dialogue;
             _captureReturnDialogue = captureReturnDialogue;
+            _firstNightReturnDialogue = firstNightReturnDialogue;
             _retryReturnDialogue = retryReturnDialogue;
             _progress = progress;
             _fade = fade;
@@ -85,20 +89,34 @@ namespace Dialogue
         {
             var returningFromCapture = _progress.ConsumeCaptureReturn();
             var returningFromRetry = _progress.ConsumeRetryReturn();
+            var returningFromFirstNight = returningFromCapture && !returningFromRetry &&
+                (_tutorialController.CurrentStep == TutorialStep.FirstNightEncounterReturned ||
+                 _tutorialController.CurrentStep == TutorialStep.RetreatFromFirstNightEncounter);
 
             // GAME OVER画面がシーン読み込み後に入力所有権を返すまで待つ
             if (returningFromRetry && _menu != null)
                 await UniTask.WaitUntil(() => !_menu.IsOpen, cancellationToken: cancellation);
 
-            if (returningFromCapture || returningFromRetry)
+            if (returningFromRetry || (returningFromCapture && !returningFromFirstNight))
                 await _fade.FadeToWhiteAsync(cancellation);
 
-            var dialogue = returningFromRetry ? _retryReturnDialogue.Data : returningFromCapture
+            // 初回遭遇からの帰還時は、ラジオでの報告をプレイヤー操作で始める
+            if (!returningFromCapture && !returningFromRetry &&
+                _tutorialController.CurrentStep == TutorialStep.FirstNightEncounterReturned)
+            {
+                return;
+            }
+
+            var dialogue = returningFromRetry ? _retryReturnDialogue.Data
+                : returningFromFirstNight ? _firstNightReturnDialogue : returningFromCapture
                 ? _captureReturnDialogue.Data
                 : _dialogue;
 
             if (dialogue == null)
             {
+                if (returningFromFirstNight)
+                    await _fade.FadeToWhiteAsync(cancellation);
+
                 Debug.LogWarning("再生するDialogueDataが未設定です");
                 return;
             }
@@ -122,10 +140,15 @@ namespace Dialogue
 
                         zoomStarted = true;
                         _cameraZoom.SetZoom(true);
-                    });
+                    },
+                    // 明転から独り言まで入力をまとめて止め、ラジオ会話への割り込みを防ぐ
+                    beforeStarted: returningFromFirstNight ? _fade.FadeToWhiteAsync : null);
 
                 if (result == DialogueResult.Rejected)
                 {
+                    if (returningFromFirstNight)
+                        await _fade.FadeToWhiteAsync(cancellation);
+
                     Debug.LogWarning(
                         "シーン開始時の会話を再生できませんでした");
                 }

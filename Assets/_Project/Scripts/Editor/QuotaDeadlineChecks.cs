@@ -263,6 +263,10 @@ public static class QuotaDeadlineChecks
         {
             StartNightQuota();
             _tutorial.NotifyEnteredFishingStage();
+            _tutorial.NotifyFirstNightEncounter();
+            _tutorial.NotifyReturnedToCollection();
+            _tutorial.NotifyRadioInteracted();
+            _tutorial.NotifyEnteredFishingStage();
             Progress.RecordFishCaught(1);
             _tutorial.NotifyFishCaught();
             _tutorial.NotifyReturnedToCollection();

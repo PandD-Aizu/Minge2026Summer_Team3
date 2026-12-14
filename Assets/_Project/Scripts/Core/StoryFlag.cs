@@ -7,5 +7,6 @@
         FirstExchangeCompleted,
         FirstNightFishingCompleted,
         FirstNightExchangeCompleted,
+        FirstNightEncounterReturned
     }
 }

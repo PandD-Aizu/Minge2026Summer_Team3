@@ -1,3 +1,4 @@
+using System;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using VContainer;
@@ -14,6 +15,11 @@ namespace SceneLoadServices
 
         private SceneLoadService _sceneLoader;
         private bool _isTransitioning;
+        private BoxCollider _entryTrigger;
+        private BoxCollider _accessBarrier;
+        private Action _onAccessBlocked;
+        private PlayerInputReader _warnedPlayer;
+
         private Controller.DayStartController _dayStart;
         private Controller.TutorialController _tutorialController;
         private Dialogue.GameplayDialogueController _dialogueController;
@@ -45,10 +51,51 @@ namespace SceneLoadServices
         /// <example>PrefabをSceneへ配置して再生すると自動実行される</example>
         private void Awake()
         {
-            GetComponent<BoxCollider>().isTrigger = true;
+            _entryTrigger = GetComponent<BoxCollider>();
+            _entryTrigger.isTrigger = true;
             var body = GetComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
+        }
+
+        /// <summary>出口が閉じているときの接触処理を登録し、進入を止める壁を作る</summary>
+        /// <param name="onAccessBlocked">閉じた出口に触れたときに呼ぶ案内処理</param>
+        /// <example>Campの会話Scopeからラジオへ誘導するDialogueを登録する</example>
+        public void ConfigureAccessBlock(Action onAccessBlocked)
+        {
+            _onAccessBlocked = onAccessBlocked;
+            if (_accessBarrier != null) return;
+
+            // 接触判定の内側に壁を置き、プレイヤーが壁に当たる前に案内を開始する
+            _entryTrigger = GetComponent<BoxCollider>();
+            var size = _entryTrigger.size;
+            size.x *= 0.25f;
+            _accessBarrier = gameObject.AddComponent<BoxCollider>();
+            _accessBarrier.enabled = false;
+            _accessBarrier.center = _entryTrigger.center;
+            _accessBarrier.size = size;
+        }
+
+        /// <summary>案内を設定済みの出口に通行制限を反映する</summary>
+        /// <param name="blocked">出口を閉じる場合はtrue、移動を許可する場合はfalse</param>
+        /// <example>チュートリアルの段階が変化したときに呼ぶ</example>
+        public void SetAccessBlocked(bool blocked)
+        {
+            if (_accessBarrier != null) _accessBarrier.enabled = blocked;
+            if (!blocked) _warnedPlayer = null;
+        }
+
+        /// <summary>出口から十分離れたら、次に接近したときに案内を出せるようにする</summary>
+        private void LateUpdate()
+        {
+            if (_warnedPlayer == null) return;
+
+            // 接触の境界でColliderが出入りしても、同じ場所では会話を繰り返さない
+            var bounds = _entryTrigger.bounds;
+            bounds.Expand(1.5f);
+            var position = _warnedPlayer.transform.position;
+            position.y = bounds.center.y;
+            if (!bounds.Contains(position)) _warnedPlayer = null;
         }
 
         /// <summary>有効なPlayerが接触したときだけ遷移を開始する</summary>
@@ -61,6 +108,16 @@ namespace SceneLoadServices
             // Player PrefabはUntaggedなので入力コンポーネントで識別する
             var player = other.GetComponentInParent<PlayerInputReader>();
             if (player == null || !player.CanStartGameplayAction) return;
+
+            if (_accessBarrier != null && _accessBarrier.enabled)
+            {
+                if (_warnedPlayer != player && player.CanStartGameplayAction)
+                {
+                    _warnedPlayer = player;
+                    _onAccessBlocked?.Invoke();
+                }
+                return;
+            }
 
             if (_sceneLoader == null || _destination == null || !_destination.IsAssigned)
             {
