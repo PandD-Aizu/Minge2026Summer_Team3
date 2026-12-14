@@ -51,6 +51,8 @@ namespace LifetimeScopes
                 .AsSelf()
                 .As<IMiniGameController>();
             builder.Register<GaugeMiniGameController>(Lifetime.Singleton).AsSelf().As<IMiniGameController>();
+            builder.Register<RouteMiniGameController>(Lifetime.Singleton).As<IMiniGameController>();
+            builder.Register<RippleMiniGameController>(Lifetime.Singleton).As<IMiniGameController>();
             builder.Register<MiniGameRegistry>(Lifetime.Singleton);
             builder.Register<MiniGameSelector>(Lifetime.Singleton);
             builder.Register<FishingBiteController>(Lifetime.Singleton);

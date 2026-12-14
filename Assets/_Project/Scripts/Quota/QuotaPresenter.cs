@@ -14,17 +14,20 @@ namespace Quota
         public int Current { get; }
         public int Target { get; }
         public bool Succeeded => Current >= Target;
+        public bool IsFinalWeek { get; }
 
         /// <summary>判定時点の目標と数量を保持する</summary>
         /// <param name="goal">達成目標の説明</param>
         /// <param name="current">期限時点の達成数</param>
         /// <param name="target">目標数量</param>
+        /// <param name="isFinalWeek">本編4週目の期限判定ならtrue　練習や途中週はfalse</param>
         /// <example>期限判定から結果UIへ通知する</example>
-        public QuotaResult(string goal, int current, int target)
+        public QuotaResult(string goal, int current, int target, bool isFinalWeek = false)
         {
             Goal = goal;
             Current = current;
             Target = target;
+            IsFinalWeek = isFinalWeek;
         }
     }
 
@@ -45,6 +48,7 @@ namespace Quota
         private bool _isJudged;
         private bool _isGameOver;
         private bool _awaitingResult;
+        private int _issuedWeek;
         private readonly Subject<QuotaResult> _results = new();
         public Observable<QuotaResult> Results => _results;
 
@@ -133,7 +137,8 @@ namespace Quota
             _awaitingResult = true;
             _quotaView.Hide();
             _results.OnNext(new QuotaResult(_currentQuota.Value.QuotaExplain,
-                _quotaService.Progress, _currentQuota.Value.QuotaAmount));
+                _quotaService.Progress, _currentQuota.Value.QuotaAmount,
+                _tutorialController.IsCompleted && _issuedWeek == 4));
         }
 
         /// <summary>結果を確認した後、達成していれば次の本編ノルマを発行する</summary>
@@ -142,6 +147,15 @@ namespace Quota
         {
             if (!_awaitingResult) return;
             _awaitingResult = false;
+
+            // 最終週の成功後は5週目を発行せず、契約を終える
+            if (!_isGameOver && _issuedWeek == 4)
+            {
+                _currentQuota.Value = null;
+                _quotaView.Hide();
+                return;
+            }
+
             if (!_isGameOver) ShowOrdinalQuota(_gameProgress.CurrentWeek.CurrentValue);
         }
 
@@ -197,6 +211,7 @@ namespace Quota
             // 再挑戦では前回の未達成と確認待ちを持ち越さない
             _isGameOver = false;
             _awaitingResult = false;
+            _issuedWeek = week;
             _currentQuota.Value = _quotaData[week];
             SetMorningDeadline(day); // 何日後が期日か
             _quotaService.StartQuota(_currentQuota.Value);

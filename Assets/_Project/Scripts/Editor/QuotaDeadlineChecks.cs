@@ -36,6 +36,7 @@ public static class QuotaDeadlineChecks
             Check(fixture.Logs.Count == 1 && fixture.Logs[0].Contains("GameOver"), "未達の翌朝にGameOver判定がない");
             Check(fixture.Results.Count == 1 && !fixture.Results[0].Succeeded,
                 "未達結果を一度だけUIへ通知できない");
+            Check(!fixture.Results[0].IsFinalWeek, "練習ノルマの失敗を最終週として扱った");
             fixture.Progress.AdvanceGameTimeByHours(48);
             Check(fixture.Logs.Count == 1, "判定を繰り返した");
             Check(fixture.Results.Count == 1, "同じ期限の結果UIを繰り返し通知した");
@@ -158,9 +159,41 @@ public static class QuotaDeadlineChecks
         fixture.ReachDeadline();
         Check(fixture.Results.Count == 4 && fixture.Results[3].Succeeded, "指定された魚を釣っても達成できない");
 
+        // 最後の成功だけを結末にし、確認の重複で次の週を発行しない
+        Check(fixture.Results[3].IsFinalWeek, "4週目の結果をエンディングとして識別できない");
+        for (int i = 0; i < 3; i++)
+            Check(!fixture.Results[i].IsFinalWeek, "途中週の結果を最終週として扱った");
+
         // 設定のない5週目へ進んだときは前のノルマを残さない
         fixture.Presenter.AcknowledgeResult();
         Check(fixture.Presenter.CurrentQuota.Value == null, "未設定週に前週のノルマが残った");
+        fixture.Presenter.AcknowledgeResult();
+        fixture.Progress.AdvanceGameTimeByHours(7 * 24);
+        Check(fixture.Presenter.CurrentQuota.Value == null && fixture.Results.Count == 4,
+            "契約終了後の確認または時間更新でノルマが再開した");
+
+        // 同じ最終週でも未達成なら、成功の結末へ進めず失敗状態を保持する
+        using (var failed = new Fixture())
+        {
+            failed.StartMainQuota();
+            for (int week = 1; week < 4; week++)
+            {
+                var quota = failed.Presenter.CurrentQuota.Value;
+                if (quota.Type == QuotaData.QuotaType.EarnMoney)
+                    failed.Service.RecordMoneyEarned(quota.QuotaAmount);
+                else
+                    for (int i = 0; i < quota.QuotaAmount; i++) failed.Progress.RecordFishCaught(fish.ItemId);
+
+                failed.ReachDeadline();
+                failed.Presenter.AcknowledgeResult();
+            }
+
+            failed.ReachDeadline();
+            Check(failed.Results.Count == 4 && failed.Results[3].IsFinalWeek && !failed.Results[3].Succeeded,
+                "4週目の未達成を成功または途中週として扱った");
+            failed.Presenter.AcknowledgeResult();
+            Check(failed.Presenter.CurrentQuota.Value != null, "最終週の失敗で契約終了としてノルマを消した");
+        }
 
         // 金額目標の途中でPresenterを破棄しても、以後の売上で進捗を変えない
         using (var disposed = new Fixture())
@@ -175,7 +208,7 @@ public static class QuotaDeadlineChecks
             Check(disposed.Exchange.TrySell(fish, 1, out _) && disposed.Service.Progress == 0,
                 "破棄後も売上を購読している");
         }
-        return "PASS: 1〜4週の切り替え、10万円の売上、購入・失敗・期限後の除外、魚100匹、指定魚の未設定・不一致・一致、購読解除";
+        return "PASS: 1〜4週の切り替え、10万円の売上、購入・失敗・期限後の除外、魚100匹、指定魚の未設定・不一致・一致、最終週の識別と終了後の重複防止、購読解除";
     }
 
     /// <summary>実際の表示Prefabと一時的なノルマ設定を使う検証環境</summary>

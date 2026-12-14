@@ -54,8 +54,11 @@ namespace Quota
         private bool _retrying;
         private bool _retryFailed;
         private int _displayVersion;
+        private TMP_Text _continueLabel;
+        private string _defaultContinueText;
         public bool IsShowingResult => _open && _ready;
         public bool IsShowingGameOver => _open && _gameOver;
+        public bool IsShowingEnding => IsShowingResult && _pendingResult.Succeeded && _pendingResult.IsFinalWeek;
 
         /// <summary>共有の判定通知と、表示中の時計・入力停止を接続する</summary>
         /// <param name="quota">期限の判定通知元</param>
@@ -97,6 +100,8 @@ namespace Quota
         /// <example>結果Canvasの生成時にUnityが呼ぶ</example>
         private void Awake()
         {
+            _continueLabel = _continue.GetComponentInChildren<TMP_Text>(true);
+            _defaultContinueText = _continueLabel != null ? _continueLabel.text : string.Empty;
             _continue.onClick.AddListener(Continue);
             _panel.SetActive(false);
             _gameOverWindow.SetActive(false);
@@ -167,9 +172,14 @@ namespace Quota
                     return;
                 }
 
-                _status.text = "ノルマ達成";
+                // 4週目の達成だけを結末として表示し、探索へ操作を戻さない
+                bool ending = _pendingResult.IsFinalWeek;
+                _status.text = ending ? "契約終了" : "ノルマ達成";
                 _status.color = new Color(0.18f, 0.34f, 0.13f);
-                _details.text = $"{_pendingResult.Goal}\n{_pendingResult.Current} / {_pendingResult.Target}\n期限の朝7:00を迎えました";
+                _details.text = ending
+                    ? "4週間のノルマをすべて達成した\nこれにて契約終了\n遊んでくれてありがとう"
+                    : $"{_pendingResult.Goal}\n{_pendingResult.Current} / {_pendingResult.Target}\n期限の朝7:00を迎えました";
+                if (_continueLabel != null && ending) _continueLabel.text = "ゲームを終了";
                 _resultWindow.SetActive(true);
                 _ready = true;
                 _readyFrame = Time.frameCount;
@@ -259,6 +269,7 @@ namespace Quota
             _gameOver = false;
             _retrying = false;
             _retryFailed = false;
+            if (_continueLabel != null) _continueLabel.text = _defaultContinueText;
             _fadeElapsed = 0f;
             _clockPause ??= _clock.Pause();
             _timeScaleBefore = Time.timeScale;
@@ -282,9 +293,27 @@ namespace Quota
                 return;
             }
             if (!_open || !_ready || Time.frameCount == _readyFrame) return;
+
+            if (IsShowingEnding)
+            {
+                QuitGame();
+                return;
+            }
+
             _pending = false;
             Close();
             _quota.AcknowledgeResult();
+        }
+
+        /// <summary>結末の確認後にアプリを終了し、EditorではPlayを止める</summary>
+        /// <example>契約終了画面のJキーまたは終了ボタンから呼ぶ</example>
+        private static void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         /// <summary>表示前の時間倍率と入力マップを戻し、自分の停止と所有権を解放する</summary>
