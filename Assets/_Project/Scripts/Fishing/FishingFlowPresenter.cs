@@ -26,6 +26,7 @@ namespace _Project.Scripts.Fishing
         private readonly TutorialController _tutorial;
         private readonly FMODSEService _se;
         private readonly FishingCastView _cast;
+        private readonly FirstNightEncounterSequence _firstNightEncounter;
         private CancellationTokenSource _session;
         private bool _disposed;
         public FishingState State { get; private set; }
@@ -40,14 +41,16 @@ namespace _Project.Scripts.Fishing
         /// <param name="results">魚の獲得と結果表示</param>
         /// <param name="tutorial">初回釣果の進行</param>
         /// <param name="se">キャスト音</param>
+        /// <param name="firstNightEncounter">初回夜だけ着水から帰還までを進める演出</param>
         /// <example>FishingSceneLifetimeScopeから生成する</example>
         public FishingFlowPresenter(PlayerInputReader reader, PlayerInputAction input, InputModeService mode,
             FishingBiteController bite, MiniGameFlowPresenter games, MiniGameResultPresenter results,
-            TutorialController tutorial, FMODSEService se)
+            TutorialController tutorial, FMODSEService se, FirstNightEncounterSequence firstNightEncounter)
         {
             _reader = reader; _input = input; _mode = mode; _bite = bite;
             _games = games; _results = results; _tutorial = tutorial; _se = se;
             _cast = reader.GetComponent<FishingCastView>();
+            _firstNightEncounter = firstNightEncounter;
         }
 
         /// <summary>魚影を確保し、操作可能なチュートリアル段階で一回の釣りを開始する</summary>
@@ -56,7 +59,7 @@ namespace _Project.Scripts.Fishing
         /// <example>インタラクト時にStartFishing(fish, spot)を呼ぶ</example>
         public void StartFishing(FishDefinition fish, FishingSpot spot)
         {
-            if (_disposed || IsFishing || !_reader.CanStartGameplayAction || !_tutorial.CanStartFishing
+            if (_disposed || IsFishing || !_reader.CanStartGameplayAction || !_tutorial.CanCast
                 || fish == null || spot == null) return;
             if (_cast == null || !_cast.IsConfigured)
             { Debug.LogError("釣り道具の参照を設定してください"); return; }
@@ -78,6 +81,7 @@ namespace _Project.Scripts.Fishing
             var token = session.Token;
             bool fishAdded = false;
             bool wasPlayerEnabled = _input.Player.enabled;
+            bool firstNightCast = _tutorial.IsFirstNightCastPending;
             var movement = _reader.BlockMovement();
             // Escは中断、会話や捕獲による操作占有も釣りを終了させる
             using var monitor = Observable.EveryUpdate().Subscribe(_ =>
@@ -90,9 +94,19 @@ namespace _Project.Scripts.Fishing
             {
                 _mode.SwitchToMiniGame();
                 State = FishingState.Casting;
+                var castPosition = spot.CastPosition;
+                using var encounterShot = firstNightCast ? _firstNightEncounter.BeginCast(castPosition) : null;
                 _se.PlayOneShot(FMODEventPath.SE_FISH_ROD_SWING.Reference);
-                _cast.BeginCast(spot.CastPosition);
+                _cast.BeginCast(castPosition);
                 await UniTask.WaitUntil(() => _cast.HasLanded, cancellationToken: token);
+
+                if (encounterShot != null)
+                {
+                    // 着水後はEscと通常釣りを終え、初回の襲撃と帰還へ操作を引き渡す
+                    monitor.Dispose();
+                    await _firstNightEncounter.PlayAfterLandingAsync(encounterShot, token);
+                    return;
+                }
 
                 State = FishingState.Waiting;
                 bool hooked = await _bite.PlayAsync(_cast, spot, () => State = FishingState.Biting, token);

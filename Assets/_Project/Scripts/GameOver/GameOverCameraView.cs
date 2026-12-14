@@ -54,6 +54,31 @@ public sealed class GameOverCameraView : MonoBehaviour
 
     public string CapturePhase { get; private set; } = "Idle";
 
+    /// <summary>主人公の一人称位置として設定されている追従先</summary>
+    internal Transform FirstPersonEye => _camera != null ? _camera.Follow : null;
+
+    /// <summary>一人称に切り替える間だけ隠す主人公の身体</summary>
+    internal Renderer FirstPersonBody => _playerVisual;
+
+    /// <summary>捕獲演出の顔と触手を海岸の初回遭遇用に配置する</summary>
+    /// <param name="enemy">元画像を持つVisionEnemy</param>
+    /// <param name="facePosition">暗がりに見せる顔の中心座標</param>
+    /// <param name="facing">主人公から顔へ向かう方向</param>
+    /// <returns>シーン内の描画物とメッシュを所有する演出用の敵</returns>
+    /// <example>初回夜のキャスト開始と同時に呼ぶ</example>
+    internal OceanCaptureCreature CreateShoreEncounter(VisionEnemyView enemy, Vector3 facePosition, Vector3 facing)
+    {
+        return OceanCaptureCreature.CreateShoreEncounter(enemy, _creatureShader, _scareFace, facePosition, facing);
+    }
+
+    /// <summary>既存の水音を浮きの着水に使える状態で返す</summary>
+    /// <returns>利用側で再生と解放を行う音声</returns>
+    /// <example>着水の直前に用意し、着水時にPlaySplashを呼ぶ</example>
+    internal OceanCaptureAudio CreateLandingAudio()
+    {
+        return new OceanCaptureAudio(_waterSound);
+    }
+
     /// <summary>同じオブジェクトの仮想カメラを取得する</summary>
     /// <example>Unityの初期化時に呼ばれる</example>
     private void Awake() => _camera = GetComponent<CinemachineCamera>();

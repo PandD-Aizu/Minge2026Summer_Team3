@@ -22,6 +22,7 @@ namespace Dialogue
         private readonly GameplayDialogueController _controller;
         private readonly DialogueData _dialogue;
         private readonly CaptureReturnDialogue _captureReturnDialogue;
+        private readonly DialogueData _firstNightReturnDialogue;
         private readonly GameProgress _progress;
         private readonly GameOverView _fade;
         private readonly CameraZoom _cameraZoom;
@@ -32,6 +33,7 @@ namespace Dialogue
             GameplayDialogueController controller,
             DialogueData dialogue,
             CaptureReturnDialogue captureReturnDialogue,
+            DialogueData firstNightReturnDialogue,
             GameProgress progress,
             GameOverView fade,
             CameraZoom cameraZoom,
@@ -41,6 +43,7 @@ namespace Dialogue
             _controller = controller;
             _dialogue = dialogue;
             _captureReturnDialogue = captureReturnDialogue;
+            _firstNightReturnDialogue = firstNightReturnDialogue;
             _progress = progress;
             _fade = fade;
             _cameraZoom = cameraZoom;
@@ -53,8 +56,11 @@ namespace Dialogue
             CancellationToken cancellation = default)
         {
             var returningFromCapture = _progress.ConsumeCaptureReturn();
+            var returningFromFirstNight = returningFromCapture &&
+                (_tutorialController.CurrentStep == TutorialStep.FirstNightEncounterReturned ||
+                 _tutorialController.CurrentStep == TutorialStep.RetreatFromFirstNightEncounter);
 
-            if (returningFromCapture)
+            if (returningFromCapture && !returningFromFirstNight)
                 await _fade.FadeToWhiteAsync(cancellation);
 
             // 初回遭遇からの帰還時は、ラジオでの報告をプレイヤー操作で始める
@@ -64,12 +70,15 @@ namespace Dialogue
                 return;
             }
 
-            var dialogue = returningFromCapture
+            var dialogue = returningFromFirstNight ? _firstNightReturnDialogue : returningFromCapture
                 ? _captureReturnDialogue.Data
                 : _dialogue;
 
             if (dialogue == null)
             {
+                if (returningFromFirstNight)
+                    await _fade.FadeToWhiteAsync(cancellation);
+
                 Debug.LogWarning("再生するDialogueDataが未設定です");
                 return;
             }
@@ -93,10 +102,15 @@ namespace Dialogue
 
                         zoomStarted = true;
                         _cameraZoom.SetZoom(true);
-                    });
+                    },
+                    // 明転から独り言まで入力をまとめて止め、ラジオ会話への割り込みを防ぐ
+                    beforeStarted: returningFromFirstNight ? _fade.FadeToWhiteAsync : null);
 
                 if (result == DialogueResult.Rejected)
                 {
+                    if (returningFromFirstNight)
+                        await _fade.FadeToWhiteAsync(cancellation);
+
                     Debug.LogWarning(
                         "シーン開始時の会話を再生できませんでした");
                 }

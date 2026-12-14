@@ -4,6 +4,7 @@ using _Project.Scripts.View;
 using Controller;
 using Dialogue;
 using Enemy;
+using FMODUnity;
 using MiniGame;
 using PauseMenu;
 using Presentation;
@@ -33,8 +34,10 @@ namespace LifetimeScopes
         [SerializeField] private View.NavigationArrowView _navigationView;
         [SerializeField, Tooltip("初回遭遇時に敵へ視点を移す専用Cinemachineカメラ")]
         private CinemachineCamera _firstNightEncounterCamera;
-        [SerializeField, Tooltip("本編の初回夜遭遇で使うパターン Play中は下の比較ボタンから5案を個別に再生できる")]
-        private FirstNightEncounterPattern _firstNightEncounterPattern = FirstNightEncounterPattern.UneasyPresence;
+        [SerializeField, Tooltip("初回夜の着水直後に一時停止する海岸の波音")]
+        private StudioEventEmitter _shorelineWaves;
+        [SerializeField, InspectorName("初回遭遇の振り向き時間")]
+        private FirstNightEncounterTiming _firstNightEncounterTiming = new();
 
         protected override void Configure(IContainerBuilder builder)
         {
@@ -115,14 +118,15 @@ namespace LifetimeScopes
             builder.RegisterComponentInHierarchy<GameOverCameraView>();
             builder.RegisterComponent(_firstNightEncounterCamera);
             builder.RegisterComponentInHierarchy<CinemachineBrain>();
-            builder.RegisterInstance(_firstNightEncounterPattern);
             builder.Register<FirstNightEncounterPresentation>(Lifetime.Scoped);
+            builder.RegisterInstance(_firstNightEncounterTiming);
+            builder.Register<FirstNightEncounterSequence>(Lifetime.Scoped)
+                .WithParameter(typeof(StudioEventEmitter), (object)_shorelineWaves);
             builder.RegisterEntryPoint<GameOverPresenter>();
 
 
             // 釣り場への到着をチュートリアルへ通知する
             builder.RegisterEntryPoint<TutorialFishingStageEntryPoint>();
-            builder.RegisterEntryPoint<TutorialUpperBeingEncounterEntryPoint>();
             builder.RegisterEntryPoint<TimeOfDayPresenter>();
 
             if (_pauseMenuView != null)

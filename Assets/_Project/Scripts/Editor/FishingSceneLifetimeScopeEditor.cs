@@ -1,7 +1,9 @@
 using _Project.Scripts.Core;
 using Controller;
 using Cysharp.Threading.Tasks;
+using GameOver;
 using LifetimeScopes;
+using SceneLoadServices;
 using UnityEditor;
 using UnityEngine;
 using VContainer;
@@ -10,14 +12,16 @@ using VContainer.Unity;
 [CustomEditor(typeof(FishingSceneLifetimeScope))]
 public class FishingSceneLifetimeScopeEditor : UnityEditor.Editor
 {
-    /// <summary>通常の設定とPlay中の時間帯切り替えを表示する</summary>
+    private const string FishingStagePath = "Assets/_Project/Scenes/FishingStage.unity";
+
+    /// <summary>通常の設定とPlay中の時間帯・初回夜の確認操作を表示する</summary>
     /// <example>FishingStageのLifetimeScopeをInspectorで選択する</example>
     public override void OnInspectorGUI()
     {
         DrawDefaultInspector();
 
         EditorGUILayout.Space();
-        EditorGUILayout.LabelField("時間帯の動作確認", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("時間帯・初回夜の動作確認", EditorStyles.boldLabel);
 
         var scope = (LifetimeScope)target;
         bool available = Application.isPlaying && scope.Container != null &&
@@ -27,7 +31,6 @@ public class FishingSceneLifetimeScopeEditor : UnityEditor.Editor
         {
             if (GUILayout.Button("朝7:00まで進める")) SetTimeOfDay(scope, TimeOfDay.Day);
             if (GUILayout.Button("夕方17:00まで進める")) SetTimeOfDay(scope, TimeOfDay.Evening);
-            if (GUILayout.Button("夜19:00まで進める")) SetTimeOfDay(scope, TimeOfDay.Night);
             if (GUILayout.Button("明け方4:00まで進める")) SetTimeOfDay(scope, TimeOfDay.Dawn);
         }
 
@@ -36,8 +39,53 @@ public class FishingSceneLifetimeScopeEditor : UnityEditor.Editor
         else
             EditorGUILayout.HelpBox("時計も指定時刻まで進む 過ぎた時刻は翌日、同時刻は変更なし", MessageType.Info);
 
+        var canJump = available && scope.Container.TryResolve<TutorialController>(out var tutorial)
+            && tutorial.CurrentStep != TutorialStep.RetreatFromFirstNightEncounter
+            && scope.Container.TryResolve<SceneLoadService>(out var scenes) && !scenes.IsLoading;
+
+        using (new EditorGUI.DisabledScope(!canJump))
+        {
+            if (GUILayout.Button("初回の夜釣り直前へ（遭遇確認）"))
+                JumpToFirstNightFishingAsync(scope).Forget();
+        }
+
+        EditorGUILayout.HelpBox("Play中に釣り場まで移動する 魚影の操作表示が出たらGameビューでJキーを押す", MessageType.Info);
+
         if (target is FishingSceneLifetimeScope fishingScope)
             DrawEncounterPatternComparison(fishingScope);
+    }
+
+    /// <summary>釣り場を読み込み直し、初回のキャストができる岸辺に主人公を配置する</summary>
+    /// <param name="scope">確認ボタンを持つCampStageまたはFishingStageのScope</param>
+    /// <returns>シーンの読み込みとキャスト前の準備が終わるまでの待機</returns>
+    /// <example>Play中に「初回の夜釣り直前へ」を押すと呼ばれる</example>
+    private static async UniTask JumpToFirstNightFishingAsync(LifetimeScope scope)
+    {
+        var scenes = scope.Container.Resolve<SceneLoadService>();
+        var sceneGuid = AssetDatabase.AssetPathToGUID(FishingStagePath);
+        if (!await scenes.LoadSceneAsync(sceneGuid) || !Application.isPlaying) return;
+
+        var fishingScope = FindAnyObjectByType<FishingSceneLifetimeScope>();
+        if (fishingScope == null || fishingScope.Container == null)
+        {
+            Debug.LogWarning("初回夜の確認に必要なFishingStageのLifetimeScopeが見つかりません");
+            return;
+        }
+
+        // 到着前の進行は読み込み失敗時にも使えるよう、新しい釣り場で切り替える
+        fishingScope.Container.Resolve<TutorialController>().PrepareFirstNightFishingPreview();
+        if (fishingScope.Container.TryResolve<GameOverView>(out var screen))
+            screen.ClearImmediately();
+
+        using var settings = new SerializedObject(fishingScope);
+        var approach = settings.FindProperty("_firstFishApproach").objectReferenceValue as Transform;
+        var player = fishingScope.Container.Resolve<PlayerInputReader>();
+        if (approach != null && player.TryGetComponent<PlayerMovement>(out var movement))
+            movement.TeleportTo(approach);
+        else
+            Debug.LogWarning("初回夜の確認位置に移動できないため、釣り場の入口から開始します", fishingScope);
+
+        Selection.activeGameObject = fishingScope.gameObject;
     }
 
     /// <summary>初回遭遇の5パターンを個別にプレビューできるInspectorを表示する</summary>
@@ -67,7 +115,7 @@ public class FishingSceneLifetimeScopeEditor : UnityEditor.Editor
         }
 
         if (!Application.isPlaying)
-            EditorGUILayout.HelpBox("プレビューはPlay中に有効 夜19:00へ進めると敵の姿も表示される", MessageType.Info);
+            EditorGUILayout.HelpBox("プレビューはPlay中に有効", MessageType.Info);
         else if (!available)
             EditorGUILayout.HelpBox("遭遇演出のカメラ参照が解決できないためプレビューを停止中", MessageType.Warning);
         else if (presentation.IsPlaying)
@@ -109,7 +157,7 @@ public class FishingSceneLifetimeScopeEditor : UnityEditor.Editor
     /// <summary>共有の時計を指定時間帯の開始時刻まで進め、表示と敵の時間帯を一致させる</summary>
     /// <param name="scope">FishingStageのLifetimeScope</param>
     /// <param name="timeOfDay">切り替え先の時間帯</param>
-    /// <example>Inspectorの朝・夕方・夜・明け方ボタンから呼ぶ</example>
+    /// <example>Inspectorの朝・夕方・明け方ボタンから呼ぶ</example>
     private static void SetTimeOfDay(LifetimeScope scope, TimeOfDay timeOfDay)
     {
         if (!scope.Container.TryResolve<GameProgress>(out var progress)) return;
@@ -118,7 +166,7 @@ public class FishingSceneLifetimeScopeEditor : UnityEditor.Editor
     }
 }
 
-/// <summary>キャンプでも釣り場と同じ時間帯の確認ボタンを表示する</summary>
+/// <summary>キャンプでも釣り場と同じ確認ボタンを表示する</summary>
 [CustomEditor(typeof(CampStageLifetimeScope))]
 public sealed class CampStageLifetimeScopeEditor : FishingSceneLifetimeScopeEditor
 {

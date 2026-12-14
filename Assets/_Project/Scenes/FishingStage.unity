@@ -218552,6 +218552,10 @@ MonoBehaviour:
   _firstCatchReturnTarget: {fileID: 462799429}
   _navigationView: {fileID: 2064955660}
   _firstNightEncounterCamera: {fileID: 1131352560}
+  _shorelineWaves: {fileID: 748747998}
+  _firstNightEncounterTiming:
+    _waitBeforeTurn: 0.55
+    _turnDuration: 1
 --- !u!4 &2064955658
 Transform:
   m_ObjectHideFlags: 0

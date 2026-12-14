@@ -26,6 +26,16 @@ namespace Controller
             || CurrentStep == TutorialStep.CatchDayFish
             || CurrentStep == TutorialStep.CatchNightFish;
 
+        /// <summary>初回夜はキャストだけ許可し、着水後は遭遇へ進める</summary>
+        public bool CanCast => CanStartFishing || IsFirstNightCastPending;
+
+        /// <summary>通常の釣りの代わりに初回遭遇へつなぐキャストを待っているか</summary>
+        public bool IsFirstNightCastPending => CurrentStep == TutorialStep.SeeUpperBeing;
+
+        /// <summary>初回夜の遭遇が通常の追跡と捕獲に優先する区間か</summary>
+        public bool ControlsFirstNightEncounter => IsFirstNightCastPending
+            || CurrentStep == TutorialStep.RetreatFromFirstNightEncounter;
+
         /// <summary>初回釣果後に集荷所へアクセスしたことを記録し、帰還ナビを終了する</summary>
         /// <example>集荷所の操作入力を受け取ったときに呼ぶ</example>
         public void NotifyCollectionAccessed()
@@ -55,7 +65,7 @@ namespace Controller
             if (TryAdvance(TutorialStep.TalkToRadioFirst, TutorialStep.CatchDayFish)) return true;
             if (TryAdvance(TutorialStep.TalkToRadioBeforeFirstExchange, TutorialStep.ExchangeFirstFish)) return true;
             if (TryAdvance(TutorialStep.TalkToRadioAfterFirstExchange, TutorialStep.GoNightFishing)) return true;
-            if (TryAdvance(TutorialStep.FirstNightEncounterReturned, TutorialStep.ChooseFirstNightRule)) return true;
+            if (TryAdvance(TutorialStep.FirstNightEncounterReturned, TutorialStep.GoNightFishing)) return true;
             if (TryAdvance(TutorialStep.TalkToRadioAfterFirstNightPreparation, TutorialStep.GoNightFishing)) return true;
             return TryAdvance(TutorialStep.TalkToRadioAfterNightFishing, TutorialStep.Completed);
         }
@@ -126,12 +136,31 @@ namespace Controller
             return TryAdvance(TutorialStep.GoNightFishing, nextStep);
         }
 
-        /// <summary>初回の夜に上位存在へ見つかったことを通知し、撤退段階へ進める</summary>
+#if UNITY_EDITOR
+        /// <summary>Play中の進行を初回夜のキャスト直前に合わせる</summary>
+        /// <example>確認ボタンでFishingStageを開き直した直後に呼ぶ</example>
+        public void PrepareFirstNightFishingPreview()
+        {
+            IsFirstCollectionAccessed = true;
+            SelectedFirstNightRule = null;
+            SetStep(TutorialStep.SeeUpperBeing);
+            _gameProgress.PrepareFirstNightFishingPreview();
+        }
+#endif
+
+        /// <summary>初回夜の着水を受けて上位存在との遭遇と撤退の段階へ進める</summary>
         /// <returns>初回遭遇中で段階を進めた場合はtrue</returns>
-        /// <example>夜の敵検知Sensorがプレイヤーを見つけたときに呼ぶ</example>
+        /// <example>初回夜の浮きが着水した直後に呼ぶ</example>
         public bool NotifyFirstNightEncounter()
         {
             return TryAdvance(TutorialStep.SeeUpperBeing, TutorialStep.RetreatFromFirstNightEncounter);
+        }
+
+        /// <summary>帰還の読み込みに失敗したときだけ投げ直せる段階へ戻す</summary>
+        /// <example>CampStageへの帰還が完了しなかった場合に呼ぶ</example>
+        public void RetryFirstNightEncounter()
+        {
+            TryAdvance(TutorialStep.RetreatFromFirstNightEncounter, TutorialStep.SeeUpperBeing);
         }
 
         /// <summary>魚が釣れたことを通知し、昼と夜で次の段階へ進める</summary>

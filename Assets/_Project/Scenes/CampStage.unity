@@ -16702,6 +16702,7 @@ MonoBehaviour:
   _playerInputReader: {fileID: 2576805471629690918}
   _startupDialogue: {fileID: 11400000, guid: 44423fb64b9ea8d42bc5f888d738272c, type: 2}
   _captureReturnDialogue: {fileID: 11400000, guid: b454f49e420585344856fe35fc5e4533, type: 2}
+  _firstNightReturnDialogue: {fileID: 11400000, guid: 36e08dcc048b46b09b87433d101c579e, type: 2}
   _firstNightEncounterReportDialogue: {fileID: 11400000, guid: 71abcb4fe2f6a1e4685b646d18abad01, type: 2}
   _nightDepartureDialogue: {fileID: 11400000, guid: e3ce84669e4f4524acb27f690548423c, type: 2}
   _triggers:
@@ -16709,6 +16710,10 @@ MonoBehaviour:
   _radioTalkingAnimation: {fileID: 1166581092}
   _startupCamera: {fileID: 1958967043}
   _tutorialGuideController: {fileID: 1230366780}
+  _fishingExits:
+  - {fileID: 2034494602}
+  - {fileID: 2034494603}
+  _fishingExitBlockedDialogue: {fileID: 11400000, guid: 78a6d5e433d849c5ab59b09d4ea25ab9, type: 2}
 --- !u!4 &2034494601
 Transform:
   m_ObjectHideFlags: 0
@@ -16726,6 +16731,28 @@ Transform:
   - {fileID: 548867109}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2034494602 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 975841026251211428, guid: 2d9dedb6bd61f984da717560c6a52428, type: 3}
+  m_PrefabInstance: {fileID: 729963379}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 233946937db2403419fdcd8cf3e64c84, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SceneLoadServices.SceneTransitionTrigger
+--- !u!114 &2034494603 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 975841026251211428, guid: 2d9dedb6bd61f984da717560c6a52428, type: 3}
+  m_PrefabInstance: {fileID: 1065671431}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 233946937db2403419fdcd8cf3e64c84, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SceneLoadServices.SceneTransitionTrigger
 --- !u!1 &2044106536
 GameObject:
   m_ObjectHideFlags: 0

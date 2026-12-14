@@ -80,7 +80,7 @@ namespace _Project.Scripts.Fishing
         private FishingTargetProvider _targetProvider;
 
         /// <summary>現在のチュートリアル段階と接近状態から魚影を操作できるかを返す</summary>
-        public bool CanInteractShadow => _tutorial != null && _tutorial.CanStartFishing
+        public bool CanInteractShadow => _tutorial != null && _tutorial.CanCast
             && !_isReserved && _currentTarget != null && _currentTarget.CanInteract;
 
         /// <summary>釣り中の魚影を確保し、解放時に現在位置から遊泳を再開する</summary>
@@ -101,7 +101,7 @@ namespace _Project.Scripts.Fishing
                     // 中断後も古い経路へ瞬間移動させず、初回の魚だけ中央へ泳いで戻す
                     _returningToCenter = _fixedPosition;
                     _movementTarget = _fixedPosition ? Vector3.zero : PickSwimTarget();
-                    _shadow.SetInteractionAvailable(_tutorial != null && _tutorial.CanStartFishing);
+                    _shadow.SetInteractionAvailable(_tutorial != null && _tutorial.CanCast);
                 }
             });
         }
@@ -112,7 +112,7 @@ namespace _Project.Scripts.Fishing
         {
             if (_shadow == null || _isReserved) return;
 
-            _shadow.SetInteractionAvailable(_tutorial != null && _tutorial.CanStartFishing);
+            _shadow.SetInteractionAvailable(_tutorial != null && _tutorial.CanCast);
         }
 
         /// <summary>浮きを投げる魚影の現在位置、未出現ならスポットの海面位置</summary>
@@ -284,7 +284,7 @@ namespace _Project.Scripts.Fishing
                 _shadow.gameObject.SetActive(true);
                 _shadow.EmitRipple(true);
                 await _shadow.FadeToAsync(1f, _fadeInDuration, cancellationToken);
-                _shadow.SetInteractionAvailable(_tutorial.CanStartFishing);
+                _shadow.SetInteractionAvailable(_tutorial.CanCast);
                 _isMoving = !isFirstCatch;
 
                 // ミスやキャンセルでは進行が変わらないので、同じ位置で何度でも挑戦できる

@@ -1,6 +1,10 @@
 
+using System;
 using Controller;
+using Cysharp.Threading.Tasks;
 using Dialogue;
+using R3;
+using SceneLoadServices;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -18,6 +22,9 @@ namespace LifetimeScopes
 
         [SerializeField, Tooltip("敵に捕まってCampStageへ戻ったときの独り言")]
         private DialogueData _captureReturnDialogue;
+
+        [SerializeField, Tooltip("初回夜の襲撃からCampStageへ戻った直後の独り言")]
+        private DialogueData _firstNightReturnDialogue;
 
         [SerializeField, Tooltip("初回の上位存在遭遇から帰還した後にラジオで再生する報告会話")]
         private DialogueData _firstNightEncounterReportDialogue;
@@ -37,6 +44,14 @@ namespace LifetimeScopes
         [Header("Tutorial")]
         [SerializeField, Tooltip("操作案内を制御するTutorialGuideController")]
         private TutorialGuideController _tutorialGuideController;
+
+        [SerializeField, Tooltip("魚を売った後のラジオ報告まで閉じる釣り場への出口")]
+        private SceneTransitionTrigger[] _fishingExits = Array.Empty<SceneTransitionTrigger>();
+
+        [SerializeField, Tooltip("ラジオ報告前に出口に触れたときの独り言")]
+        private DialogueData _fishingExitBlockedDialogue;
+
+        private IDisposable _fishingExitSubscription;
 
         protected override void Configure(IContainerBuilder builder)
         {
@@ -77,6 +92,7 @@ namespace LifetimeScopes
                     new CaptureReturnDialogue(_captureReturnDialogue));
 
                 builder.RegisterEntryPoint<GameplayDialogueStartup>()
+                    .WithParameter("firstNightReturnDialogue", (object)_firstNightReturnDialogue)
                     .WithParameter(typeof(CameraZoom), (object)_startupCamera);
             }
 
@@ -96,7 +112,43 @@ namespace LifetimeScopes
                 }
                 if (_radioTalkingAnimation != null)
                     _radioTalkingAnimation.ConfigureSignal(_playerInputReader.transform, HasRadioEvent);
+
+                ConnectFishingExits(container);
             });
+        }
+
+        /// <summary>魚の売却後からラジオ会話終了まで出口を閉じ、接触時に案内を表示する</summary>
+        /// <param name="container">Campの会話と共通のチュートリアル進行を解決するコンテナ</param>
+        /// <example>Campの会話Scopeの構築直後に呼ぶ</example>
+        private void ConnectFishingExits(IObjectResolver container)
+        {
+            if (_fishingExits.Length == 0) return;
+
+            var dialogue = container.Resolve<GameplayDialogueController>();
+            var tutorial = container.Resolve<TutorialController>();
+            foreach (var exit in _fishingExits)
+            {
+                if (exit == null) continue;
+                exit.ConfigureAccessBlock(() => dialogue.PlayAsync(_fishingExitBlockedDialogue, destroyCancellationToken).Forget());
+            }
+
+            UpdateFishingExitAccess(tutorial.CurrentStep);
+            _fishingExitSubscription = tutorial.OnStepChanged.Subscribe(UpdateFishingExitAccess);
+        }
+
+        /// <summary>売却後のラジオ会話を待っている段階だけ釣り場への出口を閉じる</summary>
+        /// <param name="step">現在のチュートリアル段階</param>
+        private void UpdateFishingExitAccess(TutorialStep step)
+        {
+            foreach (var exit in _fishingExits)
+                if (exit != null) exit.SetAccessBlocked(step == TutorialStep.TalkToRadioAfterFirstExchange);
+        }
+
+        /// <summary>Campから移動するときに出口の進行購読を解除する</summary>
+        protected override void OnDestroy()
+        {
+            _fishingExitSubscription?.Dispose();
+            base.OnDestroy();
         }
 
         /// <summary>登録された会話対象に未消化のイベントが残っているか確認する</summary>
