@@ -12,6 +12,8 @@ using SceneLoadServices;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
+using _Project.Scripts.View;
+using Quota;
 
 namespace LifetimeScopes
 {
@@ -20,6 +22,11 @@ namespace LifetimeScopes
         [SerializeField] private InventoryView _inventoryPrefab;
         private AsyncOperationHandle<EconomyAssets> _economyHandle;
         [SerializeField] private GameOverView _gameOverPrefab;
+        [SerializeField] private QuotaView _quotaPrefab;
+        [SerializeField] private QuotaResultView _quotaResultPrefab;
+        [SerializeField] private SceneReference _tutorialRetryScene = new();
+        [Tooltip("0番はチュートリアル、1番以降は本編の週番号に対応するノルマ")]
+        [SerializeField] private QuotaData[] _quotaData;
 
         /// <summary>音声・入力・インベントリなどアプリ全体で共有する依存関係を登録する</summary>
         /// <param name="builder">Rootコンテナの登録先</param>
@@ -39,6 +46,23 @@ namespace LifetimeScopes
             builder.Register<GameProgress>(Lifetime.Singleton);
             builder.Register<ClockController>(Lifetime.Singleton);
             builder.Register<TutorialController>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<DayStartController>().AsSelf();
+            builder.RegisterEntryPoint<TutorialRetryController>().AsSelf()
+                .WithParameter(typeof(SceneReference), (object)_tutorialRetryScene);
+
+            // ノルマの表示と進捗を釣り場と拠点で共有する
+            if (_quotaPrefab != null)
+            {
+                builder.RegisterComponentInNewPrefab(_quotaPrefab, Lifetime.Singleton).UnderTransform(transform);
+                builder.RegisterInstance(_quotaData);
+                builder.RegisterEntryPoint<Quota.QuotaPresenter>().AsSelf();
+                builder.Register<QuotaService>(Lifetime.Singleton);
+                if (_quotaResultPrefab != null)
+                {
+                    builder.RegisterComponentInNewPrefab(_quotaResultPrefab, Lifetime.Singleton).UnderTransform(transform);
+                    builder.RegisterBuildCallback(resolver => resolver.Resolve<QuotaResultView>());
+                }
+            }
 
             // ゲーム内時計をすすめる
             builder.RegisterEntryPoint<GameClock>();

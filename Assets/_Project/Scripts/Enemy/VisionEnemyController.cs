@@ -1,4 +1,5 @@
 using System;
+using Controller;
 using Enemy;
 using _Project.Scripts.Core;
 using _Project.Scripts.Enemy;
@@ -19,7 +20,9 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
     private readonly InventoryData.ConsumableEffects _effects;
     private readonly GameProgress _progress;
     private readonly VisionEnemyNavigator _navigator;
+    private readonly TutorialController _tutorial;
     private IDisposable _timeSubscription;
+    private IDisposable _tutorialSubscription;
     private IDisposable _detectedSubscription;
     private IDisposable _lostSubscription;
     private bool _isNight;
@@ -44,11 +47,12 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
     /// <param name="player">追跡対象の位置</param>
     /// <param name="progress">現在の時間帯と変更通知</param>
     /// <param name="effects">プレイヤーの気配消し状態</param>
+    /// <param name="tutorial">初回遭遇中に通常の追跡を止める進行状態</param>
     /// <example>FishingSceneLifetimeScopeのEntryPointとして生成する</example>
     public VisionEnemyController(VisionEnemyView view,
         VisionEnemyDetectSensor detectSensor, VisionEnemyDeathSensor deathSensor,
         IPlayerPosition player, GameProgress progress,
-        VisionEnemyNavigator navigator, InventoryData.ConsumableEffects effects)
+        VisionEnemyNavigator navigator, InventoryData.ConsumableEffects effects, TutorialController tutorial)
     {
         _view = view;
         _detectSensor = detectSensor;
@@ -57,6 +61,7 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
         _effects = effects;
         _progress = progress;
         _navigator = navigator;
+        _tutorial = tutorial;
     }
 
     /// <summary>昼夜と発見通知を購読し、現在の状態を反映する</summary>
@@ -74,6 +79,12 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
         _lostSubscription = _detectSensor.DetectCollisionExit.Subscribe(_ => _hasDetectedPlayer = false);
         ApplyTimeOfDay(_progress.CurrentTimeOfDay);
         _timeSubscription = _progress.TimeOfDayChanged.Subscribe(ApplyTimeOfDay);
+        _tutorialSubscription = _tutorial.OnStepChanged.Subscribe(_ =>
+        {
+            // 初回遭遇の開始・終了でだけ通常の敵の有効状態を切り替える
+            var time = _progress.CurrentTimeOfDay;
+            if (_isNight != CanOperateAt(time)) ApplyTimeOfDay(time);
+        });
     }
 
     /// <summary>夜にプレイヤーを発見している間だけ追跡させる</summary>
@@ -279,7 +290,7 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
     private void ApplyTimeOfDay(TimeOfDay timeOfDay)
     {
         _staticOverlay?.BeginFadeOut(_view.StaticFadeOutDuration);
-        _isNight = timeOfDay == TimeOfDay.Night;
+        _isNight = CanOperateAt(timeOfDay);
         StopHeartbeat();
         StopCloseEnemy();
         _hasDetectedPlayer = false;
@@ -292,6 +303,15 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
         _detectSensor.SetSensing(_isNight && !_isCapturing);
         _deathSensor.SetSensing(_isNight && !_isCapturing);
         _navigator.SetActive(false);
+    }
+
+    /// <summary>夜の通常追跡が可能な時間帯と進行段階かを返す</summary>
+    /// <param name="timeOfDay">現在のゲーム内時間帯</param>
+    /// <returns>初回遭遇の専用演出が通常の敵を抑止していない夜ならtrue</returns>
+    /// <example>時間帯やチュートリアル段階が変わったときに呼ぶ</example>
+    private bool CanOperateAt(TimeOfDay timeOfDay)
+    {
+        return timeOfDay == TimeOfDay.Night && !_tutorial.ControlsFirstNightEncounter;
     }
 
     /// <summary>捕獲演出中の再接触と通常の追跡を止める</summary>
@@ -327,6 +347,7 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
         StopHeartbeat();
         StopCloseEnemy();
         _timeSubscription?.Dispose();
+        _tutorialSubscription?.Dispose();
         if (_heartbeatRipple != null) UnityEngine.Object.Destroy(_heartbeatRipple);
         _detectedSubscription?.Dispose();
         _lostSubscription?.Dispose();

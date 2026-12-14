@@ -15,8 +15,39 @@ namespace Controller
         public TutorialStep CurrentStep { get; private set; } = TutorialStep.TalkToRadioFirst;
         public Observable<TutorialStep> OnStepChanged => _stepChanged;
         public bool IsCompleted => CurrentStep == TutorialStep.Completed;
+        public bool IsFirstRadioPending => CurrentStep == TutorialStep.TalkToRadioFirst;
         public bool IsFirstFishingPending => !_gameProgress.HasStoryFlag(StoryFlag.FirstFishingCompleted);
         public bool IsFirstCollectionAccessed { get; private set; }
+        public RuleData SelectedFirstNightRule { get; private set; }
+
+        /// <summary>現在のチュートリアル段階で釣りを開始できるかを返す</summary>
+        /// <returns>釣りを開始できる段階ならtrue</returns>
+        /// <example>FishingSpotと釣りPresenterで入力制限に使う</example>
+        public bool CanStartFishing => IsCompleted
+            || CurrentStep == TutorialStep.CatchDayFish
+            || CurrentStep == TutorialStep.CatchNightFish;
+
+        /// <summary>初回夜はキャストだけ許可し、着水後は遭遇へ進める</summary>
+        public bool CanCast => CanStartFishing || IsFirstNightCastPending;
+
+        /// <summary>通常の釣りの代わりに初回遭遇へつなぐキャストを待っているか</summary>
+        public bool IsFirstNightCastPending => CurrentStep == TutorialStep.SeeUpperBeing;
+
+        /// <summary>初回夜の遭遇が通常の追跡と捕獲に優先する区間か</summary>
+        public bool ControlsFirstNightEncounter => IsFirstNightCastPending
+            || CurrentStep == TutorialStep.RetreatFromFirstNightEncounter;
+
+        /// <summary>保存点の集荷所案内状態を戻し、夜釣りの出発と練習ノルマをやり直す</summary>
+        /// <param name="collectionAccessed">保存点で集荷所へアクセス済みだったか</param>
+        /// <example>進行データの復元後、釣り場を読み込む前に呼ぶ</example>
+        public void RestoreNightFishing(bool collectionAccessed)
+        {
+            IsFirstCollectionAccessed = collectionAccessed;
+            CurrentStep = TutorialStep.GoNightFishing;
+            UpdateClockPause();
+            // 読み込みの再試行でも練習ノルマを発行し直すため、同じ段階でも通知する
+            _stepChanged.OnNext(CurrentStep);
+        }
 
         /// <summary>初回釣果後に集荷所へアクセスしたことを記録し、帰還ナビを終了する</summary>
         /// <example>集荷所の操作入力を受け取ったときに呼ぶ</example>
@@ -47,7 +78,23 @@ namespace Controller
             if (TryAdvance(TutorialStep.TalkToRadioFirst, TutorialStep.CatchDayFish)) return true;
             if (TryAdvance(TutorialStep.TalkToRadioBeforeFirstExchange, TutorialStep.ExchangeFirstFish)) return true;
             if (TryAdvance(TutorialStep.TalkToRadioAfterFirstExchange, TutorialStep.GoNightFishing)) return true;
+            if (TryAdvance(TutorialStep.FirstNightEncounterReturned, TutorialStep.GoNightFishing)) return true;
+            if (TryAdvance(TutorialStep.TalkToRadioAfterFirstNightPreparation, TutorialStep.GoNightFishing)) return true;
             return TryAdvance(TutorialStep.TalkToRadioAfterNightFishing, TutorialStep.Completed);
+        }
+
+        /// <summary>初回の夜に選んだ掟を保存し、準備後の再出発段階へ進める</summary>
+        /// <param name="rule">今夜に選ぶ掟</param>
+        /// <returns>掟を保存して段階を進めた場合はtrue</returns>
+        /// <example>夜の掟選択画面で決定したときに呼ぶ</example>
+        public bool SelectFirstNightRule(RuleData rule)
+        {
+            if (CurrentStep != TutorialStep.ChooseFirstNightRule) return false;
+            if (rule == null || rule.ruleType != RuleType.TutorialNarrative) return false;
+
+            SelectedFirstNightRule = rule;
+            SetStep(TutorialStep.TalkToRadioAfterFirstNightPreparation);
+            return true;
         }
 
         /// <summary>ラジオ会話の条件を現在のチュートリアル段階と達成済みフラグで確認する</summary>
@@ -91,12 +138,42 @@ namespace Controller
             return changed;
         }
 
-        /// <summary>釣り場に到着したことを通知し、夜釣りなら上位存在との遭遇段階へ進める</summary>
+        /// <summary>釣り場への到着を通知し、夜釣りの出発段階から進行する</summary>
         /// <returns>チュートリアルが進んだ場合はtrue</returns>
         /// <example>FishingStage開始時のPresenterやSensorから呼ぶ</example>
         public bool NotifyEnteredFishingStage()
         {
-            return TryAdvance(TutorialStep.GoNightFishing, TutorialStep.SeeUpperBeing);
+            var nextStep = _gameProgress.HasStoryFlag(StoryFlag.FirstNightEncounterReturned)
+                ? TutorialStep.CatchNightFish
+                : TutorialStep.SeeUpperBeing;
+            return TryAdvance(TutorialStep.GoNightFishing, nextStep);
+        }
+
+#if UNITY_EDITOR
+        /// <summary>Play中の進行を初回夜のキャスト直前に合わせる</summary>
+        /// <example>確認ボタンでFishingStageを開き直した直後に呼ぶ</example>
+        public void PrepareFirstNightFishingPreview()
+        {
+            IsFirstCollectionAccessed = true;
+            SelectedFirstNightRule = null;
+            SetStep(TutorialStep.SeeUpperBeing);
+            _gameProgress.PrepareFirstNightFishingPreview();
+        }
+#endif
+
+        /// <summary>初回夜の着水を受けて上位存在との遭遇と撤退の段階へ進める</summary>
+        /// <returns>初回遭遇中で段階を進めた場合はtrue</returns>
+        /// <example>初回夜の浮きが着水した直後に呼ぶ</example>
+        public bool NotifyFirstNightEncounter()
+        {
+            return TryAdvance(TutorialStep.SeeUpperBeing, TutorialStep.RetreatFromFirstNightEncounter);
+        }
+
+        /// <summary>帰還の読み込みに失敗したときだけ投げ直せる段階へ戻す</summary>
+        /// <example>CampStageへの帰還が完了しなかった場合に呼ぶ</example>
+        public void RetryFirstNightEncounter()
+        {
+            TryAdvance(TutorialStep.RetreatFromFirstNightEncounter, TutorialStep.SeeUpperBeing);
         }
 
         /// <summary>魚が釣れたことを通知し、昼と夜で次の段階へ進める</summary>
@@ -123,11 +200,18 @@ namespace Controller
             return false;
         }
 
-        /// <summary>集荷所への帰還時に、昼釣り後は夜、夜釣り後は明け方へ切り替える</summary>
+        /// <summary>集荷所への帰還を通知し、初回撤退は同じ夜を保ち、釣果帰還は時間を進める</summary>
         /// <returns>チュートリアルが進んだ場合はtrue</returns>
         /// <example>CampStageへ戻ったときのPresenterやSensorから呼ぶ</example>
         public bool NotifyReturnedToCollection()
         {
+            if (CurrentStep == TutorialStep.RetreatFromFirstNightEncounter)
+            {
+                _gameProgress.SetStoryFlag(StoryFlag.FirstNightEncounterReturned);
+                SetStep(TutorialStep.FirstNightEncounterReturned);
+                return true;
+            }
+
             if (CurrentStep == TutorialStep.ReturnToCollectionAtNight)
             {
                 _gameProgress.AdvanceGameTimeHours(19);
@@ -184,16 +268,20 @@ namespace Controller
             if (CurrentStep == next) return;
 
             CurrentStep = next;
+            // 完了通知を受け取る側が、本編の朝と1週目・1日目を参照できるよう先に更新する
+            if (next == TutorialStep.Completed)
+                _gameProgress.BeginMainGame();
+
             UpdateClockPause();
             _stepChanged.OnNext(next);
         }
 
-        /// <summary>チュートリアル中は自然な時間進行を止め、完了後に自分の停止要求を解除する</summary>
+        /// <summary>最初のラジオ確認前だけ時計を止め、以後の毎朝の開始はDayStartControllerへ委ねる</summary>
         /// <example>初期化時とSetStepから呼び、他の会話や画面の停止要求は維持する</example>
         private void UpdateClockPause()
         {
-            // 釣りや移動にかける時間によらず、出来事による明示的な時刻更新だけを使う
-            if (IsCompleted)
+            // 会話そのものの停止や毎朝のラジオ待ちは、それぞれの所有者が管理する
+            if (CurrentStep != TutorialStep.TalkToRadioFirst)
             {
                 _clockPause?.Dispose();
                 _clockPause = null;

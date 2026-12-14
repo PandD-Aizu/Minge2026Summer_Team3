@@ -1,0 +1,6 @@
+Campfire import PASS
+Triangles: 700
+Bounds: Center: (0.00, 0.29, -0.01), Extents: (0.57, 0.29, 0.55)
+URP materials: 1
+Ground origin: PASS
+Existing connector and J view: preserved

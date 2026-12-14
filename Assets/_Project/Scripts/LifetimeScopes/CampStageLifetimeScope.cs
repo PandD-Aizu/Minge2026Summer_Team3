@@ -15,6 +15,8 @@ namespace LifetimeScopes
         [SerializeField] private TimeOfDayLightingSettings _timeOfDayLighting = new();
         [SerializeField] private PlayerInputReader _playerInputReader;
         [SerializeField] private PauseMenuView _pauseMenuView;
+        [SerializeField] private Campfire.CampfireView _campfireView;
+        [SerializeField] private _Project.Scripts.InteractableObject.InteractableConnector _campfireConnector;
 
         /// <summary>集荷所への帰還と時間帯表示をシーンの依存関係に登録する</summary>
         /// <param name="builder">CampStageの依存関係の登録先</param>
@@ -30,13 +32,24 @@ namespace LifetimeScopes
             builder.RegisterComponentInHierarchy<GameTimeView>();
             builder.RegisterComponentInHierarchy<PlayerMovement>();
 
-            if (_pauseMenuView == null) return;
+            if (_pauseMenuView == null && _campfireView == null) return;
             if (_playerInputReader == null)
                 throw new InvalidOperationException("CampStageLifetimeScopeのPlayer Input Readerを設定してください");
 
             builder.RegisterComponent(_playerInputReader);
-            builder.RegisterComponent(_pauseMenuView);
-            builder.RegisterEntryPoint<PauseMenuPresenter>();
+            if (_pauseMenuView != null)
+            {
+                builder.RegisterComponent(_pauseMenuView);
+                builder.RegisterEntryPoint<PauseMenuPresenter>();
+            }
+
+            // 焚火も同じプレイヤー入力とRootの時計を使う
+            if (_campfireView != null && _campfireConnector != null)
+            {
+                builder.RegisterComponent(_campfireView);
+                builder.RegisterComponent(_campfireConnector);
+                builder.RegisterEntryPoint<Campfire.CampfirePresenter>().AsSelf();
+            }
 
         }
     }
