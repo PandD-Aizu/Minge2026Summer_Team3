@@ -6,6 +6,20 @@ namespace InventoryData
     /// <summary>シーンをまたぐ松明と気配消しの使用期限を管理する</summary>
     public sealed class ConsumableEffects
     {
+        /// <summary>松明の残り秒数と、気配消しのゲーム内期限を保持する</summary>
+        public readonly struct Snapshot
+        {
+            internal readonly float TorchRemaining;
+            internal readonly float CloakUntil;
+
+            /// <summary>異なる時計で管理する効果の期限を保存する</summary>
+            internal Snapshot(float torchRemaining, float cloakUntil)
+            {
+                TorchRemaining = torchRemaining;
+                CloakUntil = cloakUntil;
+            }
+        }
+
         public const int TorchId = 4000;
         public const int PotionId = 3000;
         private readonly GameProgress _clock;
@@ -15,6 +29,20 @@ namespace InventoryData
 
         public bool TorchLit => Time.time < _torchUntil;
         public bool Cloaked => _clock.GameSeconds.CurrentValue < _cloakUntil;
+
+        /// <summary>使用中の効果を夜釣りの保存点へ記録する</summary>
+        /// <returns>松明の残り時間と気配消しの期限</returns>
+        /// <example>チュートリアルの夜釣り出発前に呼ぶ</example>
+        public Snapshot CreateSnapshot() => new(Mathf.Max(0f, _torchUntil - Time.time), _cloakUntil);
+
+        /// <summary>時計を戻した後、効果を保存点の残り時間へ戻す</summary>
+        /// <param name="snapshot">夜釣り開始時の効果</param>
+        /// <example>所持品と時計の復元後に呼ぶ</example>
+        public void RestoreSnapshot(Snapshot snapshot)
+        {
+            _torchUntil = Time.time + snapshot.TorchRemaining;
+            _cloakUntil = snapshot.CloakUntil;
+        }
 
         /// <summary>地面への設置が成功した松明を手から離す</summary>
         /// <example>設置時には点火済みの1本を移すため、所持数は再度減らさない</example>

@@ -54,6 +54,10 @@ namespace Dialogue
         [SerializeField, Tooltip("再生できるイベント会話がないときにランダム再生する会話")]
         private DialogueData[] _randomDialogues = Array.Empty<DialogueData>();
         [SerializeField] private InteractableConnector _connector;
+        [SerializeField, Tooltip("朝の時計を開始するラジオの場合だけ有効")]
+        private bool _startsMorningClock;
+        [SerializeField, Tooltip("通常の朝に繰り返し再生するラジオ会話")]
+        private DialogueData _morningDialogue;
         [SerializeField, HideInInspector] private DialogueData _dialogue;
         [SerializeField, HideInInspector] private bool _playOnce;
 
@@ -78,6 +82,7 @@ namespace Dialogue
         private int _lastRandomIndex = -1;
         private bool _legacyCompleted;
         private TutorialGuideController _tutorialGuideController;
+        private DayStartController _dayStart;
 
         /// <summary>チュートリアル段階に対応するラジオ会話を一度だけ追加する</summary>
         /// <param name="requiredStep">会話の再生条件にする段階</param>
@@ -106,9 +111,9 @@ namespace Dialogue
             _eventDialogues = entries;
         }
 
-        /// <summary>未消化で条件を満たすイベントがあり、この対象が会話を再生していないかを返す</summary>
+        /// <summary>未消化のイベントまたは朝のラジオ確認があり、会話を再生していないかを返す</summary>
         public bool HasAvailableEvent => isActiveAndEnabled && _playCancellation == null
-            && FindAvailableEventIndex() >= 0;
+            && (FindAvailableEventIndex() >= 0 || (_startsMorningClock && _dayStart?.NeedsMorningRadio == true));
 
         /// <summary>会話開始と接近演出で共通のイベント条件を評価する</summary>
         /// <returns>最初の再生可能なイベント番号、候補がなければ-1</returns>
@@ -138,6 +143,7 @@ namespace Dialogue
             _tutorialController = tutorialController;
             // 操作案内を配置しない通常シーンでは未登録を許容する
             resolver.TryResolve(out _tutorialGuideController);
+            resolver.TryResolve(out _dayStart);
 
             _subscription?.Dispose();
 
@@ -163,6 +169,13 @@ namespace Dialogue
             try
             {
                 if (await TryPlayEventDialogue(cancellation.Token)) return;
+
+                // セーブ済みの会話履歴にかかわらず、毎朝の確認は繰り返せる
+                if (_startsMorningClock && _dayStart?.NeedsMorningRadio == true && _morningDialogue != null)
+                {
+                    await PlayDialogueAsync(_morningDialogue, cancellation.Token);
+                    return;
+                }
 
                 if (_randomDialogues.Length > 0)
                 {
@@ -236,17 +249,18 @@ namespace Dialogue
         /// <returns>会話の終了結果</returns>
         /// <example>イベント会話とランダム会話の両方から呼ぶ</example>
 
-        /// <summary>位置調整、カメラ切り替え、会話再生を行う</summary>
         private async UniTask<DialogueResult> PlayDialogueAsync(
             DialogueData data,
             CancellationToken cancellationToken)
         {
             var zoomStarted = false;
             var fadeStarted = false;
+            int morningId = _dayStart?.MorningId ?? 0;
+            var playbackResult = DialogueResult.Rejected;
 
             try
             {
-                return await _controller.PlayAsync(
+                playbackResult = await _controller.PlayAsync(
                     data,
                     cancellationToken,
 
@@ -319,6 +333,10 @@ namespace Dialogue
                     _fade.ClearImmediately();
                 }
             }
+
+            if (_startsMorningClock && playbackResult is DialogueResult.Completed or DialogueResult.Skipped)
+                _dayStart?.TryStartDay(morningId);
+            return playbackResult;
         }
 
 

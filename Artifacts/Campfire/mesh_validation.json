@@ -1,0 +1,13 @@
+{
+  "vertices": 370,
+  "triangles": 700,
+  "non_manifold_edges": 0,
+  "volume_m3": 0.2596988363436199,
+  "materials": 1,
+  "uv_layers": 1,
+  "size_metres": [
+    1.1426371335983276,
+    1.1021873950958252,
+    0.5722072124481201
+  ]
+}

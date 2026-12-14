@@ -1,0 +1,9 @@
+EnemyFish provisional sprite
+Created: 2026-12-09 JST
+Generator: built-in image_gen.imagegen
+Transparent background: true
+Original generated PNG copied into this project without image edits
+
+Final prompt:
+Use case: stylized-concept
+Create ONE original provisional EnemyFish sprite for a Japanese pixel-art fishing game. Asset type: inventory icon and caught-fish sprite, fully transparent alpha background. Subject: an unsettling, aggressive deep-sea fish, dark charcoal and muted blue-green scales, one small red eye, a large angular jaw with a few ivory triangular teeth, ragged spiky dorsal fin and forked tail. Clear recognizable fish silhouette. Full-body strict side profile facing LEFT, head left and tail right, horizontal and centered. Crisp deliberately chunky low-resolution pixel art as if drawn on a 64 by 48 pixel canvas and enlarged with nearest-neighbor, limited palette, hard square pixel edges, simple clusters of 2-4 tone shading, matching small retro fish inventory sprites. Keep fins and tail fully inside the frame with a small transparent margin. Single fish only, no text, no labels, no UI, no drop shadow, no floor, no scenery, no glow, no blur, no antialiasing, no gore. This is a usable sprite image, not a character sheet or mockup.

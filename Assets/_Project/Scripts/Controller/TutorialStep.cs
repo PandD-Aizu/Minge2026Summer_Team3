@@ -12,7 +12,7 @@ namespace Controller
         ExchangeFirstFish = 4,
         TalkToRadioAfterFirstExchange = 5,
         GoNightFishing = 6,
-        SeeUpperBeing = 7,
+        SeeUpperBeing = 7, // 初回夜のキャストから上位存在との遭遇を待つ
         CatchNightFish = 8,
         ReturnFromNightFishing = 9,
         TalkToRadioAfterNightFishing = 10,

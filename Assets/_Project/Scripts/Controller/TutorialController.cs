@@ -15,6 +15,7 @@ namespace Controller
         public TutorialStep CurrentStep { get; private set; } = TutorialStep.TalkToRadioFirst;
         public Observable<TutorialStep> OnStepChanged => _stepChanged;
         public bool IsCompleted => CurrentStep == TutorialStep.Completed;
+        public bool IsFirstRadioPending => CurrentStep == TutorialStep.TalkToRadioFirst;
         public bool IsFirstFishingPending => !_gameProgress.HasStoryFlag(StoryFlag.FirstFishingCompleted);
         public bool IsFirstCollectionAccessed { get; private set; }
         public RuleData SelectedFirstNightRule { get; private set; }
@@ -35,6 +36,18 @@ namespace Controller
         /// <summary>初回夜の遭遇が通常の追跡と捕獲に優先する区間か</summary>
         public bool ControlsFirstNightEncounter => IsFirstNightCastPending
             || CurrentStep == TutorialStep.RetreatFromFirstNightEncounter;
+
+        /// <summary>保存点の集荷所案内状態を戻し、夜釣りの出発と練習ノルマをやり直す</summary>
+        /// <param name="collectionAccessed">保存点で集荷所へアクセス済みだったか</param>
+        /// <example>進行データの復元後、釣り場を読み込む前に呼ぶ</example>
+        public void RestoreNightFishing(bool collectionAccessed)
+        {
+            IsFirstCollectionAccessed = collectionAccessed;
+            CurrentStep = TutorialStep.GoNightFishing;
+            UpdateClockPause();
+            // 読み込みの再試行でも練習ノルマを発行し直すため、同じ段階でも通知する
+            _stepChanged.OnNext(CurrentStep);
+        }
 
         /// <summary>初回釣果後に集荷所へアクセスしたことを記録し、帰還ナビを終了する</summary>
         /// <example>集荷所の操作入力を受け取ったときに呼ぶ</example>
@@ -255,16 +268,20 @@ namespace Controller
             if (CurrentStep == next) return;
 
             CurrentStep = next;
+            // 完了通知を受け取る側が、本編の朝と1週目・1日目を参照できるよう先に更新する
+            if (next == TutorialStep.Completed)
+                _gameProgress.BeginMainGame();
+
             UpdateClockPause();
             _stepChanged.OnNext(next);
         }
 
-        /// <summary>チュートリアル中は自然な時間進行を止め、完了後に自分の停止要求を解除する</summary>
+        /// <summary>最初のラジオ確認前だけ時計を止め、以後の毎朝の開始はDayStartControllerへ委ねる</summary>
         /// <example>初期化時とSetStepから呼び、他の会話や画面の停止要求は維持する</example>
         private void UpdateClockPause()
         {
-            // 釣りや移動にかける時間によらず、出来事による明示的な時刻更新だけを使う
-            if (IsCompleted)
+            // 会話そのものの停止や毎朝のラジオ待ちは、それぞれの所有者が管理する
+            if (CurrentStep != TutorialStep.TalkToRadioFirst)
             {
                 _clockPause?.Dispose();
                 _clockPause = null;
