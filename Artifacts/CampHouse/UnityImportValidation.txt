@@ -1,0 +1,8 @@
+Unity import: PASS
+Parts: Body, Roof, Door
+Bounds: Center: (0.00, 3.67, 0.00), Extents: (3.92, 3.68, 2.96)
+Door hinge: (0.76, 0.09, -2.35)
+Door rotation: PASS
+URP materials: 4
+Triangles: 7676
+Saved CampStage scene: unchanged

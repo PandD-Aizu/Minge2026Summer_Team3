@@ -18,10 +18,15 @@ namespace LifetimeScopes
 
         [SerializeField, Tooltip("敵に捕まってCampStageへ戻ったときの独り言")]
         private DialogueData _captureReturnDialogue;
+        [SerializeField, Tooltip("ノルマ失敗からCampStageへ戻ったときの主人公の台詞")]
+        private DialogueData _retryReturnDialogue;
 
         [SerializeField]
         private DialogueTrigger[] _triggers =
             System.Array.Empty<DialogueTrigger>();
+        [SerializeField] private SceneLoadServices.SceneTransitionTrigger[] _morningGatedExits =
+            System.Array.Empty<SceneLoadServices.SceneTransitionTrigger>();
+        [SerializeField] private DialogueData _morningReminder;
 
         [SerializeField] private RadioTalkingAnimation _radioTalkingAnimation;
 
@@ -51,6 +56,7 @@ namespace LifetimeScopes
                 builder.RegisterInstance(_startupDialogue);
                 builder.RegisterInstance(
                     new CaptureReturnDialogue(_captureReturnDialogue));
+                builder.RegisterInstance(new RetryReturnDialogue(_retryReturnDialogue));
 
                 builder.RegisterEntryPoint<GameplayDialogueStartup>()
                     .WithParameter(typeof(CameraZoom), (object)_startupCamera);
@@ -66,6 +72,15 @@ namespace LifetimeScopes
                 }
                 if (_radioTalkingAnimation != null)
                     _radioTalkingAnimation.ConfigureSignal(_playerInputReader.transform, HasRadioEvent);
+
+                if (_morningGatedExits.Length > 0)
+                {
+                    var tutorialController = container.Resolve<TutorialController>();
+                    var dayStart = container.Resolve<Controller.DayStartController>();
+                    var dialogue = container.Resolve<GameplayDialogueController>();
+                    foreach (var exit in _morningGatedExits)
+                        if (exit != null) exit.ConfigureRadioGate(tutorialController, dayStart, dialogue, _morningReminder);
+                }
             });
         }
 
