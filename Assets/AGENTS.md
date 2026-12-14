@@ -2386,6 +2386,24 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 
 対象集合: 5ファイル、SHA-256 `01e07e730affc7c4c39a27498a1a84baa501a9d00ca0b7e29f3b221a5afc75f7`
 
+#### 9-2ap. 初回チュートリアルのノルマ重複・連続釣り・遭遇背景の修正
+
+【出所】2026-12-14 JST、初回夜にノルマが釣り開始時と帰還報告後に重複表示され、必要数3匹のうち1匹を釣った後に釣りが止まり、敵との遭遇時に背景の端が見えるというプレイ報告
+【実装】初遭遇前の夜釣り台詞からノルマ説明を外し、帰還報告後に週0の練習ノルマを1回だけ発行する　同夜の再出発では進捗と期限を保持する　初回夜の釣獲判定を必要数と接続し、1/3・2/3の後も釣りを継続できるようにする　FishingStageのキューブ背景を削除し、URP 2D Sprite-Unlitの森林Quadを正面7枚・側面6枚に配置する
+【検証】2026-12-14 JST、QuotaDeadlineChecks.RunTutorialQuotaで遭遇前は未発行、報告後は1回だけ発行、1/3と2/3で釣り継続、3/3で帰還、進捗と期限の保持を確認　Run・RunWeekly・ClockControllerChecks.Run・TutorialRetryChecks.Runも合格　Unity Editorの固定カメラ画像で遭遇途中243°と終了325°を確認し、キューブ側面の単色表示が消えたことを目視　タイトルからのPlay Mode再確認は未実施　海向き180°では左右の森林端が画面内に残り、243°では左上に空との境界が少し残るため実プレイで再確認する　Unity Consoleのerrorは0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstExchange.asset` | `48816cfc673c6091c0f7d724fc4b0aa487829822bffd21280f09a600ba9378a3` | 2026-12-14 JST | 初遭遇前の台詞からノルマ説明を外して二重提示を防ぐ | 改修済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `30cac3283f7f5a0ad064c6f201f6836bc08170de905ca0a0a1cd2262ef3a760a` | 2026-12-14 JST | 背景キューブを森林Quadへ置換し、正面と側面を拡張 | 改修済 |
+| `Assets/_Project/Graphics/G_Texture/Materials/Tree_Background_Unlit.mat` | `3787f0b400ec6aa61388b0304f22aca68fbd0fd246c5788f9c88bf8c38b02881` | 2026-12-14 JST | 背景Textureを照明の影響を受けず表示する専用Material | 追加済 |
+| `Assets/_Project/Graphics/G_Texture/Materials/Tree_Background_Unlit.mat.meta` | `ad6922810a2c72aa4e931f394e1bf18d7dc1420b23d72911acdf24da7fc8cfdb` | 2026-12-14 JST | 専用MaterialのUnity GUID | 追加済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `fcc95853646f6ee3eb54bda53cad06f2a5b89b69b21fad570e24c930cd26c42f` | 2026-12-14 JST | 初回夜の釣果を必要数に達するまで記録する | 改修済 |
+| `Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs` | `8ceadd9ea44537ce3e0fecf743043aa206a73f0da6283339765710a2e648e732` | 2026-12-14 JST | 初回練習ノルマの発行・進捗・期限回帰を追加 | 改修済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `363f3e33fa216469fe3bb14f036516e131815464e22329e528be88cd3337a79f` | 2026-12-14 JST | 帰還報告後の1回発行と、同夜再出発時の状態保持 | 改修済 |
+
+対象集合: 7ファイル、SHA-256 `26d6182e33677b20bfb1a2d3b4404c712d923ab8c171d18da478f1bb190db469`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -2398,6 +2416,7 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 | R-06 | 永続化の差 | GameDataの現行項目は音量・会話履歴で、新しい進行状態の復元を示すものではない | TBD-05を決め、SAVE-01とAC-10を確認する |
 | R-07 | 証拠の限界 | 既存資料にMCPが計画のみという古い記述と、接続確認済みという新しい状況資料がある | SRC-007と実接続で判断し、関連資料を次の更新時に整合させる |
 | R-08 | 検証の不足 | 全コード・全参照・Unity実行・性能・素材ライセンスは未監査 | 各改修の関連範囲を拡張し、必要な検証を追加する |
+| R-09 | 初回遭遇背景の実プレイ確認 | 9-2apでEditor固定カメラの修正後画像は確認したが、243°の左上と海向き180°の森林端が残る | タイトルから初回遭遇まで進め、回転中の背景境界が許容できるか実プレイで判定する |
 
 ### 9-4. 実測・仕様判断が必要な候補
 
@@ -2615,3 +2634,6 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 
 【売却後の釣り場出口制限追加後の文書QA】2026-12-14 JST、9-2aiの5ファイルの生バイトSHA-256と対象集合ハッシュを照合　Unity Play Modeで両出口の案内と通行制限、ラジオ会話後の解除と釣り場への移動を確認
 9-8より前の本文SHA-256: `05ae0fe1e3d35c6a4fd9689deb2651096171b3e51f898a5ae7e3448d0f4294c8`
+
+【初回チュートリアルのノルマ進行と遭遇背景変更後の文書QA】2026-12-14 JST、9-2apの7ファイルの生バイトSHA-256と対象集合ハッシュを照合　Markdown表の列数・9-2apの一意性・git diff --checkを確認　Unity Console error 0件　固定カメラ画像による確認は実Play Modeではなく、タイトルからの通し操作は未確認
+9-8より前の本文SHA-256: `d83f62662f7487eccdbbb9cff25b132e2749f4ac5a115e280629c0d01e00aa63`

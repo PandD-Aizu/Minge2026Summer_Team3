@@ -11,6 +11,8 @@ namespace Controller
         private readonly ClockController _clockController;
         private readonly Subject<TutorialStep> _stepChanged = new();
         private IDisposable _clockPause;
+        private int _nightFishingQuotaProgress;
+        private int _nightFishingQuotaTarget;
 
         public TutorialStep CurrentStep { get; private set; } = TutorialStep.TalkToRadioFirst;
         public Observable<TutorialStep> OnStepChanged => _stepChanged;
@@ -192,12 +194,26 @@ namespace Controller
 
             if (CurrentStep == TutorialStep.CatchNightFish)
             {
+                // 初回夜のノルマが発行されている間は、必要数に届くまで帰還を許可しない
+                if (_nightFishingQuotaTarget > 0 && _nightFishingQuotaProgress < _nightFishingQuotaTarget)
+                    return false;
+
                 _gameProgress.SetStoryFlag(StoryFlag.FirstNightFishingCompleted);
                 SetStep(TutorialStep.ReturnFromNightFishing);
                 return true;
             }
 
             return false;
+        }
+
+        /// <summary>発行中の初回夜ノルマの釣果数を釣りの帰還判定へ反映する</summary>
+        /// <param name="caught">ノルマに加算された現在の釣果数</param>
+        /// <param name="required">夜釣りの完了に必要な釣果数　0なら数量制限なし</param>
+        /// <example>QuotaPresenterが発行時と進捗更新時に呼ぶ</example>
+        public void SetNightFishingQuotaProgress(int caught, int required)
+        {
+            _nightFishingQuotaProgress = Math.Max(0, caught);
+            _nightFishingQuotaTarget = Math.Max(0, required);
         }
 
         /// <summary>集荷所への帰還を通知し、初回撤退は同じ夜を保ち、釣果帰還は時間を進める</summary>

@@ -165,7 +165,15 @@ namespace Quota
         {
             if (step == TutorialStep.GoNightFishing)
             {
-                ShowTutorialNightQuota();
+                if (_gameProgress.HasStoryFlag(StoryFlag.FirstNightEncounterReturned))
+                {
+                    // 遭遇の報告後に一度だけ発行し、同じ出発段階の再通知では進捗を保つ
+                    if (_currentQuota.Value == null || _issuedWeek != 0) ShowTutorialNightQuota();
+                }
+                else
+                {
+                    ClearTutorialNightQuota();
+                }
             }
             else if (step == TutorialStep.Completed && !_isGameOver && !_awaitingResult)
             {
@@ -177,8 +185,25 @@ namespace Quota
         /// <example>夜釣りへ出発する段階で呼ぶ</example>
         private void ShowTutorialNightQuota()
         {
+            if (!_gameProgress.HasStoryFlag(StoryFlag.FirstNightEncounterReturned)) return;
+
             // 夜に発行した練習ノルマの期限は、翌暦日の朝7時
             IssueQuota(0, 1, "明日の朝まで", !_gameProgress.IsRetryReturnPending);
+        }
+
+        /// <summary>遭遇報告前へ戻ったときに古い練習ノルマと進捗を消す</summary>
+        /// <example>保存点への復元後にGoNightFishingが通知されたときに呼ぶ</example>
+        private void ClearTutorialNightQuota()
+        {
+            if (_currentQuota.Value != null && _issuedWeek != 0) return;
+
+            _currentQuota.Value = null;
+            _quotaService.StartQuota(null);
+            _tutorialController.SetNightFishingQuotaProgress(0, 0);
+            _quotaView.Hide();
+            _isGameOver = false;
+            _awaitingResult = false;
+            _isJudged = false;
         }
 
 
@@ -239,6 +264,9 @@ namespace Quota
         private void AdvanceProgress(int progress)
         {
             if (_currentQuota.Value == null) return;
+
+            if (_issuedWeek == 0)
+                _tutorialController.SetNightFishingQuotaProgress(progress, _currentQuota.Value.QuotaAmount);
 
             _quotaView.SetProgress(progress, _currentQuota.Value.QuotaAmount);
         }
