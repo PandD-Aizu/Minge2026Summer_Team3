@@ -10855,33 +10855,9 @@ PrefabInstance:
       propertyPath: ruleManager
       value: 
       objectReference: {fileID: 1027214461}
-    - target: {fileID: 3433067508247834847, guid: 4feed204c7743a34bababf387099d2cc, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 1500
-      objectReference: {fileID: 0}
-    - target: {fileID: 3433067508247834847, guid: 4feed204c7743a34bababf387099d2cc, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 300
-      objectReference: {fileID: 0}
-    - target: {fileID: 3433067508247834847, guid: 4feed204c7743a34bababf387099d2cc, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: 55
-      objectReference: {fileID: 0}
-    - target: {fileID: 3433067508247834847, guid: 4feed204c7743a34bababf387099d2cc, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: 97
-      objectReference: {fileID: 0}
     - target: {fileID: 4864357771595003153, guid: 4feed204c7743a34bababf387099d2cc, type: 3}
       propertyPath: m_Name
       value: RuleCanvas
-      objectReference: {fileID: 0}
-    - target: {fileID: 5751216197418628932, guid: 4feed204c7743a34bababf387099d2cc, type: 3}
-      propertyPath: m_fontSize
-      value: 50
-      objectReference: {fileID: 0}
-    - target: {fileID: 5751216197418628932, guid: 4feed204c7743a34bababf387099d2cc, type: 3}
-      propertyPath: m_fontSizeBase
-      value: 50
       objectReference: {fileID: 0}
     - target: {fileID: 9219253780749734078, guid: 4feed204c7743a34bababf387099d2cc, type: 3}
       propertyPath: m_Pivot.x

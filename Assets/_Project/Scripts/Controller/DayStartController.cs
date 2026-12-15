@@ -14,6 +14,7 @@ namespace Controller
         private IDisposable _morningPause;
         private int _startedMorning = int.MinValue;
         private bool _disposed;
+        public event Action<int> MorningConfirmed;
 
         public int MorningId => (int)Math.Floor((_progress.GameSeconds.CurrentValue - 7d * 3600d) / 86400d);
         public bool NeedsMorningRadio => _startedMorning != MorningId;
@@ -77,6 +78,7 @@ namespace Controller
             if (_disposed || morningId != MorningId || !NeedsMorningRadio) return false;
             _startedMorning = morningId;
             UpdatePause();
+            MorningConfirmed?.Invoke(morningId);
             return true;
         }
 

@@ -11,6 +11,34 @@ using Object = UnityEngine.Object;
 /// <summary>独立した進行データでノルマの朝の期限と重複判定を検証する</summary>
 public static class QuotaDeadlineChecks
 {
+    /// <summary>初回遭遇前の未発行と、必要数まで夜釣りを続けられることを検証する</summary>
+    /// <returns>提示の重複・進捗初期化・早期帰還がない場合の結果</returns>
+    /// <example>修正前後にRunTutorialQuotaを実行する</example>
+    public static string RunTutorialQuota()
+    {
+        using var fixture = new Fixture(3);
+        fixture.StartNightDeparture();
+        Check(fixture.Presenter.CurrentQuota.Value == null, "遭遇前の出発時にノルマを提示した");
+        fixture.ReportFirstNightEncounter();
+        Check(fixture.Presenter.CurrentQuota.Value != null && fixture.Service.Progress == 0,
+            "遭遇の報告後にノルマを発行しない");
+        double deadline = fixture.Presenter.DeadlineSeconds;
+        fixture.Tutorial.NotifyEnteredFishingStage();
+        for (int count = 1; count <= 3; count++)
+        {
+            Check(fixture.Tutorial.CanStartFishing, "必要数を釣る前に釣りが禁止された");
+            fixture.Progress.RecordFishCaught(1001);
+            fixture.Tutorial.NotifyFishCaught();
+            Check(fixture.Service.Progress == count && fixture.Presenter.DeadlineSeconds == deadline,
+                "夜釣りの途中で進捗または期限をリセットした");
+            Check(fixture.Tutorial.CurrentStep == (count < 3
+                    ? TutorialStep.CatchNightFish : TutorialStep.ReturnFromNightFishing),
+                "夜釣りの帰還段階とノルマの必要数が一致しない");
+        }
+
+        return "PASS: 遭遇前のノルマなし、報告後に発行、1・2匹後も釣り継続、3匹で帰還、進捗と期限の保持";
+    }
+
     /// <summary>翌朝と週末の境界、達成と未達、未発行と破棄後を検証する</summary>
     /// <returns>すべての条件を満たした場合の結果文字列</returns>
     /// <example>Tools/Quota/Validate Morning Deadlineから実行する</example>
@@ -222,20 +250,21 @@ public static class QuotaDeadlineChecks
         public readonly List<QuotaResult> Results = new();
         public readonly QuotaPresenter Presenter;
         private readonly TutorialController _tutorial;
+        public TutorialController Tutorial => _tutorial;
         private readonly QuotaView _view;
         private readonly QuotaData[] _data;
         private readonly IDisposable _resultSubscription;
 
         /// <summary>保存済みデータを変更せず、検証用Presenterを初期化する</summary>
         /// <example>using var fixture = new Fixture()</example>
-        public Fixture()
+        public Fixture(int tutorialAmount = 1)
         {
             _tutorial = new TutorialController(Progress, new ClockController());
             _view = Object.Instantiate(AssetDatabase.LoadAssetAtPath<QuotaView>("Assets/_Project/Prefab/Canvas/QuotaCanvas.prefab"));
             // Edit Modeでも、Presentより先に表示参照を初期化する
             typeof(QuotaView).GetMethod("Awake", System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.NonPublic).Invoke(_view, null);
-            _data = new[] { CreateQuota(1), CreateQuota(2), CreateQuota(100000, QuotaData.QuotaType.EarnMoney),
+            _data = new[] { CreateQuota(tutorialAmount), CreateQuota(2), CreateQuota(100000, QuotaData.QuotaType.EarnMoney),
                 CreateQuota(100, QuotaData.QuotaType.CatchFish), CreateQuota(1, QuotaData.QuotaType.CatchSpecialFish) };
             Exchange = new ExchangePoint.ExchangePointService(Inventory,
                 AssetDatabase.LoadAssetAtPath<_Project.Scripts.Data.Item.ItemCatalog>("Assets/_Project/SO/Item/ItemCatalog.asset"));
@@ -249,6 +278,14 @@ public static class QuotaDeadlineChecks
         /// <example>翌朝判定の検証前に呼ぶ</example>
         public void StartNightQuota()
         {
+            StartNightDeparture();
+            ReportFirstNightEncounter();
+        }
+
+        /// <summary>ノルマを発行せずに初回夜へ出発する</summary>
+        /// <example>遭遇報告前に画面へノルマが出ないことを確認する</example>
+        public void StartNightDeparture()
+        {
             _tutorial.NotifyRadioInteracted();
             _tutorial.NotifyFishCaught();
             _tutorial.NotifyReturnedToCollection();
@@ -257,15 +294,21 @@ public static class QuotaDeadlineChecks
             _tutorial.NotifyRadioInteracted();
         }
 
+        /// <summary>初回遭遇から集荷所への報告を経て再出発できる段階へ進める</summary>
+        /// <example>練習ノルマを検証するときにStartNightDeparture後に呼ぶ</example>
+        public void ReportFirstNightEncounter()
+        {
+            _tutorial.NotifyEnteredFishingStage();
+            _tutorial.NotifyFirstNightEncounter();
+            _tutorial.NotifyReturnedToCollection();
+            _tutorial.NotifyRadioInteracted();
+        }
+
         /// <summary>練習ノルマを達成して本編1週目のノルマ発行まで進める</summary>
         /// <example>週の境界の検証前に呼ぶ</example>
         public void StartMainQuota()
         {
             StartNightQuota();
-            _tutorial.NotifyEnteredFishingStage();
-            _tutorial.NotifyFirstNightEncounter();
-            _tutorial.NotifyReturnedToCollection();
-            _tutorial.NotifyRadioInteracted();
             _tutorial.NotifyEnteredFishingStage();
             Progress.RecordFishCaught(1);
             _tutorial.NotifyFishCaught();

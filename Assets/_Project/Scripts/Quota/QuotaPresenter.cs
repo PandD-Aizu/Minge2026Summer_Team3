@@ -4,6 +4,7 @@ using VContainer.Unity;
 using Controller;
 using R3;
 using UnityEngine;
+using SaveSettings;
 
 namespace Quota
 {
@@ -15,6 +16,7 @@ namespace Quota
         public int Target { get; }
         public bool Succeeded => Current >= Target;
         public bool IsFinalWeek { get; }
+        public int Week { get; }
 
         /// <summary>判定時点の目標と数量を保持する</summary>
         /// <param name="goal">達成目標の説明</param>
@@ -22,12 +24,13 @@ namespace Quota
         /// <param name="target">目標数量</param>
         /// <param name="isFinalWeek">本編4週目の期限判定ならtrue　練習や途中週はfalse</param>
         /// <example>期限判定から結果UIへ通知する</example>
-        public QuotaResult(string goal, int current, int target, bool isFinalWeek = false)
+        public QuotaResult(string goal, int current, int target, bool isFinalWeek = false, int week = -1)
         {
             Goal = goal;
             Current = current;
             Target = target;
             IsFinalWeek = isFinalWeek;
+            Week = week;
         }
     }
 
@@ -39,6 +42,7 @@ namespace Quota
         private readonly QuotaData[] _quotaData;
         private readonly GameProgress _gameProgress;
         private readonly ExchangePoint.ExchangePointService _exchangePoint;
+        private readonly GameSaveCoordinator _gameSave;
 
         private ReactiveProperty<QuotaData> _currentQuota = new(null);
         public ReactiveProperty<QuotaData> CurrentQuota => _currentQuota;
@@ -68,8 +72,8 @@ namespace Quota
         /// <param name="exchangePoint">売却成功時の収入の通知元</param>
         /// <example>RootのEntryPointとして生成する</example>
         public QuotaPresenter(TutorialController tutorialController, QuotaView quotaView, QuotaService quotaService,
-            QuotaData[]  quotaData,
-            GameProgress gameProgress, ExchangePoint.ExchangePointService exchangePoint)
+            QuotaData[] quotaData, GameProgress gameProgress, ExchangePoint.ExchangePointService exchangePoint,
+            GameSaveCoordinator gameSave = null)
         {
             _tutorialController = tutorialController;
             _quotaView = quotaView;
@@ -77,6 +81,7 @@ namespace Quota
             _quotaService = quotaService;
             _gameProgress = gameProgress;
             _exchangePoint = exchangePoint;
+            _gameSave = gameSave;
         }
 
         /// <summary>チュートリアル段階と時計と釣果を購読し、朝の期限を監視する</summary>
@@ -89,14 +94,52 @@ namespace Quota
 
             // 0時の週変更では進捗を消さず、朝7時の期限まで保持する
             _gameTimeSubscription = _gameProgress.GameSeconds.Subscribe(CheckMorningDeadline);
-            OnTutorialStepChanged(_tutorialController.CurrentStep);
-
             // ノルマの進捗の更新
             _quotaProgressSubscription = _quotaService.OnProgressChanged.Subscribe(AdvanceProgress);
 
             // 魚を釣ったとき
             _fishCaughtSubscription = _gameProgress.OnFishCaught.Subscribe(CheckQuotaFishCaught);
             _exchangePoint.MoneyEarned += CheckQuotaMoneyEarned;
+            if (_gameSave != null) _gameSave.SessionReset += ResetForNewGame;
+            if (!RestoreQuotaFromSave()) OnTutorialStepChanged(_tutorialController.CurrentStep);
+        }
+
+        /// <summary>保存済みノルマを二度目の発表なしで画面へ戻す</summary>
+        /// <returns>週、期限、進捗の復元に成功した場合はtrue</returns>
+        /// <example>起動時、または週初めへの復元後に呼ぶ</example>
+        public bool RestoreQuotaFromSave()
+        {
+            if (_gameSave == null
+                || !_gameSave.TryGetRestoredQuota(out int week, out int progress, out float deadline)
+                || week < 0 || week >= _quotaData.Length || _quotaData[week] == null)
+                return false;
+
+            _isGameOver = false;
+            _awaitingResult = false;
+            _isJudged = false;
+            _issuedWeek = week;
+            _deadlineSeconds = deadline;
+            _currentQuota.Value = _quotaData[week];
+            _quotaService.StartQuota(_currentQuota.Value);
+            if (!_quotaService.TryRestoreProgress(_currentQuota.Value, progress)) return false;
+            _quotaView.SetProgress(progress, _currentQuota.Value.QuotaAmount);
+            _quotaView.Present(_currentQuota.Value.QuotaExplain,
+                week == 0 ? "明日の朝まで" : "一週間後の朝まで", false);
+            return true;
+        }
+
+        /// <summary>会話履歴を残したまま新規開始のノルマを初期化する</summary>
+        /// <example>GameSaveCoordinator.SessionResetから呼ばれる</example>
+        private void ResetForNewGame()
+        {
+            _currentQuota.Value = null;
+            _quotaService.StartQuota(null);
+            _quotaView.Hide();
+            _issuedWeek = -1;
+            _deadlineSeconds = 0;
+            _isGameOver = false;
+            _awaitingResult = false;
+            _isJudged = false;
         }
 
         /// <summary>発行中かつ判定前のノルマへ、売却に成功した収入を渡す</summary>
@@ -138,7 +181,7 @@ namespace Quota
             _quotaView.Hide();
             _results.OnNext(new QuotaResult(_currentQuota.Value.QuotaExplain,
                 _quotaService.Progress, _currentQuota.Value.QuotaAmount,
-                _tutorialController.IsCompleted && _issuedWeek == 4));
+                _tutorialController.IsCompleted && _issuedWeek == 4, _issuedWeek));
         }
 
         /// <summary>結果を確認した後、達成していれば次の本編ノルマを発行する</summary>
@@ -153,6 +196,7 @@ namespace Quota
             {
                 _currentQuota.Value = null;
                 _quotaView.Hide();
+                _gameSave?.UpdateQuotaState(-1, 0, false);
                 return;
             }
 
@@ -165,7 +209,15 @@ namespace Quota
         {
             if (step == TutorialStep.GoNightFishing)
             {
-                ShowTutorialNightQuota();
+                if (_gameProgress.HasStoryFlag(StoryFlag.FirstNightEncounterReturned))
+                {
+                    // 遭遇の報告後に一度だけ発行し、同じ出発段階の再通知では進捗を保つ
+                    if (_currentQuota.Value == null || _issuedWeek != 0) ShowTutorialNightQuota();
+                }
+                else
+                {
+                    ClearTutorialNightQuota();
+                }
             }
             else if (step == TutorialStep.Completed && !_isGameOver && !_awaitingResult)
             {
@@ -177,8 +229,26 @@ namespace Quota
         /// <example>夜釣りへ出発する段階で呼ぶ</example>
         private void ShowTutorialNightQuota()
         {
+            if (!_gameProgress.HasStoryFlag(StoryFlag.FirstNightEncounterReturned)) return;
+
             // 夜に発行した練習ノルマの期限は、翌暦日の朝7時
             IssueQuota(0, 1, "明日の朝まで", !_gameProgress.IsRetryReturnPending);
+        }
+
+        /// <summary>遭遇報告前へ戻ったときに古い練習ノルマと進捗を消す</summary>
+        /// <example>保存点への復元後にGoNightFishingが通知されたときに呼ぶ</example>
+        private void ClearTutorialNightQuota()
+        {
+            if (_currentQuota.Value != null && _issuedWeek != 0) return;
+
+            _currentQuota.Value = null;
+            _quotaService.StartQuota(null);
+            _tutorialController.SetNightFishingQuotaProgress(0, 0);
+            _quotaView.Hide();
+            _isGameOver = false;
+            _awaitingResult = false;
+            _isJudged = false;
+            _gameSave?.UpdateQuotaState(-1, 0, false);
         }
 
 
@@ -193,6 +263,7 @@ namespace Quota
             {
                 _currentQuota.Value = null;
                 _quotaView.Hide();
+                _gameSave?.UpdateQuotaState(-1, 0, false);
                 return;
             }
 
@@ -218,6 +289,9 @@ namespace Quota
             _quotaView.SetProgress(0,_currentQuota.Value.QuotaAmount);
             _quotaView.Present($"{_currentQuota.Value.QuotaExplain}", $"{explanation}", announce);
             _isJudged = false;
+            _gameSave?.UpdateQuotaState(week, _deadlineSeconds, true);
+            if (week > 0 && _gameSave != null && !_gameSave.CaptureWeekStart())
+                Debug.LogError($"{week}週目の再挑戦点を保存できない");
         }
 
         /// <summary>現在の暦日を基準に、指定日数後の朝7時を期限に設定する</summary>
@@ -240,7 +314,11 @@ namespace Quota
         {
             if (_currentQuota.Value == null) return;
 
+            if (_issuedWeek == 0)
+                _tutorialController.SetNightFishingQuotaProgress(progress, _currentQuota.Value.QuotaAmount);
+
             _quotaView.SetProgress(progress, _currentQuota.Value.QuotaAmount);
+            _gameSave?.UpdateQuotaState(_issuedWeek, _deadlineSeconds, true);
         }
 
 
@@ -255,6 +333,7 @@ namespace Quota
             _results.Dispose();
             _fishCaughtSubscription?.Dispose();
             _exchangePoint.MoneyEarned -= CheckQuotaMoneyEarned;
+            if (_gameSave != null) _gameSave.SessionReset -= ResetForNewGame;
         }
 
     }

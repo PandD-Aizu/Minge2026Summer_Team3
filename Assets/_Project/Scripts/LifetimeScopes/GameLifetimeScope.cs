@@ -55,8 +55,11 @@ namespace LifetimeScopes
             {
                 builder.RegisterComponentInNewPrefab(_quotaPrefab, Lifetime.Singleton).UnderTransform(transform);
                 builder.RegisterInstance(_quotaData);
-                builder.RegisterEntryPoint<Quota.QuotaPresenter>().AsSelf();
                 builder.Register<QuotaService>(Lifetime.Singleton);
+                builder.RegisterEntryPoint<GameSaveCoordinator>().AsSelf();
+                builder.RegisterEntryPoint<Quota.QuotaPresenter>().AsSelf();
+                builder.Register<WeeklyRetryController>(Lifetime.Singleton)
+                    .WithParameter(typeof(SceneReference), (object)_tutorialRetryScene);
                 if (_quotaResultPrefab != null)
                 {
                     builder.RegisterComponentInNewPrefab(_quotaResultPrefab, Lifetime.Singleton).UnderTransform(transform);

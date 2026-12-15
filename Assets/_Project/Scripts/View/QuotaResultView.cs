@@ -50,6 +50,7 @@ namespace Quota
         private bool _glitchActive;
         private bool _gameOver;
         private TutorialRetryController _retry;
+        private WeeklyRetryController _weeklyRetry;
         private float _gameOverElapsed;
         private bool _retrying;
         private bool _retryFailed;
@@ -66,17 +67,20 @@ namespace Quota
         /// <param name="menu">ほかのメニューとの排他制御</param>
         /// <param name="actions">シーン間で共有する入力マップ</param>
         /// <param name="se">既存のDialogue送りの決定音</param>
-        /// <param name="retry">夜釣り開始時の状態への巻き戻しと再読み込み</param>
+        /// <param name="retry">練習ノルマ失敗後の夜釣り開始状態への巻き戻し</param>
+        /// <param name="weeklyRetry">本編ノルマ失敗後の週初め状態への巻き戻し</param>
         /// <example>Rootの結果Canvasを生成したときにVContainerが注入する</example>
         [Inject]
         public void Construct(QuotaPresenter quota, ClockController clock,
-            Input.MenuInputService menu, PlayerInputAction actions, FMODSEService se, TutorialRetryController retry)
+            Input.MenuInputService menu, PlayerInputAction actions, FMODSEService se,
+            TutorialRetryController retry, WeeklyRetryController weeklyRetry)
         {
             _quota = quota;
             _clock = clock;
             _menu = menu;
             _actions = actions;
             _retry = retry;
+            _weeklyRetry = weeklyRetry;
 
             // シーン会話と分け、釣り場や時間停止中でも同じDialogueを使う
             _dialogue = new DialogueService();
@@ -203,7 +207,9 @@ namespace Quota
             bool restarted = false;
             try
             {
-                restarted = await _retry.RestartAsync();
+                restarted = _pendingResult.Week > 0
+                    ? await _weeklyRetry.RestartAsync()
+                    : await _retry.RestartAsync();
             }
             catch (Exception exception)
             {
@@ -229,7 +235,8 @@ namespace Quota
             _status.color = new Color(0.58f, 0.16f, 0.1f);
             _details.text = "もう一度確認してネ";
             _resultWindow.SetActive(true);
-            Debug.LogWarning(_retry.LastError ?? "夜釣りの再開に失敗した");
+            string retryError = _pendingResult.Week > 0 ? _weeklyRetry.LastError : _retry.LastError;
+            Debug.LogWarning(retryError ?? "ノルマ失敗後の再開に失敗した");
         }
 
         /// <summary>失敗時の最後の台詞だけ、停止中も文字ごとの位置・形・色を乱す</summary>
