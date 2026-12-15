@@ -16,6 +16,11 @@ namespace PauseMenu
         [SerializeField] private GameObject _canvas;
         [SerializeField] private GameObject _panel;
 
+        [Header("保存")]
+        [SerializeField] private Button _saveButton;
+        private TMP_Text _saveButtonLabel;
+        private string _defaultSaveLabel;
+
         [Header("音量調節")]
         [SerializeField] private Button _audioUpButton;
         [SerializeField] private Button _audioDownButton;
@@ -38,6 +43,7 @@ namespace PauseMenu
         public bool IsConfigured =>
             _canvas != null &&
             _panel != null &&
+            _saveButton != null &&
             _audioUpButton != null &&
             _audioDownButton != null &&
             _audioValue != null &&
@@ -50,6 +56,7 @@ namespace PauseMenu
             _titleCancelButton != null;
 
         public SceneReference TitleScene => _titleScene;
+        public Observable<Unit> OnSaveClicked => _saveButton.OnClickAsObservable();
         public Observable<Unit> OnAudioUpClicked =>
             _audioUpButton.OnClickAsObservable();
 
@@ -77,6 +84,8 @@ namespace PauseMenu
         public void Show()
         {
             _canvas.SetActive(true);
+
+            if (_saveButtonLabel != null) _saveButtonLabel.text = _defaultSaveLabel;
 
             _panel.SetActive(true);
             _guideCanvas.SetActive(false);
@@ -126,11 +135,29 @@ namespace PauseMenu
             _audioDownButton.interactable = interactable;
         }
 
+        /// <summary>保存ボタンへ成功または失敗を短く表示する</summary>
+        /// <param name="saved">ゲーム状態を保存できた場合はtrue</param>
+        /// <example>ポーズ中の保存処理が終わったときに呼ぶ</example>
+        public void SetSaveResult(bool saved)
+        {
+            if (_saveButtonLabel != null) _saveButtonLabel.text = saved ? "保存しました" : "保存に失敗しました";
+        }
+
+        /// <summary>保存ボタンの子にあるラベルを取得する</summary>
+        /// <example>PauseMenuCanvasの生成時にUnityが呼ぶ</example>
+        private void Awake()
+        {
+            if (_saveButton == null) return;
+            _saveButtonLabel = _saveButton.GetComponentInChildren<TMP_Text>(true);
+            _defaultSaveLabel = _saveButtonLabel != null ? _saveButtonLabel.text : string.Empty;
+        }
+
         /// <summary>シーン遷移中などに全ボタンの操作を制限する</summary>
         public void SetInteractable(bool interactable)
         {
             _audioUpButton.interactable = interactable;
             _audioDownButton.interactable = interactable;
+            _saveButton.interactable = interactable;
             _guideOpenButton.interactable = interactable;
             _titleOpenButton.interactable = interactable;
             _guideBackButton.interactable = interactable;

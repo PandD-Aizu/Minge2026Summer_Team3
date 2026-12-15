@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using SaveSettings;
 using R3;
 
 namespace _Project.Scripts.Core
@@ -102,6 +103,80 @@ namespace _Project.Scripts.Core
             storyFlags.CopyTo(flags);
             return new Snapshot(_gameSeconds.Value, _mainGameStartDay.Value, flags,
                 LastCaughtFishId, _captureReturnPending);
+        }
+
+        /// <summary>時計、本編開始日、事実フラグ、最後の釣果を保存形式へ写す</summary>
+        /// <returns>ロード後も使える進行データ</returns>
+        /// <example>朝の自動保存やポーズ中の手動保存から呼ぶ</example>
+        public GameProgressSaveData CapturePersistentData()
+        {
+            var data = new GameProgressSaveData
+            {
+                gameSeconds = _gameSeconds.Value,
+                hasMainStartDay = _mainGameStartDay.Value.HasValue,
+                mainStartDay = _mainGameStartDay.Value.GetValueOrDefault(),
+                lastCaughtFishId = LastCaughtFishId.GetValueOrDefault(-1),
+                captureReturnPending = _captureReturnPending
+            };
+            foreach (var flag in storyFlags) data.storyFlags.Add((int)flag);
+            return data;
+        }
+
+        /// <summary>保存済み時計と本編進行を検証してから一括復元する</summary>
+        /// <param name="data">CapturePersistentDataで作成した値</param>
+        /// <param name="error">無効な値があれば理由</param>
+        /// <returns>復元できた場合はtrue</returns>
+        /// <example>続きから開始するときに呼ぶ</example>
+        public bool TryRestorePersistentData(GameProgressSaveData data, out string error)
+        {
+            error = "保存された進行データが無効";
+            if (!IsValidPersistentData(data)) return false;
+
+            var flags = new HashSet<StoryFlag>();
+            foreach (int value in data.storyFlags)
+            {
+                if (!Enum.IsDefined(typeof(StoryFlag), value) || value == (int)StoryFlag.None
+                    || !flags.Add((StoryFlag)value))
+                    return false;
+            }
+
+            RestoreSnapshot(new Snapshot(data.gameSeconds,
+                data.hasMainStartDay ? data.mainStartDay : (int?)null,
+                new List<StoryFlag>(flags).ToArray(),
+                data.lastCaughtFishId >= 0 ? data.lastCaughtFishId : (int?)null,
+                data.captureReturnPending));
+            error = null;
+            return true;
+        }
+
+        /// <summary>進行保存の数値とフラグが復元可能か、副作用なしで検査する</summary>
+        /// <param name="data">検査する進行状態</param>
+        /// <returns>値が有効ならtrue</returns>
+        /// <example>複数状態を反映する前の事前検証で呼ぶ</example>
+        public static bool IsValidPersistentData(GameProgressSaveData data)
+        {
+            if (data == null || float.IsNaN(data.gameSeconds) || float.IsInfinity(data.gameSeconds)
+                || data.gameSeconds < 0f || data.gameSeconds > ((double)int.MaxValue - 1) * SecondsPerDay
+                || data.storyFlags == null || data.lastCaughtFishId < -1)
+                return false;
+            if (data.hasMainStartDay && (data.mainStartDay < 0
+                || data.mainStartDay > Math.Floor(data.gameSeconds / SecondsPerDay)))
+                return false;
+
+            var flags = new HashSet<StoryFlag>();
+            foreach (int value in data.storyFlags)
+                if (!Enum.IsDefined(typeof(StoryFlag), value) || value == (int)StoryFlag.None
+                    || !flags.Add((StoryFlag)value))
+                    return false;
+            return true;
+        }
+
+        /// <summary>新しいゲームの時計と本編フラグを初期状態へ戻す</summary>
+        /// <example>タイトルから新規開始するときに呼ぶ</example>
+        public void ResetForNewGame()
+        {
+            RestoreSnapshot(new Snapshot(7f * SecondsPerHour, null,
+                Array.Empty<StoryFlag>(), null, false));
         }
 
         /// <summary>再挑戦の保存点へ時計と進行を戻し、照明などへ時間帯を通知する</summary>

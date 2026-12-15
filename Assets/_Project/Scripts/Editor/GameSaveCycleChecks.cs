@@ -1,0 +1,308 @@
+using System;
+using System.IO;
+using _Project.Scripts.Core;
+using Cysharp.Threading.Tasks;
+using Controller;
+using InventoryData;
+using Quota;
+using R3;
+using SaveSettings;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+/// <summary>独立した一時セーブで手動保存、朝夜の自動保存、週進行と失敗復帰を検証する</summary>
+public static class GameSaveCycleChecks
+{
+    /// <summary>保存の復元、夜と朝の自動保存、週末の達成と週初めへの復帰を検証する</summary>
+    /// <returns>全検査に成功した場合の結果文字列</returns>
+    /// <example>Tools/Save/Validate Game Save Cycleから実行する</example>
+    [MenuItem("Tools/Save/Validate Game Save Cycle")]
+    public static string Run()
+    {
+        RunManualSaveAndRestore();
+        RunMorningAndNightAutosave();
+        RunWeeklyAdvanceAndRetry();
+        RunNewGameReset();
+        return "PASS: 手動保存と再起動復元、朝・夜の自動保存、週達成と未達復帰、新規開始時の状態初期化";
+    }
+
+    /// <summary>時計、チュートリアル、所持品、強化、ノルマを保存して新規サービスへ復元する</summary>
+    private static void RunManualSaveAndRestore()
+    {
+        using var source = new Fixture();
+        source.Progress.BeginMainGame();
+        source.Progress.AdvanceGameTimeByHours(2);
+        source.RestoreEconomy(7500, 4, 3);
+        source.SetTutorialStep(TutorialStep.Completed);
+        source.Quota.StartQuota(source.Quotas[1]);
+        Check(source.Quota.TryRestoreProgress(source.Quotas[1], 1), "試験ノルマの進捗を設定できない");
+        const float deadline = 500000f;
+        source.Coordinator.UpdateQuotaState(1, deadline, true);
+        Check(source.Coordinator.SaveManual(), "ポーズ相当の手動保存に失敗した");
+        source.Inventory.Add(1001, 2);
+
+        using var restored = new Fixture(source.SavePath, false);
+        Check(Mathf.Approximately(restored.Progress.GameSeconds.CurrentValue, source.Progress.GameSeconds.CurrentValue),
+            "続きからの時計を復元できない");
+        Check(restored.Tutorial.CurrentStep == TutorialStep.Completed, "チュートリアル段階を復元できない");
+        Check(restored.Inventory.Balance == 7500 && restored.Inventory.Items[1001] == 6
+            && restored.Inventory.GetUpgradeLevel(1) == 3, "所持品、残高、強化を復元できない");
+        Check(restored.Save.LoadSaveData().gameplay.economy.ownedItems[0].count == 6,
+            "セーブ後の取引でゲーム進行内の経済状態が古くなった");
+        Check(restored.Coordinator.TryGetRestoredQuota(out int week, out int progress, out float restoredDeadline)
+            && week == 1 && progress == 1 && Mathf.Approximately(restoredDeadline, deadline),
+            "ノルマの週、進捗、期限を復元できない");
+
+        var data = restored.Save.LoadSaveData();
+        Check(Mathf.Approximately(data.audioSettings.masterVolume, .4f)
+            && data.shownDialogueIds.Contains("save-cycle-history"), "既存音量または会話履歴を保持できない");
+    }
+
+    /// <summary>朝の確認完了と19時の夜切り替わりで独立セーブへ自動保存する</summary>
+    private static void RunMorningAndNightAutosave()
+    {
+        using var fixture = new Fixture();
+        var initialSave = fixture.Save.LoadSaveData();
+        Check(initialSave != null && !initialSave.hasGameplay && !fixture.Coordinator.HasPlayableSave
+            && !fixture.Coordinator.HasWeekStartCheckpoint
+            && Mathf.Approximately(fixture.Progress.CapturePersistentData().gameSeconds, 7f * 3600f),
+            "新規ゲームで未保存の時計や週初めを保存済みと誤認した");
+        int morning = fixture.DayStart.MorningId;
+        Check(fixture.DayStart.TryStartDay(morning), "朝の確認を完了できない");
+        var afterMorning = fixture.Save.LoadSaveData()?.gameplay;
+        Check(afterMorning != null && afterMorning.confirmedMorning == morning,
+            "朝の確認完了時に自動保存されない");
+
+        fixture.Progress.AdvanceToTimeOfDay(TimeOfDay.Night);
+        var afterNight = fixture.Save.LoadSaveData()?.gameplay;
+        Check(afterNight != null && Mathf.Approximately(afterNight.progress.gameSeconds,
+            fixture.Progress.GameSeconds.CurrentValue), $"夜への切り替わりで自動保存されない: "
+                + $"saved={afterNight?.progress?.gameSeconds}, current={fixture.Progress.GameSeconds.CurrentValue}, "
+                + $"period={fixture.Progress.CurrentTimeOfDay}");
+    }
+
+    /// <summary>期限達成後に次週を発行し、次週失敗後に発行時の状態へ保存・復帰する</summary>
+    private static void RunWeeklyAdvanceAndRetry()
+    {
+        using var fixture = new Fixture(withPresenter: true);
+        fixture.Progress.BeginMainGame();
+        fixture.SetTutorialStep(TutorialStep.Completed);
+        fixture.RestoreEconomy(7500, 4, 3);
+        fixture.Presenter.Initialize();
+
+        Check(fixture.Presenter.CurrentQuota.Value == fixture.Quotas[1], "本編1週目のノルマが発行されない");
+        fixture.Progress.RecordFishCaught(1001);
+        fixture.Progress.RecordFishCaught(1001);
+        fixture.Progress.AdvanceGameTimeSeconds((float)(fixture.Presenter.DeadlineSeconds
+            - fixture.Progress.GameSeconds.CurrentValue));
+        Check(fixture.Results.Count == 1 && fixture.Results[0].Succeeded,
+            "目標達成時の週末判定に成功しない");
+        fixture.Presenter.AcknowledgeResult();
+        Check(fixture.Presenter.CurrentQuota.Value == fixture.Quotas[2]
+            && fixture.Progress.CurrentWeek.CurrentValue == 2 && fixture.Quota.Progress == 0,
+            "達成確認後に次週へ進まない");
+
+        float weekStartSeconds = fixture.Progress.GameSeconds.CurrentValue;
+        fixture.RestoreEconomy(12000, 6, 2);
+        fixture.Progress.AdvanceGameTimeByHours(2);
+        fixture.Progress.AdvanceGameTimeSeconds((float)(fixture.Presenter.DeadlineSeconds
+            - fixture.Progress.GameSeconds.CurrentValue));
+        Check(fixture.Results.Count == 2 && !fixture.Results[1].Succeeded,
+            "未達の週末判定に失敗しない");
+
+        var retry = new WeeklyRetryController(fixture.Coordinator, fixture.Presenter,
+            () => UniTask.FromResult(true));
+        Check(retry.RestartAsync().GetAwaiter().GetResult(),
+            "週初めへの復帰に失敗した: " + retry.LastError);
+        Check(Mathf.Approximately(fixture.Progress.GameSeconds.CurrentValue, weekStartSeconds)
+            && fixture.Progress.CurrentWeek.CurrentValue == 2 && fixture.Quota.Progress == 0,
+            "失敗後に週初めの日付とノルマ進捗へ戻らない");
+        Check(fixture.Inventory.Balance == 7500 && fixture.Inventory.Items[1001] == 4
+            && fixture.Inventory.GetUpgradeLevel(1) == 3,
+            "失敗後に週初めの経済状態へ戻らない");
+        var persisted = fixture.Save.LoadSaveData();
+        Check(Mathf.Approximately(persisted.gameplay.progress.gameSeconds, weekStartSeconds)
+            && persisted.gameplay.quotaWeek == 2 && persisted.gameplay.quotaProgress == 0,
+            "復元した週初めの状態がディスクへ確定されない");
+    }
+
+    /// <summary>新規開始で進行・週初め・経済・一時効果を消し音量と会話履歴を保つ</summary>
+    private static void RunNewGameReset()
+    {
+        using var fixture = new Fixture();
+        fixture.Inventory.Add(ConsumableEffects.PotionId);
+        fixture.Inventory.Add(ConsumableEffects.TorchId);
+        fixture.Quota.StartQuota(fixture.Quotas[1]);
+        Check(fixture.Quota.TryRestoreProgress(fixture.Quotas[1], 1), "週初め確認用のノルマを設定できない");
+        fixture.Coordinator.UpdateQuotaState(1, 500000f, true);
+        Check(fixture.Coordinator.CaptureWeekStart(), "新規開始前の週初め保存点を作れない");
+        Check(fixture.Effects.TryUse(ConsumableEffects.PotionId)
+            && fixture.Effects.TryUse(ConsumableEffects.TorchId), "試験用の消耗品効果を開始できない");
+        Check(fixture.Effects.Cloaked && fixture.Effects.TorchLit, "新規開始前の効果状態が有効にならない");
+        Check(fixture.Coordinator.SaveManual() && fixture.Coordinator.BeginNewGame(), "新規開始の状態リセットに失敗した");
+
+        var data = fixture.Save.LoadSaveData();
+        Check(!fixture.Coordinator.HasPlayableSave && !fixture.Coordinator.HasWeekStartCheckpoint
+            && !data.hasGameplay && !data.hasWeekStart && fixture.Quota.CurrentQuota == null,
+            "新規開始で古い進行または週初めが残った");
+        Check(!fixture.Effects.Cloaked && !fixture.Effects.TorchLit
+            && fixture.Inventory.Balance == 100 && fixture.Inventory.GetCount(1001) == 0,
+            "新規開始で消耗品効果・所持品・残高が初期化されない");
+        Check(Mathf.Approximately(data.audioSettings.masterVolume, .4f)
+            && data.shownDialogueIds.Contains("save-cycle-history"), "新規開始で音量または会話履歴を失った");
+    }
+
+    /// <summary>テスト条件に合わせた有効な経済状態をメモリ上へ適用する</summary>
+    /// <param name="fixture">操作する一時ゲーム状態</param>
+    /// <param name="balance">所持金</param>
+    /// <param name="fishCount">魚ID 1001の数</param>
+    /// <param name="upgradeLevel">強化ID 1の段階</param>
+    private static void RestoreEconomy(Fixture fixture, int balance, int fishCount, int upgradeLevel)
+    {
+        var economy = new EconomySnapshotData { balance = balance };
+        if (fishCount > 0) economy.ownedItems.Add(new OwnedItemData { itemId = 1001, count = fishCount });
+        if (upgradeLevel > 0) economy.upgradeLevels.Add(new UpgradeLevelData { upgradeId = 1, level = upgradeLevel });
+        Check(fixture.Inventory.TryRestorePersistentData(economy, out string error), "経済状態を試験値へ変更できない: " + error);
+    }
+
+    /// <summary>試験状態へチュートリアル段階を通知なしで適用する</summary>
+    /// <param name="fixture">操作する一時ゲーム状態</param>
+    /// <param name="step">設定するチュートリアル段階</param>
+    private static void SetTutorialStep(Fixture fixture, TutorialStep step)
+    {
+        var state = fixture.Tutorial.CapturePersistentData();
+        state.step = (int)step;
+        Check(fixture.Tutorial.TryRestorePersistentData(state, false, out string error),
+            "チュートリアル段階を試験値へ変更できない: " + error);
+    }
+
+    /// <summary>成立しなかった保存契約を検証失敗として通知する</summary>
+    /// <param name="condition">成立すべき条件</param>
+    /// <param name="message">失敗時の説明</param>
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    /// <summary>プレイヤーの保存先と分離したサービス、ノルマ、表示を作成して破棄する</summary>
+    private sealed class Fixture : IDisposable
+    {
+        public readonly string SavePath;
+        public readonly SaveService Save;
+        public readonly GameProgress Progress = new();
+        public readonly ClockController Clock = new();
+        public readonly TutorialController Tutorial;
+        public readonly DayStartController DayStart;
+        public readonly Inventory Inventory;
+        public readonly ConsumableEffects Effects;
+        public readonly QuotaService Quota = new();
+        public readonly QuotaData[] Quotas;
+        public readonly GameSaveCoordinator Coordinator;
+        public QuotaPresenter Presenter { get; private set; }
+        public readonly System.Collections.Generic.List<QuotaResult> Results = new();
+        private IDisposable _resultSubscription;
+        private QuotaView _view;
+        private bool _ownsSavePath;
+
+        /// <summary>既存一時セーブを作るか読み、ゲームサービスを初期化する</summary>
+        /// <param name="savePath">再起動復元で共有する一時ファイル、未指定なら新規</param>
+        /// <param name="ownsSavePath">trueなら終了時に試験ファイルを削除する</param>
+        /// <param name="withPresenter">週末UIと進行の統合検証を有効にする</param>
+        public Fixture(string savePath = null, bool ownsSavePath = true, bool withPresenter = false)
+        {
+            _ownsSavePath = ownsSavePath;
+            SavePath = savePath ?? System.IO.Path.Combine(
+                System.IO.Path.GetDirectoryName(Application.dataPath), "Temp", "GameSaveCycleChecks",
+                Guid.NewGuid().ToString("N") + ".json");
+            Save = new SaveService(SavePath);
+            if (savePath == null)
+            {
+                var seed = new GameData { hasEconomy = true, balance = 9000,
+                    audioSettings = new AudioSettingsData { masterVolume = .4f } };
+                seed.ownedItems.Add(new OwnedItemData { itemId = 1001, count = 2 });
+                seed.upgradeLevels.Add(new UpgradeLevelData { upgradeId = 1, level = 1 });
+                seed.shownDialogueIds.Add("save-cycle-history");
+                Check(Save.WriteSaveData(seed), "一時セーブを作れない");
+            }
+
+            Tutorial = new TutorialController(Progress, Clock);
+            DayStart = new DayStartController(Progress, Clock);
+            DayStart.Initialize();
+            Inventory = new Inventory(Save);
+            Effects = new ConsumableEffects(Progress, Inventory);
+            Quotas = new[]
+            {
+                CreateQuota(3, QuotaData.QuotaType.Tutorial),
+                CreateQuota(2, QuotaData.QuotaType.CatchFish),
+                CreateQuota(100000, QuotaData.QuotaType.EarnMoney),
+                CreateQuota(100, QuotaData.QuotaType.CatchFish),
+                CreateQuota(1, QuotaData.QuotaType.CatchSpecialFish)
+            };
+            Coordinator = new GameSaveCoordinator(Save, Progress, Tutorial, DayStart,
+                Inventory, Effects, Quota, Quotas);
+            Coordinator.Initialize();
+
+            if (withPresenter)
+            {
+                _view = Object.Instantiate(AssetDatabase.LoadAssetAtPath<QuotaView>(
+                    "Assets/_Project/Prefab/Canvas/QuotaCanvas.prefab"));
+                typeof(QuotaView).GetMethod("Awake", System.Reflection.BindingFlags.Instance
+                    | System.Reflection.BindingFlags.NonPublic).Invoke(_view, null);
+                var catalog = AssetDatabase.LoadAssetAtPath<_Project.Scripts.Data.Item.ItemCatalog>(
+                    "Assets/_Project/SO/Item/ItemCatalog.asset");
+                var exchange = new ExchangePoint.ExchangePointService(Inventory, catalog);
+                Presenter = new QuotaPresenter(Tutorial, _view, Quota, Quotas, Progress,
+                    exchange, Coordinator);
+                _resultSubscription = Presenter.Results.Subscribe(result => Results.Add(result));
+            }
+        }
+
+        /// <summary>テスト用の魚・金額・強化ノルマを一時ScriptableObjectで作る</summary>
+        /// <param name="amount">達成に必要な数値</param>
+        /// <param name="type">テストするノルマの種類</param>
+        /// <returns>保存しない検証用定義</returns>
+        private static QuotaData CreateQuota(int amount, QuotaData.QuotaType type)
+        {
+            var data = ScriptableObject.CreateInstance<QuotaData>();
+            var serialized = new SerializedObject(data);
+            serialized.FindProperty("_quotaAmount").intValue = amount;
+            serialized.FindProperty("_type").enumValueIndex = (int)type;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return data;
+        }
+
+        /// <summary>経済スナップショットをテストデータへ差し替える</summary>
+        /// <param name="balance">所持金</param>
+        /// <param name="fishCount">魚ID 1001の数</param>
+        /// <param name="upgradeLevel">強化ID 1の段階</param>
+        public void RestoreEconomy(int balance, int fishCount, int upgradeLevel)
+        {
+            GameSaveCycleChecks.RestoreEconomy(this, balance, fishCount, upgradeLevel);
+        }
+
+        /// <summary>チュートリアル段階を試験条件へ変更する</summary>
+        /// <param name="step">設定する段階</param>
+        public void SetTutorialStep(TutorialStep step)
+        {
+            GameSaveCycleChecks.SetTutorialStep(this, step);
+        }
+
+        /// <summary>週表示、購読、一時ScriptableObjectと所有ファイルを片付ける</summary>
+        public void Dispose()
+        {
+            Presenter?.Dispose();
+            _resultSubscription?.Dispose();
+            Coordinator.Dispose();
+            DayStart.Dispose();
+            Tutorial.Dispose();
+            Progress.Dispose();
+            if (_view != null) Object.DestroyImmediate(_view.gameObject);
+            foreach (var data in Quotas) Object.DestroyImmediate(data);
+            if (_ownsSavePath && File.Exists(SavePath)) File.Delete(SavePath);
+            if (_ownsSavePath)
+                foreach (var temporary in Directory.GetFiles(System.IO.Path.GetDirectoryName(SavePath),
+                    System.IO.Path.GetFileName(SavePath) + "*.tmp")) File.Delete(temporary);
+        }
+    }
+}

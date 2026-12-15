@@ -11,6 +11,7 @@ namespace Quota
         private int _progress;
         public int Progress => _progress;
         private QuotaData _currentQuota;
+        public QuotaData CurrentQuota => _currentQuota;
 
         /// <summary>今回の達成条件を設定して進捗をゼロに戻す</summary>
         /// <param name="quota">発行する週のノルマ設定</param>
@@ -19,6 +20,20 @@ namespace Quota
         {
             _currentQuota = quota;
             ResetProgress();
+        }
+
+        /// <summary>保存された目標と進捗を検査して再開する</summary>
+        /// <param name="quota">再開する週の設定</param>
+        /// <param name="progress">保存された進捗</param>
+        /// <returns>目標の範囲内ならtrue</returns>
+        /// <example>セーブからの再開時にStartQuota後に呼ぶ</example>
+        public bool TryRestoreProgress(QuotaData quota, int progress)
+        {
+            if (quota == null || progress < 0) return false;
+            _currentQuota = quota;
+            _progress = progress;
+            _onProgressChanged.OnNext(_progress);
+            return true;
         }
 
         /// <summary>魚の数または指定された魚を釣る目標にだけ釣果を加算する</summary>

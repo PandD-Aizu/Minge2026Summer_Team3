@@ -1,5 +1,6 @@
 using System;
 using _Project.Scripts.Core;
+using SaveSettings;
 using R3;
 
 namespace Controller
@@ -21,6 +22,65 @@ namespace Controller
         public bool IsFirstFishingPending => !_gameProgress.HasStoryFlag(StoryFlag.FirstFishingCompleted);
         public bool IsFirstCollectionAccessed { get; private set; }
         public RuleData SelectedFirstNightRule { get; private set; }
+
+        /// <summary>現在のチュートリアル段階と初回ノルマを保存形式へ写す</summary>
+        /// <returns>後から同じ案内段階へ戻せるデータ</returns>
+        /// <example>GameSaveCoordinatorが朝やポーズで保存する</example>
+        public TutorialSaveData CapturePersistentData() => new()
+        {
+            step = (int)CurrentStep,
+            firstCollectionAccessed = IsFirstCollectionAccessed,
+            nightFishingQuotaProgress = _nightFishingQuotaProgress,
+            nightFishingQuotaTarget = _nightFishingQuotaTarget
+        };
+
+        /// <summary>保存済みの案内段階とノルマ進捗を検証して復元する</summary>
+        /// <param name="data">CapturePersistentDataで作成した値</param>
+        /// <param name="notify">既存の表示へ段階変更を通知する場合はtrue</param>
+        /// <param name="error">無効な値があれば理由</param>
+        /// <returns>復元できた場合はtrue</returns>
+        /// <example>新規RootではnotifyをfalseにしてPresenterの初期化前に呼ぶ</example>
+        public bool TryRestorePersistentData(TutorialSaveData data, bool notify, out string error)
+        {
+            error = "保存されたチュートリアルデータが無効";
+            if (!IsValidPersistentData(data)) return false;
+
+            var previous = CurrentStep;
+            CurrentStep = (TutorialStep)data.step;
+            IsFirstCollectionAccessed = data.firstCollectionAccessed;
+            _nightFishingQuotaProgress = data.nightFishingQuotaProgress;
+            _nightFishingQuotaTarget = data.nightFishingQuotaTarget;
+            SelectedFirstNightRule = null;
+            UpdateClockPause();
+            if (notify && previous != CurrentStep) _stepChanged.OnNext(CurrentStep);
+            error = null;
+            return true;
+        }
+
+        /// <summary>保存された段階と初回ノルマが復元可能か、副作用なしで検査する</summary>
+        /// <param name="data">検査するチュートリアル状態</param>
+        /// <returns>値が有効ならtrue</returns>
+        /// <example>ゲーム状態全体を変更する前に呼ぶ</example>
+        public static bool IsValidPersistentData(TutorialSaveData data)
+        {
+            return data != null && Enum.IsDefined(typeof(TutorialStep), data.step)
+                && data.nightFishingQuotaProgress >= 0 && data.nightFishingQuotaTarget >= 0
+                && (data.nightFishingQuotaProgress <= data.nightFishingQuotaTarget
+                    || data.nightFishingQuotaTarget == 0);
+        }
+
+        /// <summary>新規開始用にチュートリアル段階と初回状態を戻す</summary>
+        /// <example>タイトルで新しいゲームを確定したときに呼ぶ</example>
+        public void ResetForNewGame()
+        {
+            CurrentStep = TutorialStep.TalkToRadioFirst;
+            IsFirstCollectionAccessed = false;
+            SelectedFirstNightRule = null;
+            _nightFishingQuotaProgress = 0;
+            _nightFishingQuotaTarget = 0;
+            UpdateClockPause();
+            _stepChanged.OnNext(CurrentStep);
+        }
 
         /// <summary>現在のチュートリアル段階で釣りを開始できるかを返す</summary>
         /// <returns>釣りを開始できる段階ならtrue</returns>

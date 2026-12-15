@@ -31,6 +31,7 @@ namespace Presentation
         private readonly FMODVCAService _vcaService;
         private readonly FMODAudioInitializer _initializer;
         private readonly SaveService _saveService;
+        private readonly GameSaveCoordinator _gameSave;
 
         private readonly CompositeDisposable _subscriptions = new();
 
@@ -57,7 +58,8 @@ namespace Presentation
             SceneLoadService sceneLoader,
             FMODVCAService vcaService,
             FMODAudioInitializer initializer,
-            SaveService saveService)
+            SaveService saveService,
+            GameSaveCoordinator gameSave = null)
         {
             _view = view;
             _playerInput = playerInput;
@@ -68,6 +70,7 @@ namespace Presentation
             _vcaService = vcaService;
             _initializer = initializer;
             _saveService = saveService;
+            _gameSave = gameSave;
         }
 
         /// <summary>
@@ -108,6 +111,11 @@ namespace Presentation
             // 音量を下げる
             _view.OnAudioDownClicked
                 .Subscribe(_ => ChangeMasterVolume(-VolumeStep))
+                .AddTo(_subscriptions);
+
+            // ポーズ中に進行、ノルマ、所持品を一つの保存時点へ記録する
+            _view.OnSaveClicked
+                .Subscribe(_ => SaveGame())
                 .AddTo(_subscriptions);
 
             // 操作説明を開く
@@ -242,6 +250,14 @@ namespace Presentation
 
             // セーブデータへ保存
             SaveAudioSettings();
+        }
+
+        /// <summary>現在のゲーム状態を保存し、同じボタンへ結果を表示する</summary>
+        /// <example>ポーズ画面の保存ボタンから呼ばれる</example>
+        private void SaveGame()
+        {
+            if (!_isOpen || _isLoading || _gameSave == null) return;
+            _view.SetSaveResult(_gameSave.SaveManual());
         }
 
         /// <summary>
