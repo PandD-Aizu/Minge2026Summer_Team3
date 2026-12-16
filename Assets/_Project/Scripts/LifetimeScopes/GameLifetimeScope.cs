@@ -27,6 +27,7 @@ namespace LifetimeScopes
         [SerializeField] private SceneReference _tutorialRetryScene = new();
         [Tooltip("0番はチュートリアル、1番以降は本編の週番号に対応するノルマ")]
         [SerializeField] private QuotaData[] _quotaData;
+        [SerializeField] private RuleData[] _weeklyRules;
 
         /// <summary>音声・入力・インベントリなどアプリ全体で共有する依存関係を登録する</summary>
         /// <param name="builder">Rootコンテナの登録先</param>
@@ -79,6 +80,8 @@ namespace LifetimeScopes
             // 入力の切り替え
             builder.Register<InputModeService>(Lifetime.Singleton);
             builder.Register<MenuInputService>(Lifetime.Singleton);
+            builder.RegisterInstance(_weeklyRules);
+            builder.RegisterEntryPoint<WeeklyRuleService>().AsSelf();
 
             // 専用Prefabと入力を接続し、全ゲームシーンで同じインベントリを使う
             builder.RegisterComponentInNewPrefab(_inventoryPrefab, Lifetime.Singleton).UnderTransform(transform);

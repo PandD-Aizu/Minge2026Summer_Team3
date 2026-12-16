@@ -16,6 +16,7 @@ namespace Fishing
         private FishDefinition _fishDefinition;
         private GameProgress _gameProgress;
         private System.IDisposable _timeSubscription;
+        private WeeklyRuleService _rules;
 
         public FishDefinition FishDefinition => _fishDefinition;
 
@@ -25,7 +26,7 @@ namespace Fishing
         public FishDefinition GetFishForCatch()
         {
             // 別の魚影を釣った後は、出現時の抽選結果が古くなっている場合がある
-            if (_fishDefinition == null || _fishDefinition.ItemId == _gameProgress?.LastCaughtFishId)
+            if (_fishDefinition == null || (_rules?.ForcedFish == null && _fishDefinition.ItemId == _gameProgress?.LastCaughtFishId))
                 SelectFish();
 
             return _fishDefinition;
@@ -35,9 +36,12 @@ namespace Fishing
         /// <param name="gameProgress">現在の時間帯と変更通知を持つゲーム進行</param>
         /// <example>FishingSpotLifetimeScopeに登録したコンポーネントへVContainerが注入する</example>
         [Inject]
-        public void Construct(GameProgress gameProgress)
+        public void Construct(GameProgress gameProgress, WeeklyRuleService rules = null)
         {
             _timeSubscription?.Dispose();
+            if (_rules != null) _rules.FishAvailabilityChanged -= HandleFishAvailabilityChanged;
+            _rules = rules;
+            if (_rules != null) _rules.FishAvailabilityChanged += HandleFishAvailabilityChanged;
             _gameProgress = gameProgress;
 
             // 注入前に魚影が準備されていた場合も実際の時間帯に合わせる
@@ -57,6 +61,11 @@ namespace Fishing
         {
             // 抽選できないときは以前の魚を残さない
             _fishDefinition = null;
+            if (_rules?.ForcedFish != null)
+            {
+                _fishDefinition = _rules.ForcedFish;
+                return;
+            }
             if (_fishCandidates == null || _fishCandidates.Length == 0)
             {
                 _fishDefinition = null;
@@ -69,7 +78,8 @@ namespace Fishing
             int candidateCount = 0;
             foreach (var fish in _fishCandidates)
             {
-                if (fish != null && (allowAbnormal || !fish.IsAbnormal)
+                if (fish != null && fish.ItemId != _rules?.ActiveItem(WeeklyRuleEffect.ExcludeFish)
+                    && (allowAbnormal || !fish.IsAbnormal)
                     && fish.ItemId != _gameProgress?.LastCaughtFishId) candidateCount++;
             }
 
@@ -83,7 +93,8 @@ namespace Fishing
             int selectedIndex = Random.Range(0, candidateCount);
             foreach (var fish in _fishCandidates)
             {
-                if (fish == null || (!allowAbnormal && fish.IsAbnormal)
+                if (fish == null || fish.ItemId == _rules?.ActiveItem(WeeklyRuleEffect.ExcludeFish)
+                    || (!allowAbnormal && fish.IsAbnormal)
                     || fish.ItemId == _gameProgress?.LastCaughtFishId) continue;
                 if (selectedIndex-- != 0) continue;
 
@@ -94,6 +105,17 @@ namespace Fishing
 
         /// <summary>時間帯通知の購読を解放する 引数と戻り値はなし</summary>
         /// <example>シーンのアンロード時にUnityが呼ぶ</example>
-        private void OnDestroy() => _timeSubscription?.Dispose();
+        private void OnDestroy()
+        {
+            _timeSubscription?.Dispose();
+            if (_rules != null) _rules.FishAvailabilityChanged -= HandleFishAvailabilityChanged;
+        }
+
+        /// <summary>翌日の魚制限が変わったら表示中の候補も抽選し直す</summary>
+        /// <example>WeeklyRuleServiceの時計通知から呼ばれる</example>
+        private void HandleFishAvailabilityChanged()
+        {
+            if (_fishDefinition != null) SelectFish();
+        }
     }
 }

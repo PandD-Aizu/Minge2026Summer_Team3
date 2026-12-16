@@ -11,6 +11,8 @@ namespace ExchangePoint
     {
         private readonly Inventory _inventory;
         private readonly ItemCatalog _catalog;
+        private readonly WeeklyRuleService _rules;
+        public bool GrassShopActive => _rules?.ActiveItem(WeeklyRuleEffect.GrassShop) != null;
         public Inventory Inventory => _inventory;
         public ItemCatalog Catalog => _catalog;
         /// <summary>魚の売却が保存まで成功したとき、その売上金額を一度だけ通知する</summary>
@@ -18,7 +20,8 @@ namespace ExchangePoint
         /// <summary>共有所持品と正規アイテムのカタログを受け取る</summary>
         /// <param name="inventory">所持品</param><param name="catalog">商品定義</param>
         /// <example>Root Scopeから生成する</example>
-        public ExchangePointService(Inventory inventory, ItemCatalog catalog) { _inventory = inventory; _catalog = catalog; }
+        public ExchangePointService(Inventory inventory, ItemCatalog catalog, WeeklyRuleService rules = null)
+        { _inventory = inventory; _catalog = catalog; _rules = rules; }
 
         /// <summary>指定した魚を売却する</summary>
         /// <param name="fish">正規の魚データ</param><param name="quantity">売却数</param><param name="error">失敗理由</param>
@@ -28,12 +31,18 @@ namespace ExchangePoint
             error = "売却対象または数量が不正";
             if (fish == null || _catalog.FindById(fish.ItemId) != fish || quantity <= 0 || fish.SellPrice <= 0)
                 return false;
+            if (_rules?.ActiveItem(WeeklyRuleEffect.BlockSale) == fish.ItemId)
+            {
+                error = "今日この魚は売れない";
+                return false;
+            }
 
             // 保存失敗・所持数不足・残高上限の場合には売上を通知しない
             long revenue = (long)fish.SellPrice * quantity;
             if (!_inventory.TryChange(fish.ItemId, -(long)quantity, 0, 0, revenue, out error)) return false;
 
             MoneyEarned?.Invoke((int)revenue);
+            _rules?.RecordFishSold(fish.ItemId);
             return true;
         }
 
@@ -43,6 +52,11 @@ namespace ExchangePoint
         public bool TryBuy(ItemDefinition item, int quantity, out string error)
         {
             error = "購入対象または数量が不正";
+            if (GrassShopActive && (item == null || item.ItemId != WeeklyRuleService.GrassItemId))
+            {
+                error = "今日は草だけを購入できる";
+                return false;
+            }
             return item != null && !(item is FishDefinition) && _catalog.FindById(item.ItemId) == item && quantity > 0 && item.PurchasePrice > 0
                 && _inventory.TryChange(item.ItemId, quantity, 0, 0, -(long)item.PurchasePrice * quantity, out error);
         }

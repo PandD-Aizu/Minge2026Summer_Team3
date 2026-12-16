@@ -43,6 +43,7 @@ namespace Quota
         private readonly GameProgress _gameProgress;
         private readonly ExchangePoint.ExchangePointService _exchangePoint;
         private readonly GameSaveCoordinator _gameSave;
+        private readonly WeeklyRuleService _rules;
 
         private ReactiveProperty<QuotaData> _currentQuota = new(null);
         public ReactiveProperty<QuotaData> CurrentQuota => _currentQuota;
@@ -73,7 +74,7 @@ namespace Quota
         /// <example>RootのEntryPointとして生成する</example>
         public QuotaPresenter(TutorialController tutorialController, QuotaView quotaView, QuotaService quotaService,
             QuotaData[] quotaData, GameProgress gameProgress, ExchangePoint.ExchangePointService exchangePoint,
-            GameSaveCoordinator gameSave = null)
+            GameSaveCoordinator gameSave = null, WeeklyRuleService rules = null)
         {
             _tutorialController = tutorialController;
             _quotaView = quotaView;
@@ -82,6 +83,7 @@ namespace Quota
             _gameProgress = gameProgress;
             _exchangePoint = exchangePoint;
             _gameSave = gameSave;
+            _rules = rules;
         }
 
         /// <summary>チュートリアル段階と時計と釣果を購読し、朝の期限を監視する</summary>
@@ -173,6 +175,7 @@ namespace Quota
 
             // 通知が続いても判定を繰り返さず、この時点の進捗で結果を固定する
             _isJudged = true;
+            if (_issuedWeek > 0) _rules?.EndWeek();
             _isGameOver = _quotaService.Progress < _currentQuota.Value.QuotaAmount;
             Debug.Log(_isGameOver
                 ? $"[Quota] GameOver: ノルマ未達成 ({_quotaService.Progress}/{_currentQuota.Value.QuotaAmount})"

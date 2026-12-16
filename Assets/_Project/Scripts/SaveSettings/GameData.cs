@@ -45,6 +45,7 @@ namespace SaveSettings
     [Serializable]
     public class GameplaySaveData
     {
+        public WeeklyRuleSaveData weeklyRules;
         public GameProgressSaveData progress = new();
         public TutorialSaveData tutorial = new();
         public EconomySnapshotData economy = new();

@@ -21,6 +21,7 @@ namespace SaveSettings
         private readonly ConsumableEffects _effects;
         private readonly QuotaService _quota;
         private readonly QuotaData[] _quotaData;
+        private readonly WeeklyRuleService _rules;
         private IDisposable _nightSubscription;
         private GameplaySaveData _loadedCurrent;
         private GameplaySaveData _weekStartState;
@@ -48,7 +49,7 @@ namespace SaveSettings
         [Inject]
         public GameSaveCoordinator(SaveService save, GameProgress progress, TutorialController tutorial,
             DayStartController dayStart, Inventory inventory, ConsumableEffects effects,
-            QuotaService quota, QuotaData[] quotaData)
+            QuotaService quota, QuotaData[] quotaData, WeeklyRuleService rules = null)
         {
             _save = save;
             _progress = progress;
@@ -58,6 +59,7 @@ namespace SaveSettings
             _effects = effects;
             _quota = quota;
             _quotaData = quotaData;
+            _rules = rules;
         }
 
         /// <summary>起動時に保存済みの朝を復元し、以後の朝確認を自動保存へ接続する</summary>
@@ -67,6 +69,7 @@ namespace SaveSettings
             if (_disposed || _initialized) return;
             _initialized = true;
             _dayStart.MorningConfirmed += SaveMorning;
+            if (_rules != null) { _rules.SelectionConfirmed += SaveRules; _rules.ProgressChanged += SaveRules; }
 
             var data = _save.LoadSaveData();
             if (data == null)
@@ -86,6 +89,11 @@ namespace SaveSettings
                     else
                     {
                         _loadedCurrent = Clone(data.gameplay);
+                        // 旧形式では通常保存と週初めの両方に同じ候補を移行する
+                        if (_rules != null && _weekStartState != null && _weekStartState.quotaWeek > 0
+                            && (_weekStartState.weeklyRules == null || _weekStartState.weeklyRules.week == 0)
+                            && _weekStartState.quotaWeek == data.gameplay.quotaWeek)
+                            _weekStartState.weeklyRules = _rules.Capture();
                     }
                 }
             }
@@ -116,6 +124,13 @@ namespace SaveSettings
         private void SaveMorning(int morningId)
         {
             if (!SaveCurrent()) Debug.LogError($"朝の自動保存に失敗した: morning={morningId}");
+        }
+
+        /// <summary>掟の確定直後に候補と選択結果を保存する</summary>
+        /// <example>WeeklyRuleServiceの確定通知から呼ぶ</example>
+        private void SaveRules()
+        {
+            if (!SaveCurrent()) Debug.LogError("掟の選択を保存できない");
         }
 
         /// <summary>夜に入った時だけ日付ごとに一度進行を自動保存する</summary>
@@ -166,6 +181,7 @@ namespace SaveSettings
         {
             if (!_hasQuota || _quotaWeek < 1) return false;
 
+            _rules?.BeginWeek(_quotaWeek);
             var checkpoint = CaptureSnapshot();
             var data = _save.LoadSaveData();
             if (data == null && _save.Exists) return false;
@@ -249,6 +265,7 @@ namespace SaveSettings
             _effects.ResetForNewGame();
             _dayStart.RestoreConfirmedMorning(int.MinValue);
             _quota.StartQuota(null);
+            _rules?.Reset();
             _hasQuota = false;
             _quotaWeek = -1;
             _quotaDeadline = 0f;
@@ -305,6 +322,18 @@ namespace SaveSettings
             {
                 error = "消耗品の保存値が無効";
                 return false;
+            }
+
+            if (_rules != null)
+            {
+                if (!_rules.Restore(data.weeklyRules))
+                {
+                    error = "保存された掟の状態が無効";
+                    return false;
+                }
+                // 旧形式の本編セーブには掟がないため、保存週の候補を一度だけ作る
+                if ((data.weeklyRules == null || data.weeklyRules.week == 0) && data.hasQuota && data.quotaWeek > 0)
+                    _rules.BeginWeek(data.quotaWeek);
             }
 
             _dayStart.RestoreConfirmedMorning(data.confirmedMorning);
@@ -375,6 +404,7 @@ namespace SaveSettings
                 quotaProgress = _hasQuota ? _quota.Progress : 0,
                 quotaDeadlineSeconds = _hasQuota ? _quotaDeadline : 0f
             };
+            data.weeklyRules = _rules?.Capture();
             _effects.CapturePersistentData(data);
             return data;
         }
@@ -411,6 +441,7 @@ namespace SaveSettings
             if (_disposed) return;
             _disposed = true;
             _dayStart.MorningConfirmed -= SaveMorning;
+            if (_rules != null) { _rules.SelectionConfirmed -= SaveRules; _rules.ProgressChanged -= SaveRules; }
             _nightSubscription?.Dispose();
             _nightSubscription = null;
             SessionReset = null;

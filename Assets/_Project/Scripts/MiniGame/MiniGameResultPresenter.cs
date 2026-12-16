@@ -19,6 +19,7 @@ public class MiniGameResultPresenter
     private readonly IPlayerPosition _player;
     private readonly PlayerInputReader _input;
     private readonly GameProgress _progress;
+    private readonly WeeklyRuleService _rules;
 
     /// <summary>釣果の表示、所持品、効果音に必要な依存関係を受け取る</summary>
     /// <param name="view">結果の表示先</param>
@@ -29,8 +30,8 @@ public class MiniGameResultPresenter
     /// <param name="progress">釣果の記録先</param>
     /// <example>FishingSceneLifetimeScopeから生成する</example>
     public MiniGameResultPresenter(MiniGameResultView view, Inventory inventory, FMODSEService se,
-        IPlayerPosition player, PlayerInputReader input, GameProgress progress)
-    { _view = view; _inventory = inventory; _se = se; _player = player; _input = input; _progress = progress; }
+        IPlayerPosition player, PlayerInputReader input, GameProgress progress, WeeklyRuleService rules = null)
+    { _view = view; _inventory = inventory; _se = se; _player = player; _input = input; _progress = progress; _rules = rules; }
 
     /// <summary>魚を一度追加し、演出を中断しても獲得の有無を呼び出し側へ返す</summary>
     /// <param name="result">ゲームの成績</param>
@@ -48,6 +49,7 @@ public class MiniGameResultPresenter
         {
             linked.Token.ThrowIfCancellationRequested();
             if (_input.IsGameplayInputBlocked) return false;
+            _rules?.RecordMiniGame(result == MiniGameResult.Miss);
             int delay;
             switch (result)
             {
