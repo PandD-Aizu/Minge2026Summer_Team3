@@ -448,9 +448,10 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 ### 8-4. 通常の一日と掟
 
 【確定：LOOP-01】朝の掟選び → ラジオ → 昼の釣り → 夕方に帰還 → 夜のラジオ → 交換 → 強化・調合 → 夜の探索・釣り → 明け方に帰還 → 翌朝の順を基本とする
-【確定：RULE-01】毎朝3候補から1つ選び、チュートリアルの初回だけ夜に選ぶ
+【確定：RULE-01】本編では毎朝3候補から1つ選ぶ　初回夜は9-2afの2026-12-14 JSTのユーザー指示により掟選択を挟まず、ラジオ報告から同夜の再出発へ進む　初回夜に選択する過去の記述を現在の実装条件へ戻さない
 【確定：RULE-02】候補選択と確定を区別し、未選択では確定させず、確定済みの内容を確認画面で参照する
 【部分確定：RULE-03】日付更新・掟更新・期限切れを重複実行しない　更新条件と違反の詳細はTBD-02・TBD-04・TBD-09に従う
+【確定：RULE-04】2026-12-15 JSTのユーザー回答により、掟の定義は既存のRule_** ScriptableObjectを基準とし、今後のSO追加に対応する　現在の4件や個別のSO名へ候補数・UI・保存の処理を固定しない　同じ効果型の追加は共通の登録元から扱い、新しい効果型は対応する処理を登録して接続する
 
 ### 8-5. 交換・強化・魚の調合・ノルマ
 
@@ -586,7 +587,7 @@ SRC-008の厳密TDD・全ソース台帳・既存資料統合の原則は、こ�
 | ID | 状態 | 未確定の内容・確定手段 |
 | --- | --- | --- |
 | TBD-01 | 未確定 | ノルマの数・期限・納品・失敗結果　初回進行とともにユーザーへ確認する |
-| TBD-02 | 未確定 | 掟の内容、違反・罰、有効期間、蓄積、候補抽選　掟実装前に決める |
+| TBD-02 | 部分確定 | 掟の定義は既存のRule_** SOを基準とし今後の追加に対応する　SOと対応処理を確認し、不足する違反結果・有効期間・蓄積・候補抽選を実装前に具体化する |
 | TBD-03 | 未確定 | 通貨名、初期残高、売買価格、強化項目・費用・上限・実効果　調整担当と決める |
 | TBD-04 | 未確定 | 調合材料・必要数、薬の反映先・量・期間・重ねがけ・捕獲時解除　敵判定を確認して決める |
 | TBD-05 | 未確定 | 保存時点、復元範囲、中断・捕獲後の再開位置　セーブ拡張前に決める |
@@ -2477,6 +2478,85 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 
 対象集合: 7ファイル、SHA-256 `560c22c29a6bced8fa313b39b992187b54b4051363b55c24af5378f39400b682`
 
+#### 9-2at. 新セッション向けの実装指示と終了条件
+
+【出所】2026-12-15 JST、ユーザーが新セッションのGPT-6 Luna・超高へ実装を引き継ぐための計画を求めた
+【計画】作業計画に専用の引き継ぎ節を追加し、遭遇前の1回告知、夜3匹達成後の継続、帰還と翌朝、途中・達成後の保存再開、再挑戦、Unityの実入力による確認を実装順と合格条件にした　既存テストの旧期待値を新仕様へ更新してから修正し、関連回帰を実行する指示を含めた
+【確認した基点】確認時のブランチはaya/fix/fix-someerror-161、作業ツリーはクリーンだった　次セッションで最新の状態を読み直し、セーブ実装を引き継ぐことを指示した　モデルの起動・設定変更は今回行っていない
+【実施範囲】今回の編集は作業計画と本書のみ　製品コード・テスト・シーン・Prefabは変更せず、Unityとテストを新たに実行していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `98b87d404d7753cdadab07a81bb1467ba51af15ab6156160541a66601a75948c` | 2026-12-15 JST | 夜の釣果による帰還段階と釣り開始条件の位置を再確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs` | `8ceadd9ea44537ce3e0fecf743043aa206a73f0da6283339765710a2e648e732` | 2026-12-15 JST | 新仕様に合わせる初回ノルマ検証の位置を再確認 | 分析済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `1df41e2029cc1d73c00721c3b8395eb94ce48de99734de4312bb40b94cbbcea4` | 2026-12-15 JST | ノルマ発行の条件を変更する位置を再確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `b3ef073d6195f13ab5d128e20bc24808bffe7c3113e47f3129be2124b7bace42` | 2026-12-15 JST | 新セッション用の実装順・合格条件・テスト・実入力確認を追加 | 改修済 |
+
+対象集合: 4ファイル、SHA-256 `c4069c892827098128efbb7409a1939d462e8dd7c74ea9be0c600868cdfbc295`
+
+#### 9-2av. チュートリアル修正後のWindows保存・週末・結末の計画
+
+【出所】2026-12-15 JST、ユーザーが前タスク完了を前提に次のタスクも新セッション向けに計画するよう依頼した
+【前提】前タスクが完了した時点で着手する条件付きの計画とし、今回の調査を前タスクやWindows確認の合格へ置き換えない　計画時の作業ツリーに存在した製品コード・検証スクリプト・文書の変更は保持した
+【静的確認】EditorBuildSettingsにはTitle・IntroScene・CampStage・FishingStageが登録され、SaveServiceの既定先はpersistentDataPath内のGameData.jsonだった　TitleUIPresenterは続きからをCampStageへ接続し、WeeklyRetryControllerは週初め復元後にノルマ表示とCampStageを読み直す　結果画面の結末確認はビルドではApplication.Quitへ接続される
+【計画】Windows x64ビルドと必要コンテンツの確認、保存先の分離、手動・夜・朝の保存後のプロセス再起動、各週の達成・未達と永続化された週初め復帰、4週目の結末と終了、新規開始、配布フォルダ移動を実装・検証の順と合格条件にした　検証用セーブでの週境界確認と4週間の通しプレイを区別する
+【実施範囲】作業計画と本書の更新のみ　今回ビルド、テスト、Unity実行、製品コード変更、ブランチ切替は行っていない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/WeeklyRetryController.cs` | `6e9730dfbd11bd34d13f43731e1d2a3d80c313c38bdfb17c96a12dacf5dfe49d` | 2026-12-15 JST | 週初め復元と実Scene読込の境界を確認 | 分析済 |
+| `Assets/_Project/Scripts/Presentation/TitleUIPresenter.cs` | `45cf9ad8a5276e503d75134b25fd78289c0496b2fc02056c77a41e1f0db3e791` | 2026-12-15 JST | 新規開始・保存有無・CampStageへの再開を確認 | 分析済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `c95200c0456ccc9b84d85efb36daa370d5221aee572679f085d9541a61938f2e` | 2026-12-15 JST | 朝の期限判定・最終週・次週発行を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `b1ff9ae5c5f15d210785ed5995c51005fc3f7c5764ba048814b5f4d0e2d7ca1e` | 2026-12-15 JST | 通常保存・週初めチェックポイント・新規開始の範囲を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/SaveService.cs` | `b7de4697b91238d1ad0d3f155eff3fe9b899b03627acba92809e2982e63c3a7a` | 2026-12-15 JST | EditorとWindows実行時の保存先と差し替え口を確認 | 分析済 |
+| `Assets/_Project/Scripts/View/QuotaResultView.cs` | `9d59297189037d9009c3cb9f3fd455eed94a24b05a6f5a992c288acaba493a7c` | 2026-12-15 JST | 既存結末の確認からアプリ終了への経路を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `a8ee1949ce86224ba0fa47723f1b1e5c9cd72ad17a656bdac983c84976df92fe` | 2026-12-15 JST | 次タスクの実施順・合格条件・回帰とビルド成果物を追加 | 改修済 |
+| `ProjectSettings/EditorBuildSettings.asset` | `29e996a3d3ba513b9fc28be749185608afcccca70c01a5c4d92c83354a8d1d24` | 2026-12-15 JST | 現行の登録SceneとAddressables設定参照を確認 | 分析済 |
+
+対象集合: 8ファイル、SHA-256 `9d3282fd63637d2bab75dd107f5e389a6c3e665545ef4973e31f9fce65589876`
+
+#### 9-2aw. Windows確認後の本編の掟と最終統合の計画
+
+【出所】2026-12-15 JST、ユーザーが前の計画に続くタスクも計画するよう依頼した
+【静的確認】RuleManagerは候補・選択・各効果の入口を持つが、RuleBehaviourの違反結果はログとTODOの状態であり、GameplaySaveDataには掟の当日状態がない　DayStartControllerのラジオ確認イベントと朝の保存へ接続する順番を決める必要がある　初回夜の選択を省略する既存のユーザー指示をRULE-01へ明示した
+【計画】Windows保存・週末・結末の確認後に、本編朝の3択・違反判定・確定した結果・朝更新・通常保存・週初め復帰を接続するタスクを追加した　採用掟・違反結果・有効期間・候補方式は未確定として実装前の決定項目にし、独立した調査・状態と保存の設計は進められるものとした
+【後続】掟完了後にメンバーの網強化・敵・UIを統合してWindows候補版を固定し、通常操作で4週間を通して配布物を完成させる2タスクへ分けた
+【実施範囲】作業計画と本書の更新のみ　既存の未コミット変更を保持し、製品コード変更・テスト追加実行・Unity実行・ビルド・ブランチ切替は行っていない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/DayStartController.cs` | `6c7379ff19eca7e3691e1a2569622d24f0cbb72ed9b2bf086a580d15c77462eb` | 2026-12-15 JST | 朝の確認と保存・掟更新の接続境界を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/CatchExactCount.cs` | `3d701e23cd8fe820bb4155a03decd3b3fd19bc5465d06d9bcb0bcbc920c3226d` | 2026-12-15 JST | 現行の数量判定を読み、期限判定との整理を計画 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleBehaviour.cs` | `74e11c672928b73508095c369c9bb6375e6bf134a226e3586ece80cb179bab23` | 2026-12-15 JST | 違反フラグと未接続の結果を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleData.cs` | `0b96adc18bec0b36b64986c2945b62da6193598d16b3d55cfeb6f5c609ee5291` | 2026-12-15 JST | 効果型・対象魚・数量の定義を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleListPanel.cs` | `4731fe3bcefba19db2b47fe0a266d8e6cd7475e2dca18ad4c12e276844ba2603` | 2026-12-15 JST | 候補と確定した掟の表示経路を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleManager.cs` | `9295c71460cb32ec38fdee126b442ee20a5bcfd2a7da60759c07e6f9a062f5d7` | 2026-12-15 JST | シーン内の掟状態と各行動通知の入口を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `3b55984752b5e335293c681d433da64a4c7ca537e2fd12ca0356db109013890b` | 2026-12-15 JST | 掟の保存・復元で追加する状態を整理 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `aeba4e50442b1eb7e9b24772597b3d58c0fa586d84d98767426c32ea9c4e511e` | 2026-12-15 JST | 掟の引き継ぎ指示、未確定事項、統合と配布の終了条件を追加 | 改修済 |
+
+対象集合: 8ファイル、SHA-256 `33289f431ab214241b1a34966f605ecb9e0cc4a73048dbd09a9b572722711e3f`
+
+#### 9-2ax. Rule_** SOを基準に追加可能な掟へ計画を更新
+
+【出所】2026-12-15 JST、掟は既存のRule_** SOにあり、今後増える可能性があるというユーザー回答
+【静的確認】現在のRule_** SOはCatchExactCount・MustCatchFish・DontSellFish・HardMinigameの4件だった　RuleDataは名称・説明・効果型・対象魚・必要数・報酬を持ち、専用の違反結果項目はない　違反結果はRuleBehaviourのログとTODOのままで、SOの存在だけでは未定義部分を確定できない　一部SOの型と対象魚の保存形式は現在の定義との適合性をUnityで確認する必要がある
+【計画】SOと対応する処理を基準にし、同じ効果型のSO追加は共通の登録元から候補・表示・判定・保存へ反映する方針をRULE-04と作業計画へ追加した　新しい効果型は処理を追加して登録する　安定した保存ID、ビルドへの収録、ID重複・参照切れの検出、追加したSOのWindowsでの確認を合格条件にした
+【未確定】SOと現行実装にない違反結果・有効期間・候補抽選などは不足した箇所を特定して確認する　TBD-02はSOを基準とする部分を確定し、残りを部分確定として保持した
+【実施範囲】作業計画と本書の更新のみ　SOと製品コードは変更せず、既存の削除を含む未コミット変更を保持した　Unity・テスト・ビルドは今回実行していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Rule/RuleBehaviour.cs` | `74e11c672928b73508095c369c9bb6375e6bf134a226e3586ece80cb179bab23` | 2026-12-15 JST | 違反の共通処理と未接続箇所を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleData.cs` | `0b96adc18bec0b36b64986c2945b62da6193598d16b3d55cfeb6f5c609ee5291` | 2026-12-15 JST | SOの設定項目と効果型を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleManager.cs` | `9295c71460cb32ec38fdee126b442ee20a5bcfd2a7da60759c07e6f9a062f5d7` | 2026-12-15 JST | 候補の登録と効果解決の入口を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/Rule_CatchExactCount.asset` | `7fc9d790b23d99a4227797b25404aa49dd2e3ca8db871606d713db9000ec78be` | 2026-12-15 JST | 現在の数量条件と設定値を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/Rule_DontSellFish.asset` | `d6b1e8837ac1cdbd2f0ed965ab65ae1309cf270ace1110080deff8de43d553c5` | 2026-12-15 JST | 売却禁止の名称・型・対象設定を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/Rule_HardMinigame.asset` | `359ea42405fd536702d47bf10fe1a3930a081f219dac0c72a3980fe5f7578b48` | 2026-12-15 JST | ミニゲーム条件の名称・型・報酬設定を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/Rule_MustCatchFish.asset` | `ccc1266a0f9b20a537c1b70a3d05e46faff51933a4d9df3057c33ba4c92753ab` | 2026-12-15 JST | 必須釣獲の名称・型・対象設定を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `82bf3c05906886ab2225835236bb0378e369b55cd50243cbba1b3fc0d3b6bb0e` | 2026-12-15 JST | SOを基準にした登録・追加・保存・ビルドの計画を更新 | 改修済 |
+
+対象集合: 8ファイル、SHA-256 `e6056084e2761643bc61b5ff41ad5dc5f8c0525bc778ca7800882f05dfa240f8`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -2722,3 +2802,37 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 【初回夜の追加プレイ報告反映後の文書QA】2026-12-15 JST、9-2asの7ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画と旧モック注記のローカルリンク・表の列数、文書差分のgit diff --checkを照合し合格　告知の前倒しと夜の釣り継続は計画・仕様の更新であり、Unityや既存テストは今回実行していない
 対象集合SHA-256: `560c22c29a6bced8fa313b39b992187b54b4051363b55c24af5378f39400b682`
 9-8より前の本文SHA-256（改行LF・UTF-8）: `a580daf4a5f5623546274d564c675b538435b0663305f44cba2cf020d634dd0c`
+
+【新セッション用実装計画の文書QA】2026-12-15 JST、9-2atの4ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表の列数、git diff --checkを照合し合格　実装と実行確認の終了条件を引き継ぎへ記載し、今回の作業は文書更新として記録した
+対象集合SHA-256: `c4069c892827098128efbb7409a1939d462e8dd7c74ea9be0c600868cdfbc295`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `ee25c9a75a6630df5dd00e9ef99c1fe43795e7322211f9d9f61754be38ba7c91`
+
+【Windows保存・週末・結末の次タスク計画QA】2026-12-15 JST、9-2avの8ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表の列数、文書のgit diff --checkを照合し合格　前タスク完了後の条件付き計画として記録し、今回Windowsビルド・テスト・実行の合格は追加していない
+対象集合SHA-256: `9d3282fd63637d2bab75dd107f5e389a6c3e665545ef4973e31f9fce65589876`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `cbe2fe2e018b374159f2f0042c5685299f8b75d4b99a2986932de3da9d317d2c`
+
+【本編の掟と最終統合の計画QA】2026-12-15 JST、9-2awの8ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表・ローカルリンク、文書のgit diff --checkを照合し合格　掟の内容と違反結果は未確定のまま実装前の決定項目とし、今回の更新をUnity・Windows・テストの合格として扱わない
+対象集合SHA-256: `33289f431ab214241b1a34966f605ecb9e0cc4a73048dbd09a9b572722711e3f`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `56517968b09c18f6ee49b0d30f31e2e8e8b7b1d8bf6ace0c670e142c8d5159e1`
+
+【Rule_** SOを基準にした追加対応の計画QA】2026-12-15 JST、9-2axの8ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表、文書のgit diff --checkを照合し合格　ユーザー回答をRULE-04とTBD-02へ反映した　今回は計画更新であり、Unity・テスト・ビルドの合格記録は追加していない
+対象集合SHA-256: `e6056084e2761643bc61b5ff41ad5dc5f8c0525bc778ca7800882f05dfa240f8`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `f8e2cbc6aaea65b8e285cab434a45ad49eb06446043d62c8efe485ffc07f38a2`
+
+#### 9-2au. 初回夜ノルマの継続・保存再開
+
+【実装】初回昼の一匹制限を保ち、初回夜はキャンプから出発する段階でノルマを一度だけ発行する　ノルマの3匹達成後も釣りを止めず、所持魚を増やせる状態を保ち、達成後の手動帰還で翌朝のラジオ案内へ進む　告知は共有メニュー入力を占有し、釣り開始のゲーム操作条件で遮断する　帰還報告・再出発では同じ期限と進捗を使い、セーブ復元は中央告知を再表示しない
+【テスト】2026-12-15 JST、Unity再起動後のEditorでQuotaDeadlineChecks.RunTutorialQuota、GameSaveCycleChecks.Run、QuotaDeadlineChecks.Run、QuotaDeadlineChecks.RunWeekly、ClockControllerChecks.Run、GameTimeChecks.Run、TutorialRetryChecks.Run、SaveServiceChecks.RunがすべてPASS　初回昼1匹、夜5匹継続、達成後の手動帰還、本編移行、2匹途中・5匹達成後の復元と追加釣果を検証した　SaveServiceChecksは保存ロック・書込拒否・破損JSONの否定経路を通るため対応するログを出したが、テストは一時ファイル清掃までPASS　既存DOTween meta、MCP重複接続、FMOD Listener警告を確認し、コンパイルエラーは0件
+【実操作確認】再起動後にタイトルの開始・導入会話を実マウス操作で進めてCampStageへ到達　Editorの初回夜直前ボタンでFishingStageを表示し、VisionEnemyの遭遇プレビューをPlay中に確認　縮小Game viewでは夜の水面と木々に明白な継ぎ目は見えなかったが、実遭遇の四方向確認ではない
+【未確認】実入力で初回夜を5匹まで釣る操作、3匹以上での実際の保存・アプリ再起動、本編への手動帰還、敵遭遇中の上下左右の背景端は未確認　Computer Useのキー送信はUnityのraw Keyboard記録まで届いたがPlayerInputActionの移動・会話Actionには届かず、釣り操作の確認にはならなかった　VisionEnemyプレビューは短時間かつ縮小画面のため、背景の継ぎ目判定を完了としていない
+【変更境界】作業開始時から存在したAssets/AGENTS.mdとDocs/GameLoopMockup/WorkPlan.mdの差分は維持した　この記録の対象ハッシュは製品コードと検証スクリプトの5ファイルのみ
+
+| 相対パス | SHA-256 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `fb2b5b4d7545e2f5aa6ae52aced1e37fb4235a031fb607560b7f3edf0951d856` | 初回昼制限、夜の手動帰還、保存可能なノルマ状態 | 改修済 |
+| `Assets/_Project/Scripts/Editor/ClockControllerChecks.cs` | `c892abd1828d7aff66303186eef5c4d2d07c5e11374a85fa4e621ee5d6aecf03` | ノルマ達成と時計進行・帰還の分離 | 改修・検証済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | `c4d9fdd3495b99e71eb5a00498d3eee75f57a5d54602725a0ddf5a7c8b40b268` | 2匹途中・5匹達成後の復元と追加釣果 | 改修・検証済 |
+| `Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs` | `084018629a2b3ab3c0b7813b4dd005d2bf652d116e9c093091ef598b8870f7d7` | 昼1匹、夜5匹継続、先行告知、帰還と本編進行 | 改修・検証済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `c95200c0456ccc9b84d85efb36daa370d5221aee572679f085d9541a61938f2e` | 告知の一度化、期限・進捗の保持、達成後の加算抑止 | 改修済 |
+
+対象集合: 5ファイル、SHA-256 `c1fdfe48974bf414553cc36ba89e6379f5df663fb37a22869e37fe1ee4cb7767`

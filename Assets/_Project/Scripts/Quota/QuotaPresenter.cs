@@ -157,6 +157,8 @@ namespace Quota
         private void CheckQuotaFishCaught(int fishId)
         {
             if (_currentQuota.Value == null || _isJudged) return;
+            // 達成後の魚も所持品へ渡しつつ、練習ノルマの保存値は目標数に保つ
+            if (_issuedWeek == 0 && _quotaService.Progress >= _currentQuota.Value.QuotaAmount) return;
 
             _quotaService.CheckCanApplyQuotaProgress(fishId, 1);
         }
@@ -209,15 +211,9 @@ namespace Quota
         {
             if (step == TutorialStep.GoNightFishing)
             {
-                if (_gameProgress.HasStoryFlag(StoryFlag.FirstNightEncounterReturned))
-                {
-                    // 遭遇の報告後に一度だけ発行し、同じ出発段階の再通知では進捗を保つ
-                    if (_currentQuota.Value == null || _issuedWeek != 0) ShowTutorialNightQuota();
-                }
-                else
-                {
-                    ClearTutorialNightQuota();
-                }
+                // 最初の夜釣りへ出る時に告知し、遭遇後の再出発では同じ期限と進捗を残す
+                if (_gameProgress.IsRetryReturnPending || _currentQuota.Value == null || _issuedWeek != 0)
+                    ShowTutorialNightQuota();
             }
             else if (step == TutorialStep.Completed && !_isGameOver && !_awaitingResult)
             {
@@ -229,26 +225,8 @@ namespace Quota
         /// <example>夜釣りへ出発する段階で呼ぶ</example>
         private void ShowTutorialNightQuota()
         {
-            if (!_gameProgress.HasStoryFlag(StoryFlag.FirstNightEncounterReturned)) return;
-
             // 夜に発行した練習ノルマの期限は、翌暦日の朝7時
             IssueQuota(0, 1, "明日の朝まで", !_gameProgress.IsRetryReturnPending);
-        }
-
-        /// <summary>遭遇報告前へ戻ったときに古い練習ノルマと進捗を消す</summary>
-        /// <example>保存点への復元後にGoNightFishingが通知されたときに呼ぶ</example>
-        private void ClearTutorialNightQuota()
-        {
-            if (_currentQuota.Value != null && _issuedWeek != 0) return;
-
-            _currentQuota.Value = null;
-            _quotaService.StartQuota(null);
-            _tutorialController.SetNightFishingQuotaProgress(0, 0);
-            _quotaView.Hide();
-            _isGameOver = false;
-            _awaitingResult = false;
-            _isJudged = false;
-            _gameSave?.UpdateQuotaState(-1, 0, false);
         }
 
 
