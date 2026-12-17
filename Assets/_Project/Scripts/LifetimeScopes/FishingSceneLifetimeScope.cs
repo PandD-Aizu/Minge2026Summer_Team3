@@ -48,6 +48,9 @@ namespace LifetimeScopes
             builder.RegisterInstance(_fishingBiteSettings);
             builder.RegisterComponent(_miniGameResultView);
             builder.RegisterComponent(_timeOfDayView);
+
+            // CampStageと同じ時計・日付表示を進行データへ接続する
+            builder.RegisterComponentInHierarchy<GameTimeView>();
             builder.RegisterDialogue(_dialogueView);
             builder.Register<GameplayDialogueController>(Lifetime.Scoped);
 
