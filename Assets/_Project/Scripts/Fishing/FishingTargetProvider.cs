@@ -89,7 +89,7 @@ namespace Fishing
                 return;
             }
 
-            // 有効な候補だけを等確率で抽選する
+            // 候補の各要素を等確率で抽選する　同じ魚の重複は意図した出現比率を表す
             int selectedIndex = Random.Range(0, candidateCount);
             foreach (var fish in _fishCandidates)
             {

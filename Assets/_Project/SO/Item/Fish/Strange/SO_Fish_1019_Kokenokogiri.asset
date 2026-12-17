@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c85d36ded3d64aa68e757458b8bc6a67, type: 3}
+  m_Name: SO_Fish_1019_Kokenokogiri
+  m_EditorClassIdentifier: Assembly-CSharp::_Project.Scripts.Data.Fish.FishDefinition
+  itemId: 1019
+  itemName: "\u30B3\u30B1\u30CE\u30B3\u30AE\u30EA"
+  description: "\u7DD1\u306E\u4F53\u304B\u3089\u7A81\u304D\u51FA\u3057\u305F\u6B6F\u304C\u3001\u5F15\u304D\u4E0A\u3052\u305F\u5F8C\u3082\u7D30\u304B\u304F\u9707\u3048\u308B"
+  _purchasePrice: 100
+  _fishImage: {fileID: 21300000, guid: 3d431de37e79cae4b8462309f1ca5c83, type: 3}
+  _isAbnormal: 1
+  _miniGameSettings:
+  - {fileID: 11400000, guid: 042d6b8879c971b4298a9f27de569cee, type: 2}
+  - {fileID: 11400000, guid: 042d6b8879c971b4298a9f27de569cee, type: 2}
+  - {fileID: 11400000, guid: 042d6b8879c971b4298a9f27de569cee, type: 2}
+  - {fileID: 11400000, guid: 042d6b8879c971b4298a9f27de569cee, type: 2}
+  _miniGameOptions:
+  - Type: 3
+    Weight: 1
+    Settings:
+    - {fileID: 11400000, guid: 042d6b8879c971b4298a9f27de569cee, type: 2}
+  - Type: 2
+    Weight: 1
+    Settings:
+    - {fileID: 11400000, guid: fbb9f2d4558c0ef4ca2762401737d25f, type: 2}
+  - Type: 4
+    Weight: 1
+    Settings:
+    - {fileID: 11400000, guid: 9f6794b6512b43139ac20873eaf343d6, type: 2}
+  _difficulty: 1
+  _gimmickType: 0
+  _sellPrice: 100
