@@ -167,6 +167,15 @@ namespace ExchangePoint
                 int count = _service.Inventory.GetCount(offer.Item.ItemId);
                 offer.Label.text = offer.Item.ItemName + "\n所持 " + count;
 
+                if (offer.Mode == 1)
+                {
+                    bool purchaseVisible = _service.GrassShopActive
+                        ? offer.Item.ItemId == WeeklyRuleService.GrassItemId
+                        : offer.Item.ItemId != WeeklyRuleService.GrassItemId;
+                    pair.Key.gameObject.SetActive(purchaseVisible);
+                    continue;
+                }
+
                 // 売却一覧は所持中の魚だけを表示し、再入手時には同じ枠を再表示する
                 if (offer.Mode != 0) continue;
                 bool visible = count > 0;

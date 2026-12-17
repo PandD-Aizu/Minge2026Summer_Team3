@@ -1,16 +1,38 @@
 ﻿using System;
 using System.Collections.Generic;
+using SaveSettings;
 using R3;
 
 namespace _Project.Scripts.Core
 {
     public class GameProgress : IDisposable
     {
+        /// <summary>時計・本編開始日・進行フラグ・最後の釣果と帰還予約を保持する</summary>
+        public sealed class Snapshot
+        {
+            internal readonly float Seconds;
+            internal readonly int? MainStartDay;
+            internal readonly StoryFlag[] Flags;
+            internal readonly int? LastFish;
+            internal readonly bool CaptureReturnPending;
+
+            /// <summary>進行の値とコピー済みフラグを保存点として保持する</summary>
+            internal Snapshot(float seconds, int? mainStartDay, StoryFlag[] flags, int? lastFish, bool captureReturnPending)
+            {
+                Seconds = seconds;
+                MainStartDay = mainStartDay;
+                Flags = flags;
+                LastFish = lastFish;
+                CaptureReturnPending = captureReturnPending;
+            }
+        }
+
         private const float SecondsPerHour = 3600f;
         private const float SecondsPerDay = 24f * SecondsPerHour;
 
         public TimeOfDay CurrentTimeOfDay => GetTimeOfDay((int)(_gameSeconds.Value % SecondsPerDay / SecondsPerHour));
         private readonly ReactiveProperty<float> _gameSeconds = new(7f * SecondsPerHour);
+        private readonly ReactiveProperty<int?> _mainGameStartDay = new(null);
         private readonly ReadOnlyReactiveProperty<int> _gameHours;
         private readonly ReadOnlyReactiveProperty<int> _currentDay;
         private readonly ReadOnlyReactiveProperty<int> _currentWeek;
@@ -22,8 +44,10 @@ namespace _Project.Scripts.Core
 
         private bool _isDisposed;
         public int? LastCaughtFishId { get; private set; }
+        private readonly Subject<int> _fishCaught = new();
+        public Observable<int> OnFishCaught => _fishCaught;
 
-        /// <summary>1日目7時の時計と、累積秒から求める時刻・日付・週の購読を作成する</summary>
+        /// <summary>チュートリアルの0週目・0日目7時から始まる時計と、本編の日付・週の購読を作成する</summary>
         /// <example>GameLifetimeScopeでSingleton登録して生成する</example>
         public GameProgress()
         {
@@ -31,23 +55,149 @@ namespace _Project.Scripts.Core
                 .Select(seconds => (int)(seconds % SecondsPerDay / SecondsPerHour))
                 .ToReadOnlyReactiveProperty();
             _currentDay = _gameSeconds
-                .Select(seconds => (int)(seconds / (double)SecondsPerDay) + 1)
+                .CombineLatest(_mainGameStartDay, (seconds, startDay) =>
+                    startDay.HasValue ? (int)(seconds / (double)SecondsPerDay) - startDay.Value + 1 : 0)
                 .ToReadOnlyReactiveProperty();
-            _currentWeek = _gameSeconds
-                .Select(seconds => (int)(seconds / ((double)SecondsPerDay * 7)) + 1)
+            _currentWeek = _currentDay
+                .Select(day => day == 0 ? 0 : (day - 1) / 7 + 1)
                 .ToReadOnlyReactiveProperty();
+        }
+
+        /// <summary>次に到来する朝7時を本編1週目・1日目として開始する すでに開始済みなら何もしない</summary>
+        /// <exception cref="ObjectDisposedException">破棄後に呼び出した場合</exception>
+        /// <example>チュートリアル最後のラジオ会話が完了したときにBeginMainGameを呼ぶ</example>
+        public void BeginMainGame()
+        {
+            if (_isDisposed) throw new ObjectDisposedException(nameof(GameProgress));
+            if (_mainGameStartDay.Value.HasValue) return;
+
+            // 累積時間を保持して朝へ進め、その暦日を本編の日数計算の基準にする
+            AdvanceGameTimeHours(7);
+            _mainGameStartDay.Value = (int)(_gameSeconds.Value / (double)SecondsPerDay);
         }
 
         /// <summary>最後に釣り成功した魚を全釣り場で共有する 戻り値はなし</summary>
         /// <param name="fishId">インベントリへ追加した魚のItemId</param>
         /// <example>魚の追加に成功した直後にRecordFishCaught(fish.ItemId)を呼ぶ</example>
-        public void RecordFishCaught(int fishId) => LastCaughtFishId = fishId;
+        public void RecordFishCaught(int fishId)
+        {
+            LastCaughtFishId = fishId;
+            _fishCaught.OnNext(fishId);
+        }
 
         private readonly Subject<TimeOfDay> _timeOfDayChanged = new();
         public Observable<TimeOfDay> TimeOfDayChanged => _timeOfDayChanged;
 
         private readonly HashSet<StoryFlag> storyFlags = new();
         private bool _captureReturnPending;
+        private bool _retryReturnPending;
+        public bool IsRetryReturnPending => _retryReturnPending;
+
+        /// <summary>夜釣りへ戻す進行状態をコピーする</summary>
+        /// <returns>後のフラグ追加に影響されない保存点</returns>
+        /// <example>初回のGoNightFishingで一度だけ呼ぶ</example>
+        public Snapshot CreateSnapshot()
+        {
+            if (_isDisposed) throw new ObjectDisposedException(nameof(GameProgress));
+            var flags = new StoryFlag[storyFlags.Count];
+            storyFlags.CopyTo(flags);
+            return new Snapshot(_gameSeconds.Value, _mainGameStartDay.Value, flags,
+                LastCaughtFishId, _captureReturnPending);
+        }
+
+        /// <summary>時計、本編開始日、事実フラグ、最後の釣果を保存形式へ写す</summary>
+        /// <returns>ロード後も使える進行データ</returns>
+        /// <example>朝の自動保存やポーズ中の手動保存から呼ぶ</example>
+        public GameProgressSaveData CapturePersistentData()
+        {
+            var data = new GameProgressSaveData
+            {
+                gameSeconds = _gameSeconds.Value,
+                hasMainStartDay = _mainGameStartDay.Value.HasValue,
+                mainStartDay = _mainGameStartDay.Value.GetValueOrDefault(),
+                lastCaughtFishId = LastCaughtFishId.GetValueOrDefault(-1),
+                captureReturnPending = _captureReturnPending
+            };
+            foreach (var flag in storyFlags) data.storyFlags.Add((int)flag);
+            return data;
+        }
+
+        /// <summary>保存済み時計と本編進行を検証してから一括復元する</summary>
+        /// <param name="data">CapturePersistentDataで作成した値</param>
+        /// <param name="error">無効な値があれば理由</param>
+        /// <returns>復元できた場合はtrue</returns>
+        /// <example>続きから開始するときに呼ぶ</example>
+        public bool TryRestorePersistentData(GameProgressSaveData data, out string error)
+        {
+            error = "保存された進行データが無効";
+            if (!IsValidPersistentData(data)) return false;
+
+            var flags = new HashSet<StoryFlag>();
+            foreach (int value in data.storyFlags)
+            {
+                if (!Enum.IsDefined(typeof(StoryFlag), value) || value == (int)StoryFlag.None
+                    || !flags.Add((StoryFlag)value))
+                    return false;
+            }
+
+            RestoreSnapshot(new Snapshot(data.gameSeconds,
+                data.hasMainStartDay ? data.mainStartDay : (int?)null,
+                new List<StoryFlag>(flags).ToArray(),
+                data.lastCaughtFishId >= 0 ? data.lastCaughtFishId : (int?)null,
+                data.captureReturnPending));
+            error = null;
+            return true;
+        }
+
+        /// <summary>進行保存の数値とフラグが復元可能か、副作用なしで検査する</summary>
+        /// <param name="data">検査する進行状態</param>
+        /// <returns>値が有効ならtrue</returns>
+        /// <example>複数状態を反映する前の事前検証で呼ぶ</example>
+        public static bool IsValidPersistentData(GameProgressSaveData data)
+        {
+            if (data == null || float.IsNaN(data.gameSeconds) || float.IsInfinity(data.gameSeconds)
+                || data.gameSeconds < 0f || data.gameSeconds > ((double)int.MaxValue - 1) * SecondsPerDay
+                || data.storyFlags == null || data.lastCaughtFishId < -1)
+                return false;
+            if (data.hasMainStartDay && (data.mainStartDay < 0
+                || data.mainStartDay > Math.Floor(data.gameSeconds / SecondsPerDay)))
+                return false;
+
+            var flags = new HashSet<StoryFlag>();
+            foreach (int value in data.storyFlags)
+                if (!Enum.IsDefined(typeof(StoryFlag), value) || value == (int)StoryFlag.None
+                    || !flags.Add((StoryFlag)value))
+                    return false;
+            return true;
+        }
+
+        /// <summary>新しいゲームの時計と本編フラグを初期状態へ戻す</summary>
+        /// <example>タイトルから新規開始するときに呼ぶ</example>
+        public void ResetForNewGame()
+        {
+            RestoreSnapshot(new Snapshot(7f * SecondsPerHour, null,
+                Array.Empty<StoryFlag>(), null, false));
+        }
+
+        /// <summary>再挑戦の保存点へ時計と進行を戻し、照明などへ時間帯を通知する</summary>
+        /// <param name="snapshot">CreateSnapshotで取得した保存点</param>
+        /// <example>通常の時間加算と区別して、再挑戦時だけ呼ぶ</example>
+        public void RestoreSnapshot(Snapshot snapshot)
+        {
+            if (_isDisposed) throw new ObjectDisposedException(nameof(GameProgress));
+            if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+            TimeOfDay previous = CurrentTimeOfDay;
+
+            // 判定先が復元後のフラグと本編開始日を読める順序で更新する
+            storyFlags.Clear();
+            foreach (var flag in snapshot.Flags) storyFlags.Add(flag);
+            LastCaughtFishId = snapshot.LastFish;
+            _captureReturnPending = snapshot.CaptureReturnPending;
+            _retryReturnPending = false;
+            _mainGameStartDay.Value = snapshot.MainStartDay;
+            _gameSeconds.Value = snapshot.Seconds;
+            if (previous != CurrentTimeOfDay) _timeOfDayChanged.OnNext(CurrentTimeOfDay);
+        }
 
 
         /// <summary>有限かつ非負のゲーム内経過秒数だけ進め、日時更新後に変更先の時間帯を通知する</summary>
@@ -151,6 +301,24 @@ namespace _Project.Scripts.Core
         /// <example>CampStageを読み込めなかった場合に呼ぶ</example>
         public void ClearCaptureReturn() => _captureReturnPending = false;
 
+        /// <summary>ノルマ失敗からキャンプへ戻った主人公の台詞を一度だけ予約する</summary>
+        /// <example>状態復元後、CampStageを読み込む前に呼ぶ</example>
+        public void MarkRetryReturn() => _retryReturnPending = true;
+
+        /// <summary>再挑戦の帰還会話を一度だけ取り出す</summary>
+        /// <returns>未処理の再挑戦帰還があればtrue</returns>
+        /// <example>CampStageの開始会話を選ぶときに呼ぶ</example>
+        public bool ConsumeRetryReturn()
+        {
+            if (!_retryReturnPending) return false;
+            _retryReturnPending = false;
+            return true;
+        }
+
+        /// <summary>キャンプ読み込み失敗時の帰還予約を取り消す</summary>
+        /// <example>再読み込みに失敗したときに呼ぶ</example>
+        public void ClearRetryReturn() => _retryReturnPending = false;
+
         /// <summary>時計を次の昼7時まで進め、変更があれば時間帯を通知する</summary>
         /// <example>StartDay()で昼の開始時刻へ進める 同じ7時なら変更しない</example>
         public void StartDay() => AdvanceToTimeOfDay(TimeOfDay.Day);
@@ -181,6 +349,22 @@ namespace _Project.Scripts.Core
             return storyFlags.Contains(storyFlag);
         }
 
+#if UNITY_EDITOR
+        /// <summary>初回の昼釣りと交換を済ませ、初回夜の遭遇と釣果を確認前の状態に戻す</summary>
+        /// <example>UnityのInspectorから同じ遭遇を繰り返し確認するときに呼ぶ</example>
+        public void PrepareFirstNightFishingPreview()
+        {
+            SetStoryFlag(StoryFlag.FirstFishingCompleted);
+            SetStoryFlag(StoryFlag.FirstExchangeCompleted);
+            storyFlags.Remove(StoryFlag.FirstNightEncounterReturned);
+            storyFlags.Remove(StoryFlag.FirstNightFishingCompleted);
+            storyFlags.Remove(StoryFlag.FirstNightExchangeCompleted);
+            ClearCaptureReturn();
+
+            if (CurrentTimeOfDay != TimeOfDay.Night) StartNight();
+        }
+#endif
+
         /// <summary>
         /// ゲーム内時刻から、その時刻の時間帯を判定する
         /// </summary>
@@ -203,8 +387,10 @@ namespace _Project.Scripts.Core
             _isDisposed = true;
 
             _timeOfDayChanged.Dispose();
+            _fishCaught.Dispose();
             _currentWeek.Dispose();
             _currentDay.Dispose();
+            _mainGameStartDay.Dispose();
             _gameHours.Dispose();
             _gameSeconds.Dispose();
         }

@@ -10,6 +10,7 @@ namespace MiniGame
         public float Duration = 2f;
         public float Inner = .60f, GreatInner = .68f, GreatOuter = .74f, Outer = .82f;
         public Font Typeface;
+        public Sprite BobberSprite;
         public bool IsPlayable => Typeface && Duration > 0 && !float.IsInfinity(Duration)
             && 0 < Inner && Inner < GreatInner && GreatInner < GreatOuter && GreatOuter < Outer && Outer < 1;
 

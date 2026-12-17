@@ -1,0 +1,61 @@
+{
+  "units": "meters",
+  "parts": [
+    {
+      "name": "Body",
+      "vertices": 2508,
+      "triangles": 4596,
+      "non_manifold_edges": 0,
+      "signed_volume": 35.62021889769958,
+      "uv_layers": 1,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "materials": [
+        "CampHouse_WallWood",
+        "CampHouse_Trim"
+      ]
+    },
+    {
+      "name": "Roof",
+      "vertices": 1320,
+      "triangles": 2420,
+      "non_manifold_edges": 0,
+      "signed_volume": 9.452406194583343,
+      "uv_layers": 1,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "materials": [
+        "CampHouse_RoofWood",
+        "CampHouse_Trim"
+      ]
+    },
+    {
+      "name": "Door",
+      "vertices": 360,
+      "triangles": 660,
+      "non_manifold_edges": 0,
+      "signed_volume": 0.8803687741762632,
+      "uv_layers": 1,
+      "origin": [
+        0.7549999952316284,
+        -2.3450000286102295,
+        0.09000003337860107
+      ],
+      "materials": [
+        "CampHouse_WallWood",
+        "CampHouse_Iron"
+      ]
+    }
+  ],
+  "textures": [
+    "WallWood.png",
+    "RoofWood.png"
+  ],
+  "triangles": 7676
+}

@@ -138,7 +138,8 @@ public static class FishingMiniGameChecks
             foreach (string guid in AssetDatabase.FindAssets("t:FishDefinition", new[] { "Assets/_Project/SO/Item/Fish" }))
             {
                 var asset = AssetDatabase.LoadAssetAtPath<FishDefinition>(AssetDatabase.GUIDToAssetPath(guid));
-                Check(asset.MiniGameOptions?.Any(o => o.Type == MiniGameType.TidalRoute) == true, $"{asset.name}: 海図を抽選候補に登録する");
+                Check(asset.MiniGameOptions?.Any(o => o?.Type == MiniGameType.TidalRoute && o.Weight > 0) == true,
+                    $"{asset.name}: 海図を抽選できる重みで登録する");
                 selector.Select(asset, () => 0);
                 var last = selector.Select(asset, () => 0.999f);
                 if (asset.ItemId is 1001 or 1009)

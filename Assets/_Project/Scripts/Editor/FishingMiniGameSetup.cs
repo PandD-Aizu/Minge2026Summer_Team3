@@ -13,7 +13,7 @@ public static class FishingMiniGameSetup
 {
     private const string SettingsFolder = "Assets/_Project/SO/MiniGame/Gauge";
     private const string PrefabPath = "Assets/_Project/Prefab/Canvas/GaugeMiniGameCanvas.prefab";
-    private const string FramePath = "Assets/_Project/Graphics/G_MiniGame/fishing_meter_frame.png";
+    private const string FramePath = "Assets/_Project/Graphics/Fishing/MiniGames/fishing_meter_frame.png";
 
     /// <summary>現在開いている釣りシーンに不足する設定と画面を追加する</summary>
     /// <returns>接続した魚の数</returns>

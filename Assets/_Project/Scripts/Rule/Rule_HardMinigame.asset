@@ -12,9 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2d28f6b8f7a9667428c7f33046146922, type: 3}
   m_Name: Rule_HardMinigame
   m_EditorClassIdentifier: Assembly-CSharp::RuleData
-  ruleName: "\u30DF\u30CB\u30B2\u30FC\u30E0\u306E\u4E00\u90E8\u304C\u5909\u66F4\u3055\u308C\u308B"
-  description: 
-  ruleType: 2
+  ruleId: a347ec14e502bf040ad9cc4f9148be81
+  ruleName: ミニゲームで3回失敗してはいけない
+  description: 週の間に3回失敗すると翌日の商品が草になる
+  ruleType: 3
   targetFish: 
   requireCount: 0
   reward: 0

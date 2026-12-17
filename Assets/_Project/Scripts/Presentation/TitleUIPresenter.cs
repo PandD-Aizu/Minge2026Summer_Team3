@@ -4,6 +4,7 @@ using Cysharp.Threading.Tasks;
 using Input;
 using R3;
 using SceneLoadServices;
+using SaveSettings;
 using UnityEngine;
 using VContainer.Unity;
 
@@ -14,6 +15,7 @@ namespace Presentation
         private readonly SceneLoadService _sceneLoadService;
         private readonly TitleUIView _titleUIView;
         private readonly InputModeService _inputMode;
+        private readonly GameSaveCoordinator _gameSave;
         private readonly CompositeDisposable _disposables = new();
         private bool _isLoading;
 
@@ -24,11 +26,12 @@ namespace Presentation
         /// <param name="clockController">タイトル表示中の時計を停止する共有Controller</param>
         /// <example>TitleLifetimeScopeのEntryPointとして生成する</example>
         public TitleUIPresenter(SceneLoadService sceneLoadService, TitleUIView titleUIView, InputModeService inputMode,
-            ClockController clockController)
+            ClockController clockController, GameSaveCoordinator gameSave)
         {
             _sceneLoadService = sceneLoadService;
             _titleUIView = titleUIView;
             _inputMode = inputMode;
+            _gameSave = gameSave;
 
             // シーンの寿命と停止要求をそろえ、遷移失敗時もタイトル中の停止を維持する
             clockController.Pause().AddTo(_disposables);
@@ -41,11 +44,27 @@ namespace Presentation
             // タイトル上でインベントリなどのゲーム操作を受け付けない
             _inputMode.DisableAllInputs();
             _titleUIView.SetInteractable(true);
+            _titleUIView.SetContinueAvailable(_gameSave.HasPlayableSave);
             _titleUIView.StartButton.Select();
 
-            _titleUIView.OnStartButtonClick.Subscribe(_ => LoadSceneAsync("Intro", _titleUIView.StartButton).Forget()).AddTo(_disposables);
+            _titleUIView.OnStartButtonClick.Subscribe(_ => StartNewGameAsync().Forget()).AddTo(_disposables);
+            _titleUIView.OnContinueButtonClick.Subscribe(_ =>
+                LoadSceneAsync("CampStage", _titleUIView.ContinueButton).Forget()).AddTo(_disposables);
             _titleUIView.OnSettingButtonClick.Subscribe(_ => LoadSceneAsync("Option", _titleUIView.SettingButton).Forget()).AddTo(_disposables);
             _titleUIView.OnEndButtonClick.Subscribe(_ => QuitGame()).AddTo(_disposables);
+        }
+
+        /// <summary>新しいゲーム状態を保存してからIntroへ遷移する</summary>
+        /// <returns>初期化とシーン遷移を終えるまでの非同期処理</returns>
+        /// <example>タイトルのスタートボタンから一度呼ぶ</example>
+        private async UniTask StartNewGameAsync()
+        {
+            if (!_gameSave.BeginNewGame())
+            {
+                Debug.LogError("新しいゲームを開始できないため、セーブ先を確認する");
+                return;
+            }
+            await LoadSceneAsync("Intro", _titleUIView.StartButton);
         }
 
         /// <summary>多重実行を防ぎながらシーンを開き、失敗時は元のボタンへ操作を戻す</summary>

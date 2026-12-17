@@ -9,6 +9,22 @@ namespace InventoryData
     /// <summary>所持品と残高を同一スナップショットで保存する</summary>
     public class Inventory
     {
+        /// <summary>夜釣り開始時の所持数・所持金・強化段階を独立したコピーで保持する</summary>
+        public sealed class Snapshot
+        {
+            internal readonly Dictionary<int, int> Items;
+            internal readonly Dictionary<int, int> Levels;
+            internal readonly int Balance;
+
+            /// <summary>現在の辞書をコピーし、後の釣果や取引から保存点を分離する</summary>
+            internal Snapshot(Dictionary<int, int> items, Dictionary<int, int> levels, int balance)
+            {
+                Items = new Dictionary<int, int>(items);
+                Levels = new Dictionary<int, int>(levels);
+                Balance = balance;
+            }
+        }
+
         private Dictionary<int, int> _items = new();
         // 強化はアイテム所持数と分離し、残高と同じスナップショットで保存する
         private Dictionary<int, int> _upgradeLevels = new();
@@ -16,10 +32,101 @@ namespace InventoryData
         private readonly bool _loadFailed;
         public IReadOnlyDictionary<int, int> Items => new ReadOnlyDictionary<int, int>(_items);
         public int Balance { get; private set; } = 100;
+        public bool CanRestorePersistentData => !_loadFailed;
 
         /// <summary>保存先を持たない検証用の所持品を作る</summary>
         /// <example>new Inventory()でメモリ上だけの検証を行う</example>
         public Inventory() { }
+
+        /// <summary>再挑戦で戻す所持品・所持金・強化の保存点を作る</summary>
+        /// <returns>現在の状態をコピーした保存点</returns>
+        /// <example>夜釣りへ出発する段階で一度だけ呼ぶ</example>
+        public Snapshot CreateSnapshot() => new(_items, _upgradeLevels, Balance);
+
+        /// <summary>所持品、残高、強化を週開始の保存形式へ写す</summary>
+        /// <returns>独立したアイテム・強化リストを持つ保存データ</returns>
+        /// <example>GameSaveCoordinatorが週の開始と毎朝に取得する</example>
+        public EconomySnapshotData CapturePersistentData()
+        {
+            var data = new EconomySnapshotData { balance = Balance };
+            foreach (var pair in _items)
+                data.ownedItems.Add(new OwnedItemData { itemId = pair.Key, count = pair.Value });
+            foreach (var pair in _upgradeLevels)
+                data.upgradeLevels.Add(new UpgradeLevelData { upgradeId = pair.Key, level = pair.Value });
+            return data;
+        }
+
+        /// <summary>保存された経済状態を検証して所持品へ反映する</summary>
+        /// <param name="data">CapturePersistentDataで取得した値</param>
+        /// <param name="error">無効な値があれば理由</param>
+        /// <returns>反映できた場合はtrue</returns>
+        /// <example>週初めの再挑戦で呼ぶ</example>
+        public bool TryRestorePersistentData(EconomySnapshotData data, out string error)
+        {
+            error = "保存された所持品データが無効";
+            if (_loadFailed || !IsValidPersistentData(data)) return false;
+
+            var items = new Dictionary<int, int>();
+            foreach (var item in data.ownedItems)
+                items.Add(item.itemId, item.count);
+            var levels = new Dictionary<int, int>();
+            foreach (var upgrade in data.upgradeLevels)
+                levels.Add(upgrade.upgradeId, upgrade.level);
+
+            _items = items;
+            _upgradeLevels = levels;
+            Balance = data.balance;
+            error = null;
+            return true;
+        }
+
+        /// <summary>経済データの数量、ID、重複、強化上限を変更前に検査する</summary>
+        /// <param name="data">検査する保存状態</param>
+        /// <returns>所持品へ安全に復元できる場合はtrue</returns>
+        /// <example>複数の保存領域を一括で復元する前に呼ぶ</example>
+        public static bool IsValidPersistentData(EconomySnapshotData data)
+        {
+            if (data == null || data.balance < 0 || data.ownedItems == null || data.upgradeLevels == null)
+                return false;
+
+            var itemIds = new HashSet<int>();
+            foreach (var item in data.ownedItems)
+                if (item == null || item.itemId <= 0 || item.count <= 0 || !itemIds.Add(item.itemId))
+                    return false;
+
+            var upgradeIds = new HashSet<int>();
+            foreach (var upgrade in data.upgradeLevels)
+                if (upgrade == null || upgrade.upgradeId <= 0 || upgrade.level <= 0
+                    || upgrade.level > Upgrades.UpgradeDefinition.MaximumLevel
+                    || !upgradeIds.Add(upgrade.upgradeId))
+                    return false;
+
+            return true;
+        }
+
+        /// <summary>新規開始用に所持品、残高、強化を初期値へ戻す</summary>
+        /// <returns>既存セーブを安全に扱える場合はtrue</returns>
+        /// <example>GameSaveCoordinatorがタイトルの新規開始前に呼ぶ</example>
+        public bool ResetForNewGame()
+        {
+            if (_loadFailed) return false;
+            _items = new Dictionary<int, int>();
+            _upgradeLevels = new Dictionary<int, int>();
+            Balance = 100;
+            return true;
+        }
+
+        /// <summary>保存成功を確認してから保存点の所持品・所持金・強化へ戻す</summary>
+        /// <param name="snapshot">同じセッションで取得した保存点</param>
+        /// <param name="error">復元に失敗した理由</param>
+        /// <returns>ファイルとメモリの両方へ復元できた場合はtrue</returns>
+        /// <example>再挑戦時にTryRestoreSnapshot(checkpoint, out error)を呼ぶ</example>
+        public bool TryRestoreSnapshot(Snapshot snapshot, out string error)
+        {
+            if (snapshot == null) { error = "夜釣りの保存点がない"; return false; }
+            return TryCommit(new Dictionary<int, int>(snapshot.Items), snapshot.Balance,
+                new Dictionary<int, int>(snapshot.Levels), out error);
+        }
 
         /// <summary>既存セーブから所持品と残高を復元する</summary>
         /// <param name="save">共有するセーブサービス</param>
@@ -146,6 +253,8 @@ namespace InventoryData
                 foreach (var pair in next) data.ownedItems.Add(new OwnedItemData { itemId = pair.Key, count = pair.Value });
                 data.upgradeLevels = new List<UpgradeLevelData>();
                 foreach (var pair in levels) data.upgradeLevels.Add(new UpgradeLevelData { upgradeId = pair.Key, level = pair.Value });
+                if (data.hasGameplay && data.gameplay != null)
+                    CopyEconomyToGameplay(data.gameplay, next, (int)balance, levels);
                 if (!_save.WriteSaveData(data)) { error = "保存に失敗したため取引を中止した"; return false; }
             }
             _items = next;
@@ -153,6 +262,22 @@ namespace InventoryData
             Balance = (int)balance;
             error = null;
             return true;
+        }
+
+        /// <summary>既存の進行セーブにも取引後の経済状態を同じ書込みで反映する</summary>
+        /// <param name="gameplay">ゲーム進行・ノルマ・経済の保存状態</param>
+        /// <param name="items">更新後の所持品</param>
+        /// <param name="balance">更新後の所持金</param>
+        /// <param name="levels">更新後の強化段階</param>
+        private static void CopyEconomyToGameplay(GameplaySaveData gameplay,
+            Dictionary<int, int> items, int balance, Dictionary<int, int> levels)
+        {
+            var economy = new EconomySnapshotData { balance = balance };
+            foreach (var pair in items)
+                economy.ownedItems.Add(new OwnedItemData { itemId = pair.Key, count = pair.Value });
+            foreach (var pair in levels)
+                economy.upgradeLevels.Add(new UpgradeLevelData { upgradeId = pair.Key, level = pair.Value });
+            gameplay.economy = economy;
         }
 
         /// <summary>作業用コピーへ数量変更を適用する</summary>

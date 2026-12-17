@@ -19,7 +19,33 @@ namespace InventoryData
     /// <summary>設置物のPrefabと姿勢をプレイ中保持し、元のステージに入り直した時に復元する</summary>
     public sealed class StagePlacements : IDisposable
     {
+        /// <summary>シーンごとの設置物を独立したリストで保持する</summary>
+        public sealed class Snapshot
+        {
+            internal readonly Dictionary<string, List<(GameObject Prefab, Pose Pose)>> Scenes = new();
+        }
+
         private readonly Dictionary<string, List<(GameObject Prefab, Pose Pose)>> _byScene = new();
+
+        /// <summary>現在の設置記録をコピーする</summary>
+        /// <returns>後の設置で変化しない保存点</returns>
+        /// <example>夜釣り開始時の保存点へ含める</example>
+        public Snapshot CreateSnapshot()
+        {
+            var snapshot = new Snapshot();
+            foreach (var pair in _byScene) snapshot.Scenes.Add(pair.Key, new(pair.Value));
+            return snapshot;
+        }
+
+        /// <summary>次のシーン読み込みで生成する設置記録を保存点へ戻す</summary>
+        /// <param name="snapshot">夜釣り開始時の設置物</param>
+        /// <example>古いシーンを再読み込みで破棄する直前に呼ぶ</example>
+        public void RestoreSnapshot(Snapshot snapshot)
+        {
+            if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+            _byScene.Clear();
+            foreach (var pair in snapshot.Scenes) _byScene.Add(pair.Key, new(pair.Value));
+        }
 
         /// <summary>ステージ読み込み後の復元を開始する</summary>
         /// <example>GameLifetimeScopeで一度だけ生成する</example>
