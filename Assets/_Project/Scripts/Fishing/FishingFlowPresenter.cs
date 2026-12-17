@@ -122,7 +122,8 @@ namespace _Project.Scripts.Fishing
                 State = FishingState.Result;
                 // ゲームのUIはPlayAsyncのfinallyで閉じられている Escだけは結果中も受け付ける
                 fishAdded = await _results.PlayResultAsync(result, fish, token,
-                    retrieveToken => _cast.PlayRetrieveAsync(result == MiniGameResult.Miss ? null : fish.ItemImage, retrieveToken));
+                    retrieveToken => _cast.PlayRetrieveAsync(result == MiniGameResult.Miss ? null : fish.ItemImage, retrieveToken),
+                    _tutorial.CurrentStep == TutorialStep.CatchDayFish);
             }
             catch (OperationCanceledException) { }
             catch (Exception exception) { Debug.LogException(exception); }

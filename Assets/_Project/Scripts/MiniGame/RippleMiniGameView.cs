@@ -62,7 +62,9 @@ namespace MiniGame
             view._fish.GetComponent<Image>().color = new Color(1, 1, 1, 0.8f);
             view.Picture(root.transform, "アタリの帯", view.FrameSprite(), Vector2.zero, FrameDots);
             view.rectTransform.SetParent(root.transform, false);
-            view._float = view.Picture(root.transform, "ウキ", view.FloatSprite(), Vector2.zero, 0).rectTransform;
+            var bobberSprite = settings.BobberSprite;
+            view._float = view.Picture(root.transform, "ウキ", bobberSprite ? bobberSprite : view.FloatSprite(),
+                Vector2.zero, bobberSprite ? 12 : 0).rectTransform;
 
             // 操作説明は円の下の羊皮紙に置き、決定キーを札で示す
             view.Picture(root.transform, "説明の札", view.PlateSprite(), new Vector2(0, -228), 0);

@@ -238,7 +238,7 @@ namespace Controller
             TryAdvance(TutorialStep.RetreatFromFirstNightEncounter, TutorialStep.SeeUpperBeing);
         }
 
-        /// <summary>魚が釣れたことを通知し、昼と夜で次の段階へ進める</summary>
+        /// <summary>釣果を通知し、初回昼だけ一匹目で帰還案内へ進める</summary>
         /// <returns>チュートリアルが進んだ場合はtrue</returns>
         /// <example>ミニゲーム成功後に呼ぶ</example>
         public bool NotifyFishCaught()
@@ -254,26 +254,23 @@ namespace Controller
 
             if (CurrentStep == TutorialStep.CatchNightFish)
             {
-                // 初回夜のノルマが発行されている間は、必要数に届くまで帰還を許可しない
-                if (_nightFishingQuotaTarget > 0 && _nightFishingQuotaProgress < _nightFishingQuotaTarget)
-                    return false;
-
-                _gameProgress.SetStoryFlag(StoryFlag.FirstNightFishingCompleted);
-                SetStep(TutorialStep.ReturnFromNightFishing);
-                return true;
+                // 夜の釣果はノルマ表示へ反映し、釣り終了はキャンプへの手動帰還で決める
+                return false;
             }
 
             return false;
         }
 
-        /// <summary>発行中の初回夜ノルマの釣果数を釣りの帰還判定へ反映する</summary>
+        /// <summary>発行中の初回夜ノルマの進捗を釣りの案内状態へ反映する</summary>
         /// <param name="caught">ノルマに加算された現在の釣果数</param>
-        /// <param name="required">夜釣りの完了に必要な釣果数　0なら数量制限なし</param>
+        /// <param name="required">夜ノルマの目標数　0なら未発行として完了扱いにしない</param>
         /// <example>QuotaPresenterが発行時と進捗更新時に呼ぶ</example>
         public void SetNightFishingQuotaProgress(int caught, int required)
         {
-            _nightFishingQuotaProgress = Math.Max(0, caught);
             _nightFishingQuotaTarget = Math.Max(0, required);
+            _nightFishingQuotaProgress = _nightFishingQuotaTarget > 0
+                ? Math.Min(_nightFishingQuotaTarget, Math.Max(0, caught))
+                : 0;
         }
 
         /// <summary>集荷所への帰還を通知し、初回撤退は同じ夜を保ち、釣果帰還は時間を進める</summary>
@@ -292,6 +289,18 @@ namespace Controller
             {
                 _gameProgress.AdvanceGameTimeHours(19);
                 SetStep(TutorialStep.TalkToRadioBeforeFirstExchange);
+                return true;
+            }
+
+            if (CurrentStep == TutorialStep.CatchNightFish)
+            {
+                // 達成後の帰還だけを夜釣り完了とし、未達なら同じ夜へ戻れるよう状態を保つ
+                if (_nightFishingQuotaTarget <= 0 || _nightFishingQuotaProgress < _nightFishingQuotaTarget)
+                    return false;
+
+                _gameProgress.SetStoryFlag(StoryFlag.FirstNightFishingCompleted);
+                _gameProgress.AdvanceGameTimeHours(4);
+                SetStep(TutorialStep.TalkToRadioAfterNightFishing);
                 return true;
             }
 

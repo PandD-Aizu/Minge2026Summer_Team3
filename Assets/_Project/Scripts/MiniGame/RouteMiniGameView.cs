@@ -53,12 +53,12 @@ namespace MiniGame
             canvas.pixelPerfect = true;
             var scaler = GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1160, 750);
+            scaler.referenceResolution = new Vector2(1160, 840);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             CreateEffectSprites();
 
-            // 背景の幕は置かず、盤面だけを描いた270x172ドットの海図を4倍で釣り場の上に重ねる
-            _paper = Picture(transform, "海図", chart.ChartAt(time), Vector2.zero, new Vector2(1080, 688)).rectTransform;
+            // 画面上部をノルマ表示に空け、270×172ドットの海図を4倍で配置する
+            _paper = Picture(transform, "海図", chart.ChartAt(time), new Vector2(0, -56), new Vector2(1080, 688)).rectTransform;
 
             // 上位存在の目は障害物より奥に置き、残り時間が少ないときだけにじませる
             _eyes = new[]

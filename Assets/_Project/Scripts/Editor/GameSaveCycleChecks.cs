@@ -21,10 +21,63 @@ public static class GameSaveCycleChecks
     public static string Run()
     {
         RunManualSaveAndRestore();
+        RunTutorialSaveAndResume();
         RunMorningAndNightAutosave();
         RunWeeklyAdvanceAndRetry();
+        RunMidweekSaveRestartAndRetry();
         RunNewGameReset();
-        return "PASS: 手動保存と再起動復元、朝・夜の自動保存、週達成と未達復帰、新規開始時の状態初期化";
+        return "PASS: 手動保存と再起動復元、初回夜ノルマ途中・達成後の再開、朝・夜の自動保存、週達成と未達復帰、新規開始時の状態初期化";
+    }
+
+    /// <summary>初回夜の2匹目と5匹目の保存から再開し、追加の釣果を続けられることを検証する</summary>
+    /// <example>Runの前半で実行する</example>
+    private static void RunTutorialSaveAndResume()
+    {
+        VerifyTutorialSaveAndResume(2, 2);
+        VerifyTutorialSaveAndResume(5, 3);
+    }
+
+    /// <summary>期限とノルマ進捗を復元し、再開後の釣果を所持品へ追加できることを検証する</summary>
+    /// <param name="caughtFish">保存前の所持魚数</param>
+    /// <param name="quotaProgress">保存する練習ノルマの進捗</param>
+    /// <example>2匹の途中と5匹の達成後を別々の一時セーブで検証する</example>
+    private static void VerifyTutorialSaveAndResume(int caughtFish, int quotaProgress)
+    {
+        using var source = new Fixture(withPresenter: true);
+        SetTutorialStep(source, TutorialStep.CatchNightFish);
+        source.Quota.StartQuota(source.Quotas[0]);
+        Check(source.Quota.TryRestoreProgress(source.Quotas[0], quotaProgress),
+            "夜ノルマの途中または達成済み進捗を設定できない");
+        source.Tutorial.SetNightFishingQuotaProgress(quotaProgress, source.Quotas[0].QuotaAmount);
+        float deadline = source.Progress.GameSeconds.CurrentValue + 24f * 3600f;
+        source.Coordinator.UpdateQuotaState(0, deadline, true);
+        for (int i = 0; i < caughtFish; i++) source.Inventory.Add(1001);
+        int expectedFishCount = source.Inventory.GetCount(1001);
+        Check(source.Coordinator.SaveManual(), "初回夜のノルマと所持魚を保存できない");
+
+        using var restored = new Fixture(source.SavePath, false, true);
+        restored.Presenter.Initialize();
+        Check(restored.Tutorial.CurrentStep == TutorialStep.CatchNightFish
+            && restored.Tutorial.CanStartFishing,
+            "保存再開後に初回夜の釣りを続けられない");
+        Check(restored.Coordinator.TryGetRestoredQuota(out int week, out int progress, out float restoredDeadline)
+            && week == 0 && progress == quotaProgress && Mathf.Approximately(restoredDeadline, deadline),
+            "初回夜ノルマの進捗または期限が保存再開で変わった");
+        Check(!restored.IsAnnouncementPending, "保存再開で初回夜ノルマを中央告知し直した");
+        Check(restored.Inventory.GetCount(1001) == expectedFishCount,
+            "保存再開後に夜の所持魚数が一致しない");
+
+        restored.Progress.RecordFishCaught(1001);
+        restored.Inventory.Add(1001);
+        Check(!restored.Tutorial.NotifyFishCaught()
+            && restored.Tutorial.CurrentStep == TutorialStep.CatchNightFish,
+            "保存再開後の追加釣果で夜釣りが強制終了した");
+        Check(restored.Inventory.GetCount(1001) == expectedFishCount + 1
+            && restored.Quota.Progress == Math.Min(3, quotaProgress + 1),
+            "保存再開後の追加釣果が所持品またはノルマへ正しく反映されない");
+        Check(restored.Presenter.DeadlineSeconds == deadline,
+            "保存再開後の追加釣果で期限が変わった");
+        Check(restored.Coordinator.SaveManual(), "再開後の追加釣果を保存できない");
     }
 
     /// <summary>時計、チュートリアル、所持品、強化、ノルマを保存して新規サービスへ復元する</summary>
@@ -127,6 +180,61 @@ public static class GameSaveCycleChecks
             "復元した週初めの状態がディスクへ確定されない");
     }
 
+    /// <summary>週途中の手動保存を再起動後に失敗しても週初めの保存点へ戻す</summary>
+    /// <example>Runの週進行検証の後に実行する</example>
+    private static void RunMidweekSaveRestartAndRetry()
+    {
+        using var source = new Fixture(withPresenter: true);
+        source.Progress.BeginMainGame();
+        source.SetTutorialStep(TutorialStep.Completed);
+        source.RestoreEconomy(7500, 4, 3);
+        source.Presenter.Initialize();
+
+        double weekStartSeconds = source.Progress.GameSeconds.CurrentValue;
+        double deadline = source.Presenter.DeadlineSeconds;
+        Check(source.Coordinator.HasWeekStartCheckpoint,
+            "週のノルマ発行時に週初めの保存点が作られない");
+
+        source.Progress.AdvanceGameTimeByHours(24);
+        source.Progress.RecordFishCaught(1001);
+        source.Inventory.Add(1001);
+        source.RestoreEconomy(12000, 5, 1);
+        Check(source.Coordinator.SaveManual(), "週途中の手動保存に失敗した");
+
+        using var restored = new Fixture(source.SavePath, false, true);
+        restored.Presenter.Initialize();
+        Check(restored.Coordinator.HasWeekStartCheckpoint
+            && restored.Presenter.CurrentQuota.Value == restored.Quotas[1]
+            && restored.Quota.Progress == 1
+            && Mathf.Approximately((float)restored.Presenter.DeadlineSeconds, (float)deadline),
+            "再起動後に週途中のノルマ、進捗、期限または週初めの保存点を復元できない");
+
+        restored.Progress.AdvanceGameTimeSeconds((float)(restored.Presenter.DeadlineSeconds
+            - restored.Progress.GameSeconds.CurrentValue));
+        Check(restored.Results.Count == 1 && !restored.Results[0].Succeeded,
+            "再起動後の未達期限で週末失敗を判定しない");
+
+        var retry = new WeeklyRetryController(restored.Coordinator, restored.Presenter,
+            () => UniTask.FromResult(true));
+        Check(retry.RestartAsync().GetAwaiter().GetResult(),
+            "再起動後の週初め復帰に失敗した: " + retry.LastError);
+        Check(Mathf.Approximately(restored.Progress.GameSeconds.CurrentValue, (float)weekStartSeconds)
+            && restored.Progress.CurrentWeek.CurrentValue == 1
+            && restored.Quota.Progress == 0
+            && Mathf.Approximately((float)restored.Presenter.DeadlineSeconds, (float)deadline),
+            "再起動後の週失敗から週初めの日付、進捗、期限へ戻らない");
+        Check(restored.Inventory.Balance == 7500
+            && restored.Inventory.GetCount(1001) == 4
+            && restored.Inventory.GetUpgradeLevel(1) == 3,
+            "再起動後の週失敗から週初めの経済状態へ戻らない");
+
+        var persisted = restored.Save.LoadSaveData();
+        Check(persisted.hasGameplay && persisted.hasWeekStart
+            && Mathf.Approximately(persisted.gameplay.progress.gameSeconds, (float)weekStartSeconds)
+            && Mathf.Approximately(persisted.weekStart.progress.gameSeconds, (float)weekStartSeconds),
+            "再起動後に復元した週初めが現在セーブと再挑戦点へ保存されない");
+    }
+
     /// <summary>新規開始で進行・週初め・経済・一時効果を消し音量と会話履歴を保つ</summary>
     private static void RunNewGameReset()
     {
@@ -204,6 +312,10 @@ public static class GameSaveCycleChecks
         private IDisposable _resultSubscription;
         private QuotaView _view;
         private bool _ownsSavePath;
+        /// <summary>復元時に新しい中央告知を待っているか</summary>
+        public bool IsAnnouncementPending => _view != null && (bool)typeof(QuotaView).GetField(
+            "_awaitingConfirmation", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .GetValue(_view);
 
         /// <summary>既存一時セーブを作るか読み、ゲームサービスを初期化する</summary>
         /// <param name="savePath">再起動復元で共有する一時ファイル、未指定なら新規</param>

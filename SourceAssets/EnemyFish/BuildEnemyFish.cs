@@ -10,7 +10,7 @@ using UnityEngine;
 public static class BuildEnemyFish
 {
     public const string FishPath = "Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1013_EnemyFish.asset";
-    public const string ImagePath = "Assets/_Project/Graphics/G_Fish/G_FishStrange/EnemyFish.png";
+    public const string ImagePath = "Assets/_Project/Graphics/Fishing/Fish/Strange/EnemyFish.png";
 
     /// <summary>未使用IDで魚を作り、カタログ・夜釣り候補・4週目のノルマへ登録する</summary>
     /// <returns>作成した魚と候補を追加した釣り場の数</returns>

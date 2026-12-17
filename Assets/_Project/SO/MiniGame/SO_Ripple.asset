@@ -18,3 +18,4 @@ MonoBehaviour:
   GreatOuter: 0.74
   Outer: 0.82
   Typeface: {fileID: 12800000, guid: f871817eb0fedb94098b79be08167a1e, type: 3}
+  BobberSprite: {fileID: 21300000, guid: c155ec605f84486899b9b59b3f9781c1, type: 3}

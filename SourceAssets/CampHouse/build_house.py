@@ -173,7 +173,7 @@ def build():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     (OUTPUT / "Textures").mkdir(exist_ok=True)
     PREVIEW.mkdir(parents=True, exist_ok=True)
-    textures = PROJECT / "Assets/_Project/Graphics/G_Texture"
+    textures = PROJECT / "Assets/_Project/Graphics/Environment/Props"
     for original, output in [("home_sokumen.png", "WallWood.png"),
                              ("yane_sokumen.png", "RoofWood.png")]:
         shutil.copyfile(textures / original, OUTPUT / "Textures" / output)

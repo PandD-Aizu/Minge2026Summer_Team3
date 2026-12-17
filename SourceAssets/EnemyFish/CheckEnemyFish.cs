@@ -26,7 +26,7 @@ using VContainer;
 public static class CheckEnemyFish
 {
     private const string FishPath = "Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1013_EnemyFish.asset";
-    private const string ImagePath = "Assets/_Project/Graphics/G_Fish/G_FishStrange/EnemyFish.png";
+    private const string ImagePath = "Assets/_Project/Graphics/Fishing/Fish/Strange/EnemyFish.png";
     private const string Output = "Artifacts/EnemyFish";
 
     /// <summary>保存済みSO・Sprite・カタログ・全釣り場の参照を検証する</summary>

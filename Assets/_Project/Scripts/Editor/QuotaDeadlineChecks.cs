@@ -11,32 +11,91 @@ using Object = UnityEngine.Object;
 /// <summary>独立した進行データでノルマの朝の期限と重複判定を検証する</summary>
 public static class QuotaDeadlineChecks
 {
-    /// <summary>初回遭遇前の未発行と、必要数まで夜釣りを続けられることを検証する</summary>
-    /// <returns>提示の重複・進捗初期化・早期帰還がない場合の結果</returns>
+    /// <summary>初回昼の一匹制限と、夜ノルマの先行告知・継続釣り・手動帰還を検証する</summary>
+    /// <returns>昼の制限、告知、進捗、期限、帰還が新仕様を満たす場合の結果</returns>
     /// <example>修正前後にRunTutorialQuotaを実行する</example>
     public static string RunTutorialQuota()
     {
+        VerifyFirstDayLimit();
+
         using var fixture = new Fixture(3);
         fixture.StartNightDeparture();
-        Check(fixture.Presenter.CurrentQuota.Value == null, "遭遇前の出発時にノルマを提示した");
-        fixture.ReportFirstNightEncounter();
         Check(fixture.Presenter.CurrentQuota.Value != null && fixture.Service.Progress == 0,
-            "遭遇の報告後にノルマを発行しない");
+            "最初のキャスト前に夜ノルマを発行しない");
+        Check(fixture.IsAnnouncementPending, "初回夜ノルマの中央告知を開始しない");
         double deadline = fixture.Presenter.DeadlineSeconds;
+
+        fixture.DismissAnnouncement();
+        fixture.ReportFirstNightEncounter();
+        Check(!fixture.IsAnnouncementPending,
+            "遭遇後の帰還・再出発で中央ノルマ告知を重複表示した");
+        Check(fixture.Presenter.DeadlineSeconds == deadline && fixture.Service.Progress == 0,
+            "遭遇後の報告でノルマの期限または進捗が変わった");
+
         fixture.Tutorial.NotifyEnteredFishingStage();
-        for (int count = 1; count <= 3; count++)
+        for (int count = 1; count <= 5; count++)
         {
             Check(fixture.Tutorial.CanStartFishing, "必要数を釣る前に釣りが禁止された");
             fixture.Progress.RecordFishCaught(1001);
             fixture.Tutorial.NotifyFishCaught();
-            Check(fixture.Service.Progress == count && fixture.Presenter.DeadlineSeconds == deadline,
-                "夜釣りの途中で進捗または期限をリセットした");
-            Check(fixture.Tutorial.CurrentStep == (count < 3
-                    ? TutorialStep.CatchNightFish : TutorialStep.ReturnFromNightFishing),
-                "夜釣りの帰還段階とノルマの必要数が一致しない");
+            Check(fixture.Service.Progress == Math.Min(count, 3)
+                && fixture.Presenter.DeadlineSeconds == deadline,
+                "夜の追加釣果でノルマ進捗または期限が不正に変わった");
+            Check(fixture.Tutorial.CurrentStep == TutorialStep.CatchNightFish,
+                "ノルマ達成だけで夜釣りから強制帰還した");
         }
 
-        return "PASS: 遭遇前のノルマなし、報告後に発行、1・2匹後も釣り継続、3匹で帰還、進捗と期限の保持";
+        Check(!fixture.Progress.HasStoryFlag(StoryFlag.FirstNightFishingCompleted),
+            "ノルマ達成だけで夜釣り完了フラグを立てた");
+        Check(fixture.Tutorial.NotifyReturnedToCollection()
+            && fixture.Tutorial.CurrentStep == TutorialStep.TalkToRadioAfterNightFishing,
+            "達成後に自分で帰還しても次のラジオ案内へ進まない");
+        Check(fixture.Progress.HasStoryFlag(StoryFlag.FirstNightFishingCompleted),
+            "達成後の手動帰還を完了状態として記録しない");
+        Check(fixture.Tutorial.NotifyRadioInteracted()
+            && fixture.Tutorial.IsCompleted
+            && fixture.Progress.CurrentDay.CurrentValue == 1
+            && fixture.Progress.CurrentWeek.CurrentValue == 1
+            && fixture.Progress.GameHours.CurrentValue == 7,
+            "帰還後の案内から本編1週目へ進めない");
+        fixture.Presenter.AcknowledgeResult();
+        Check(fixture.Presenter.CurrentQuota.Value?.QuotaAmount == 2,
+            "初回夜の達成確認後に本編ノルマへ進めない");
+
+        using var earlyReturn = new Fixture(3);
+        earlyReturn.StartNightDeparture();
+        double earlyReturnDeadline = earlyReturn.Presenter.DeadlineSeconds;
+        earlyReturn.DismissAnnouncement();
+        earlyReturn.ReportFirstNightEncounter();
+        earlyReturn.Tutorial.NotifyEnteredFishingStage();
+        earlyReturn.Progress.RecordFishCaught(1001);
+        earlyReturn.Tutorial.NotifyFishCaught();
+        float beforeEarlyReturn = earlyReturn.Progress.GameSeconds.CurrentValue;
+        Check(!earlyReturn.Tutorial.NotifyReturnedToCollection()
+            && earlyReturn.Tutorial.CurrentStep == TutorialStep.CatchNightFish
+            && earlyReturn.Progress.GameSeconds.CurrentValue == beforeEarlyReturn,
+            "ノルマ未達の帰還で時計・案内を先へ進めた");
+        earlyReturn.Tutorial.NotifyEnteredFishingStage();
+        Check(earlyReturn.Tutorial.CanStartFishing && earlyReturn.Service.Progress == 1
+            && earlyReturn.Presenter.DeadlineSeconds == earlyReturnDeadline,
+            "未達帰還後の再入場で夜釣りの進捗または期限を失った");
+
+        return "PASS: 初回昼1匹制限、初回夜の先行告知、遭遇後の期限・進捗保持、5匹まで継続、達成後の手動帰還、未達帰還";
+    }
+
+    /// <summary>初回昼の一匹目で帰還案内へ進み、二匹目を拒否することを検証する</summary>
+    /// <example>RunTutorialQuotaの冒頭で実行する</example>
+    private static void VerifyFirstDayLimit()
+    {
+        using var fixture = new Fixture(3);
+        fixture.Tutorial.NotifyRadioInteracted();
+        Check(fixture.Tutorial.CanStartFishing, "初回昼の釣りを開始できない");
+        fixture.Progress.RecordFishCaught(1001);
+        Check(fixture.Tutorial.NotifyFishCaught()
+            && fixture.Tutorial.CurrentStep == TutorialStep.ReturnToCollectionAtNight,
+            "初回昼の一匹目で帰還案内へ進まない");
+        Check(!fixture.Tutorial.CanStartFishing && !fixture.Tutorial.NotifyFishCaught(),
+            "初回昼の二匹目を釣れてしまう");
     }
 
     /// <summary>翌朝と週末の境界、達成と未達、未発行と破棄後を検証する</summary>
@@ -254,6 +313,9 @@ public static class QuotaDeadlineChecks
         private readonly QuotaView _view;
         private readonly QuotaData[] _data;
         private readonly IDisposable _resultSubscription;
+        /// <summary>中央告知を閉じるための新しいJ入力を待っているか</summary>
+        public bool IsAnnouncementPending => (bool)typeof(QuotaView).GetField("_awaitingConfirmation",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(_view);
 
         /// <summary>保存済みデータを変更せず、検証用Presenterを初期化する</summary>
         /// <example>using var fixture = new Fixture()</example>
@@ -282,8 +344,8 @@ public static class QuotaDeadlineChecks
             ReportFirstNightEncounter();
         }
 
-        /// <summary>ノルマを発行せずに初回夜へ出発する</summary>
-        /// <example>遭遇報告前に画面へノルマが出ないことを確認する</example>
+        /// <summary>初回夜ノルマが先に発行される出発段階まで進める</summary>
+        /// <example>遭遇より前の告知と期限を確認する</example>
         public void StartNightDeparture()
         {
             _tutorial.NotifyRadioInteracted();
@@ -292,6 +354,14 @@ public static class QuotaDeadlineChecks
             _tutorial.NotifyRadioInteracted();
             _tutorial.NotifyExchangeCompleted();
             _tutorial.NotifyRadioInteracted();
+        }
+
+        /// <summary>検証用ノルマ告知を閉じ、続く遷移の重複発表を確認できるようにする</summary>
+        /// <example>初回の中央告知を確認した直後に一度だけ呼ぶ</example>
+        public void DismissAnnouncement()
+        {
+            typeof(QuotaView).GetMethod("ShowCompact", System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.NonPublic).Invoke(_view, null);
         }
 
         /// <summary>初回遭遇から集荷所への報告を経て再出発できる段階へ進める</summary>

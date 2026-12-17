@@ -125,12 +125,16 @@ public static class ClockControllerChecks
             "初回遭遇の報告後に同じ夜の釣りを始められない");
         Check(!clock.IsPaused && progress.GameSeconds.CurrentValue == nightSeconds,
             "夜釣り開始後もチュートリアルの停止が残る");
-        tutorial.NotifyFishCaught();
-        Check(!clock.IsPaused && progress.GameSeconds.CurrentValue == nightSeconds,
+        Check(!tutorial.NotifyFishCaught(), "夜の釣果で手動帰還より先に進行した");
+        tutorial.SetNightFishingQuotaProgress(1, 1);
+        Check(tutorial.CurrentStep == TutorialStep.CatchNightFish
+            && !clock.IsPaused && progress.GameSeconds.CurrentValue == nightSeconds,
             "夜の魚を釣った後にチュートリアルの停止が復活した");
         Check(!tutorial.NotifyFishCaught() && !clock.IsPaused,
             "夜の釣果の重複通知で停止状態が変わった");
-        tutorial.NotifyReturnedToCollection();
+        Check(tutorial.NotifyReturnedToCollection()
+            && progress.HasStoryFlag(StoryFlag.FirstNightFishingCompleted),
+            "達成後の手動帰還で初回夜釣りを完了できない");
         float dawnSeconds = progress.GameSeconds.CurrentValue;
         Check(!clock.IsPaused && dawnSeconds == 28f * 3600f && progress.CurrentDay.CurrentValue == 0
             && progress.CurrentWeek.CurrentValue == 0

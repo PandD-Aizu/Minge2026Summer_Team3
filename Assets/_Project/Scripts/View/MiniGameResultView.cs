@@ -34,10 +34,11 @@ namespace _Project.Scripts.View
         /// <summary>釣果をフェードで表示し、時間経過またはJキーでフェードアウトしてカメラを戻す</summary>
         /// <param name="fish">釣った魚の画像、名前、説明</param>
         /// <param name="player">頭上表示の基準となるプレイヤー</param>
+        /// <param name="quantity">保存済みの獲得匹数</param>
         /// <param name="cancellation">シーン終了時に演出を中断するトークン</param>
         /// <returns>釣果表示とカメラ復帰が完了するまでの待機</returns>
         /// <example>魚の追加後にawait ShowFishAsync(fish, player, token)を呼ぶ</example>
-        public async UniTask ShowFishAsync(FishDefinition fish, Transform player, CancellationToken cancellation)
+        public async UniTask ShowFishAsync(FishDefinition fish, Transform player, int quantity, CancellationToken cancellation)
         {
             if (fish == null || player == null) return;
             EnsureFishUI();
@@ -45,7 +46,7 @@ namespace _Project.Scripts.View
             // 釣り開始時に確定したSOを使い、次の魚の抽選には影響されないようにする
             _fishImage.sprite = fish.ItemImage;
             _fishImage.enabled = fish.ItemImage != null;
-            _fishName.text = fish.ItemName;
+            _fishName.text = $"{fish.ItemName} ×{quantity}";
             _fishDescription.text = fish.Description;
             _resultText.enabled = false;
             _canvas.enabled = true;
