@@ -460,6 +460,8 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 | ECON-01 | 確定 | お金と物の購入・売却を区別し、画面と処理が同じ残高・所持数を参照する |
 | ECON-02 | 確定 | 残高不足・材料不足・無効数量・連続決定で片側だけ更新しない |
 | UPG-01 | 確定 | 交換所で移動速度・釣りゲージ増加速度を各5回まで購入し即反映する　段階別の価格・追加割合をSOで定義する　数値は8-5aの仮値 |
+| CATCH-01 | 部分確定 | 2026-12-17 JSTのユーザー依頼により、未強化の通常釣果をGood1匹・Great2匹・Miss0匹にする　所持品・表示・ノルマ・匹数条件の掟へ実獲得数を反映する　初回昼の1匹制限を例外にするかは確認中で、製品コードへの反映は未実施 |
+| UPG-02 | 未確定 | 現行に釣果数を増やす強化がないため「釣果数アップ」を追加候補にする　採否、整数加算・倍率の方式、段階別の価格と増加量、上限を具体化して既存の購入・保存へ接続する |
 | ALC-01 | 確定 | 交換所でアジ1匹を直接消費し、気配消しのポーション1本を所持品へ追加する |
 | ALC-02 | 部分確定 | ポーション使用で敵に見つかりにくくなる　反映先・量・期間・重ねがけはTBD-04 |
 | QUOTA-01 | 部分確定 | TUT-03の時点でノルマを提示する　数量・期限・納品方法・未達成時の結果はTBD-01 |
@@ -2557,11 +2559,177 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 
 対象集合: 8ファイル、SHA-256 `e6056084e2761643bc61b5ff41ad5dc5f8c0525bc778ca7800882f05dfa240f8`
 
+#### 9-2az. 12月16日の実装棚卸しと次の仕上げ計画
+
+【出所】2026-12-16 JST、現在の実装済み範囲を確認して次の計画を立てるユーザー依頼
+【現物確認】初回夜の釣り継続・先行告知・手動帰還、通常保存・週初め復帰・最終週の結末に加え、WeeklyRuleService・選択画面・4つの違反効果・通常保存と週初め保存への接続を確認した　EditorログにはWeeklyRuleChecks PASSがあり、既存の9-2au・9-2ayの検証記録を照合した　Unity Consoleの現在取得できたerrorは0件だった
+【実装と仕様の差】現物は本編の週初めに3候補から1つ選ぶ方式で、以前のRULE-01の毎朝方式とは異なる　WeeklyRulesProposalは会議用の仮仕様で、違反の翌日効果を含む　週ごと・毎朝のどちらを完成版へ採用するかユーザーへ確認し、回答前に確定仕様を変更していない
+【ビルド確認】Builds/Windows/20261216_weekly、WindowsQAの同名・移設先のexeを確認した　TempのCodexWindowsWeekly・CodexWindowsReleaseログはSucceeded・errors=0・warnings=21だった　Release側Assembly-CSharp.dllの更新17:21:57よりGameSaveCoordinator.csの更新17:23:42が後のため、既存ビルドを最新ソースの検証済みとは扱わない
+【既知の残件】9-2ayのミニゲームテスト不合格と1280×720のタイマー・ノルマ重なり、初回夜5匹からの手動帰還・保存再起動の通常入力確認、遭遇時の上下左右の背景、4週間の通し操作が残る　魚1013は現在Rotation・Gaugeの設定だがFishingMiniGameChecksは全魚にTidalRouteを要求するため、採用仕様を調べてデータと検証をそろえる
+【次の計画】新規の掟実装やWindows初回ビルドという古い作業順を、既存実装の仕上げ・不合格解消・最新Windows版の一日と保存再起動の確認へ更新した　続いて金曜のメンバー制作物統合、土曜の4週間確認、日曜の回帰と配布へ進む
+【実施範囲】今回の変更は作業計画と本書のみ　素材の削除・移動と既存の製品変更を保持し、テスト・Play・ビルドを新たに実行していない　ログやコードの存在を新たな実操作の合格とは扱わない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1013_EnemyFish.asset` | `dee36880f618ec16e65cdcc7bf78dd360432cc2bc7bc0d683d2e328a0060ad26` | 2026-12-16 JST | ミニゲームの現在の抽選設定を確認 | 分析済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `fb2b5b4d7545e2f5aa6ae52aced1e37fb4235a031fb607560b7f3edf0951d856` | 2026-12-16 JST | 昼1匹・夜継続と手動帰還の実装を確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `22966d1f786ea72079d9cf226c9da25064d0c9f63b5264ecac76fd11e144954c` | 2026-12-16 JST | 全魚のTidalRoute要求と既知の不合格を照合 | 分析済 |
+| `Assets/_Project/Scripts/Editor/WeeklyRuleChecks.cs` | `395f36e44710f6a04f53d761858b8f0f5bf2ad8b5f157289c315c31035668089` | 2026-12-16 JST | 週の選択・違反・翌日効果・復元の検証範囲を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/WeeklyRuleService.cs` | `9b0e74247bc197e4c6ab2425ffc499a8974dbde9fdaf5329d62cf5963b800550` | 2026-12-16 JST | SO参照、週の候補・違反結果・予約効果・保存状態を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `c139e20aa815fc6a4e9408a98be1940b18a304680890e46afb8a84e7b6c1d26e` | 2026-12-16 JST | 掟状態の進行保存への追加を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `bf9193ed76f67d3e71ec4e41366d2c6b532a39af835875173fb531a0075cb1b6` | 2026-12-16 JST | 掟の保存・移行と週初めチェックポイントを確認 | 分析済 |
+| `Docs/GameLoopMockup/WeeklyRulesProposal.md` | `21bb8142d1464f20e74567d8e23db53d495261c6b71f3d6b05cc86e4d7a4e6cc` | 2026-12-16 JST | 週方式と違反効果が仮仕様であることを確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `d2b29a5246c398ba24fe6574cb7cc18574128af28530d424e62f52264fd4f385` | 2026-12-16 JST | 最新の実装状況と仕上げ・統合・通し確認の順番へ更新 | 改修済 |
+
+対象集合: 9ファイル、SHA-256 `7711d5566c7f48c4a056ef2dd091f75d2a1e4e628b9df090899ba7a1948483b8`
+
+#### 9-2ba. 潮路の画面配置と魚1013の抽選修正
+
+【実装】2026-12-16 JST、魚1013に、他の魚と共通の潮路設定を既存2種類と同じ重みで追加した　全魚の候補に潮路と正の重みを要求し、個別の設定が実行可能かは既存の抽選器で検証する　潮路はCanvasの基準高と海図の位置を調整し、画面上部のノルマ領域を確保した
+
+【検証】Unity 6000.6.0f1で魚1013の既存検証の失敗を再現し、修正後に合格した　保存サイクル、保存失敗経路、チュートリアル再挑戦、ノルマ期限・各週、掟、時刻・時計の既存検証も合格した　釣り場で海図とノルマの矩形間隔を1280×720で約14px、1920×1080で約22pxと測定し、両方の画面でタイマーを目視確認した
+
+【Play Mode】一時セーブ・指定した開始位置と魚・仮想キーボードで、通常のJキャストから合わせまで進め、潮路・波紋合わせの成功で魚が1匹増え、時間切れでは増えないことを確認した　初回昼の釣果後の会話はJで進み、操作が復帰した　ノルマの中央表示はJ長押しで閉じず、離して再押下すると右上へ移った　`QuotaViewChecks.Run` はEdit Modeの仮想Jで押下エッジを検出できず不合格
+
+【Windows】`6c83000`と既存の作業中差分を含む現在のツリーから `Builds/Windows/20261216_workplan/` にx64版を作成した　Succeeded・エラー0件・警告21件で、実行ファイル・Addressables・FMOD Bankを確認した　Windowsでの起動と保存後のプロセス再起動、初回夜5匹と手動帰還、遭遇背景の四方向、4週間の通しプレイは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1013_EnemyFish.asset` | `00920357c1f393e8a62255f306d76e35001789c47623ad340365bc4db093730a` | 2026-12-16 JST | 実行可能な潮路を抽選候補へ追加 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `c15d33c52b66d06806014659a012b66331dc18f8731bbad616788656de90c455` | 2026-12-16 JST | 潮路が有効な候補として登録されていることを確認 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | `e3d116a837920565ffe3ed8cb844b9e2a033c8aa939ddb4f4cec027adc7e2ace` | 2026-12-16 JST | 海図の上部にノルマ領域を確保 | 改修済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `27c98fbd857b16a14a56c611e0e7be58ccd49ea31b3aaa875f7c147b3e79eeae` | 2026-12-16 JST | 修正結果・検証範囲・Windows版の場所を記録 | 改修済 |
+
+対象集合: 4ファイル、SHA-256 `0451f23a9893137f8299ff05a01c697a45ec8704aa0baf2e92d92c5b688007f8`
+
+#### 9-2bb. Good・Greatの獲得匹数と釣果数強化の追加計画
+
+【出所】2026-12-17 JST、ユーザーがGoodを1匹、Greatを2匹へ変更し、1回で釣れる数量を増やす強化が存在しなければ追加を検討する計画を求めた
+【静的確認】MiniGameResultPresenterはGood・GreatともInventory.Addの既定値1とRecordFishCaughtの1回通知を使っていた　UpgradeEffectとUpgradeServiceの現行効果はMoveSpeedとFishingGainで、FishingGainのSOは釣りやすさを改善する定義だった　釣果の匹数を増やす強化は確認できなかった　強化の詳細画面は現在割合で効果量を表示するため、数量強化には匹数の表示を接続する必要がある
+【計画】Good1匹・Great2匹・Miss0匹と実獲得数の表示、所持品・ノルマ・匹数を条件にする掟への反映を追加した　釣り成功1回と獲得匹数を区別し、演出中断・保存失敗・連打で二重追加や進捗の食い違いが起きない確認を含めた
+【強化の候補】釣果数アップを既存SOと購入・保存の仕組みへ追加する候補とし、整数加算ならLv1でGood2匹・Great3匹という第一案を記録した　採否・加算または倍率・価格・上限・段階値、初回昼の1匹制限を例外として保つかは確認中とした
+【実施範囲】CATCH-01・UPG-02、作業計画、本記録の更新のみ　製品コード・SO・テストは変更せず、Unity実行やテストは今回行っていない　既存の作業中差分は保持した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/FishingGain.asset` | `8cdd01af3ea3106a2c163b15c3b5b718e2b2e876b1386a8db7e38ac1d92c12ea` | 2026-12-17 JST | 現行の釣り強化が数量増加ではないことを確認 | 分析済 |
+| `Assets/_Project/Scripts/Core/GameProgress.cs` | `a2bdaf11783bc7ae814b0d8949444288c52a6f10263d45c4aba0b86e63678bf8` | 2026-12-17 JST | 魚ID単位の釣果通知を確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | `30ad43f4bbafdaf8fa7c052b9f97998167ac3857482e8809a90197709455d010` | 2026-12-17 JST | 現行の効果種別・段階別の価格と割合を確認 | 分析済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | `29d4447d82853414a6a3c6a35393b928dfb4b4497c3f89c502847a46055eb3b6` | 2026-12-17 JST | 強化画面の効果量と段階表示を確認 | 分析済 |
+| `Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs` | `1c85093685ec3e531628b94451b1a9c5534bda67227b5fe1c2ba88e3039ccd0c` | 2026-12-17 JST | 現行の2効果と購入・倍率の計算を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/MiniGameResultPresenter.cs` | `cd333e3027e52bc48307dd02a94a4c76e0f5e121a7337eb682f82128bf251370` | 2026-12-17 JST | 成績別の演出と共通の1匹追加・通知を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `0d5c56fa4a927947363aa0c70afbd7be85456ac996bae8f0ea9d204aec103144` | 2026-12-17 JST | 成績別数量・追加強化候補・保存と掟への反映・確認条件を追記 | 改修済 |
+
+対象集合: 7ファイル、SHA-256 `5e33809c1d1b009fe861e4d3006ccfe666ba6b1121296b96f7cd1f68d8d5d4bc`
+
+#### 9-2bc. 未登録の魚イラストと名前・説明付きSOの追加計画
+
+【出所】2026-12-17 JST、魚の画像はあるがSOへ未登録のものを調べ、名前と説明を追加する計画を立てるユーザー依頼
+【調査】FishDefinitionのスクリプトGUIDをAssets全体で検索すると魚SOは13件で、全件に名前・説明がありItemCatalogへ登録されていた　SpriteのGUID照合では通常魚8件・異形魚5件が既存画像を参照していた　SourceAssetsに通常魚4点と異形魚8点の未登録画像があり、現在の魚画像との生バイトSHA-256も一致しなかった
+【追加候補】通常魚はsakana_016〜019、異形魚はfish_005〜012の計12点　Assets内のsanana002_maguro.pngも魚SOからの参照がなく、追加または既存魚の差し替え用途を確認する別候補にした　既存のビンチョウマグロはsakana_002.pngを参照していた
+【名前と説明】画像の診断用一覧を作成して目視し、通常魚4件はローカルコミット0772e6eのコブダイ・ナンヨウハギ・ミズクラゲ・カクレクマノミを名称の根拠にした　異形魚8件は見た目に合わせた仮名と創作説明を作業計画へ記録した　既存のEnemyFishの日本語名整理も候補にし、対象ID1013の参照を保つ
+【計画】原本を保ちながらSpriteを採用し、重複しないItemIdと名前・説明・異形分類・売値・難易度・ミニゲームをSOへ登録する　ItemCatalogと使用中のFishCatalog・釣り場の候補へ接続し、昼夜抽選・釣果数量・売却・保存復元を検証する　4週目の対象魚の抽選率への影響も確認する
+【実施範囲】作業計画・素材リスト・本書の更新と診断用一覧の作成のみ　採用元の画像・既存のSO・製品コードは変更せず、Unity・テスト・ビルドは今回実行していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sanana002_maguro.png` | `cea74f6dc80677a8e7d5ddb28a8f920c7179b6319e9eafee6f716fa1509fc6e7` | 2026-12-17 JST | 既存SOからの画像参照がない候補を確認 | 分析済 |
+| `Assets/_Project/SO/Item/ItemCatalog.asset` | `da917abba1518d352078ccfdc9b61e894f8e1709d6c691883abff76b2305c170` | 2026-12-17 JST | 既存の魚SO13件の登録を確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/Item/Fish/FishDefinition.cs` | `f2c64609d4489b6599171cc0fea4f79c5a9de46dc410e0351c6ceb26850ad41e` | 2026-12-17 JST | 魚の分類・画像・ミニゲームなどの定義を確認 | 分析済 |
+| `Docs/GameLoopMockup/GraphicsAssetList.md` | `acc92a0249c257d13cf62d601fa42c1e05e708c2aa675dba8204f031b872b615` | 2026-12-17 JST | 未採用魚素材と追加計画の対応を追記 | 改修済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `c96f4ca635fbe505e1daf12b78436cd3b6e7f5526c8d61c59e9dd56f62b3cd99` | 2026-12-17 JST | 名称・説明の候補と登録・実操作確認の計画を追加 | 改修済 |
+| `SourceAssets/Graphics/Fishing/Fish/Normal/sakana_016.png` | `748f5b9ddee8cf494a721e11d8c9ed6a86b57db839efbce9ee17afa5e6403806` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Normal/sakana_017.png` | `30a2b3bbc77dd484780c7f350fcfffec92a5d976885631e22d849626d09e5819` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Normal/sakana_018.png` | `11bb487eac6af06457ba833e4b192b463b2a0940a3373bf0a46a7ae1bf2b5353` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Normal/sakana_019.png` | `1d204e9faf850317b4298d7821f364c079ae8c0f211522c2d4a42cac6379e93d` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_005.png` | `24f018b34832a51bc668df0ce6e5069b4e36865b731f9bfe2dcbeec36a6c46b3` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_006.png` | `d2b2553f035c0b094c254a8cb136c1b699ac6710d7f0971426a284701e20d905` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_007.png` | `e63ec0e3931aece7bc9b94b29ab2ab19fbda3169ee6c6b4a9a5d25572c568cd9` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_008.png` | `09d864cb0d3fda7c78b3bd4d7734f01411f35ad0a45625174887d0908960ca3b` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_009.png` | `82f54e7e4e74e0c685093887b9de3e334776b2a2cba546f97a331a70ffbc0c77` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_010.png` | `e94e633f42d2ed49c8ad0a3939b7084cb9be798d18d9e5de3899d2811e9ae64a` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_011.png` | `fa0d692cbaa29f3e848a1bf664d46486df5a602fe8cc4b64f4ea44e75ba4118a` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_012.png` | `a28bad52e573d4fca11c026bc789b7ded1e8a1da0db8f6395c9fe4005820b40a` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+
+対象集合: 17ファイル、SHA-256 `e252b904d75a75e0b4c2bccfe1eecd07cfbd27641137de6f2d96c0733826e9fc`
+
+#### 9-2bd. 12月17日追加計画の実装と検証
+
+【実装】未登録画像12点を採用し、魚SO 1014〜1025に名前・説明・Spriteを設定してItemCatalogと25個の釣り場候補に登録した　夜限定魚の抽選重みを調整した
+【数量】Good 1匹、Great 2匹、Miss 0匹とし、在庫・週間ルール・ノルマ通知に実際の獲得数を反映した　初日のチュートリアルは従来どおり1匹とした
+【判断】価格は既存の基準に合わせ100とした　釣果増加用の強化は仕様未確定のため追加していない　独立したFishCatalogとGameDatabaseのアセットは作成していない
+【検証】Unityで魚データ、釣り場、夜間抽選、数量、在庫上限、売却、保存再読込を確認した　既存のノルマ・保存・週間ルール・強化・釣りミニゲームのチェックも合格した　Play Modeでは結果を模擬入力して表示とノルマ反映を確認した
+【限界】Windowsビルドは成功し起動ログを確認した　Windows版の画面操作による通しプレイは未確認
+
+| 対象 | 生バイトSHA-256 |
+| --- | --- |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_016.png` | `748f5b9ddee8cf494a721e11d8c9ed6a86b57db839efbce9ee17afa5e6403806` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_016.png.meta` | `6f7b98990040a10026f8471fadd37b9619db56b3e0046ca81cf57a20a879cfd1` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_017.png` | `30a2b3bbc77dd484780c7f350fcfffec92a5d976885631e22d849626d09e5819` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_017.png.meta` | `64cbee2a84e8c1f32de96ede6679d30a4b36f33fde7b8f2b5f1b8cab2623275d` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_018.png` | `11bb487eac6af06457ba833e4b192b463b2a0940a3373bf0a46a7ae1bf2b5353` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_018.png.meta` | `0ecfdb24c4dade3a04df22a9c902b12398d2ea806247e0f0b2986898eb1bddbc` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_019.png` | `1d204e9faf850317b4298d7821f364c079ae8c0f211522c2d4a42cac6379e93d` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_019.png.meta` | `1b4ad9c9059d817b2eac84657aa0a1d7d1d53245ce26a9507aa69101551280f7` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_005.png` | `24f018b34832a51bc668df0ce6e5069b4e36865b731f9bfe2dcbeec36a6c46b3` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_005.png.meta` | `4ebd4585e154fa2fcf81c12fae784a04bb70bbaac90d87ccfb452d5417a56757` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_006.png` | `d2b2553f035c0b094c254a8cb136c1b699ac6710d7f0971426a284701e20d905` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_006.png.meta` | `7381fdaf1a969ef9b8558102b2312179ea75408ba423047ffd3a2c0252c1308c` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_007.png` | `e63ec0e3931aece7bc9b94b29ab2ab19fbda3169ee6c6b4a9a5d25572c568cd9` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_007.png.meta` | `25a86bfd5d4f6a58093ced947bf1ddf559507aee7b99aba6107410b6f037475d` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_008.png` | `09d864cb0d3fda7c78b3bd4d7734f01411f35ad0a45625174887d0908960ca3b` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_008.png.meta` | `3ca432f2b74764ff2e9b11e992d190f524d25801b7598edf1c19e1ce989b8eda` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_009.png` | `82f54e7e4e74e0c685093887b9de3e334776b2a2cba546f97a331a70ffbc0c77` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_009.png.meta` | `f406e8cee47fb30b7fbce5bbf0bc16a8dbe5b58d2b46a7781fa33ea03dd039d7` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_010.png` | `e94e633f42d2ed49c8ad0a3939b7084cb9be798d18d9e5de3899d2811e9ae64a` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_010.png.meta` | `2f16c6e69fe39589894d6ef3019d9b756efe5aa823535fe1197c1f01043ee421` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_011.png` | `fa0d692cbaa29f3e848a1bf664d46486df5a602fe8cc4b64f4ea44e75ba4118a` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_011.png.meta` | `2d7951ded8a4c353cface23be428369e4665b9f675dff7499de44a78b12710d0` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_012.png` | `a28bad52e573d4fca11c026bc789b7ded1e8a1da0db8f6395c9fe4005820b40a` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_012.png.meta` | `7a3296d79cb38e99488fe7ed346443be66b08a7dc4ee556e26d0d4010b83b9b2` |
+| `Assets/_Project/Prefab/Fishing/FishingSpots.prefab` | `0cac94c7e3b569b116792c9a720e5587512296ea9aa195bebc1bc7eb6ed55e36` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1014_Kobudai.asset` | `06a5ebe7ed355610ed3d35eab2b9e4901e7e512b43075ecf56ce296b9cde94f7` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1014_Kobudai.asset.meta` | `d52ac01e0511499b6ee051c7a0b6b0d42b2727313d02291cb9fa146d30165d38` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1015_Nanyouhagi.asset` | `b81d46209535de2989422fd2c20ec035d0d562714a7dd6bd9545abca2467a577` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1015_Nanyouhagi.asset.meta` | `8e0f9f44a0682fce6e1fd9ec08122556d10386576cbc8012f7159930f003b66f` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1016_Mizukurage.asset` | `a48283df4043989ddca8247d5de1293878f0447149b9b96350c86446b78d9a13` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1016_Mizukurage.asset.meta` | `67437d95de4cfe66cf99b9fa690198c17dc521b43585d474042d4bc34672404b` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1017_Kakurekumanomi.asset` | `9a67749856d5d2c18c683ff1ea7ff2cabd9f15f15dcea4abb487d5e9fe5c3493` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1017_Kakurekumanomi.asset.meta` | `364e872b3cd2a747b71cee15a43fdad1c77bffaee10ed00fdc8c15033ffc6924` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1018_Haradokei.asset` | `405a4f1079e71665f56e2c313c198d226138e68996d78cc4dd0928ef0d7885cd` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1018_Haradokei.asset.meta` | `56734f27ccdb855747453e9b77f77691e09f4bb37e2e9a4bccb173627f927cd5` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1019_Kokenokogiri.asset` | `34de0d7fe3925e9822704b19d8945bfa2259335d08cdc7e53be828b5a55a6c5b` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1019_Kokenokogiri.asset.meta` | `f909d7c9ddfa7150308ea60f8cf2e354141174ff651705bed9844de5f75c943f` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1020_Akameuo.asset` | `b3a8ec9178a7bb6f57658206668a052fa437b3ec25914587250f9e3798f947d7` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1020_Akameuo.asset.meta` | `9459c274b4fdae02fc01525a488410720d51d9fc7b92211db42af342df993367` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1021_Wazukiuo.asset` | `dae445d4660e08fa4fc1a3c2d4b41954fa9a634748b9f641469d1313393ba369` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1021_Wazukiuo.asset.meta` | `7faea8348fd09e1cd5791ef527b10adb742be8c4b79c7e00375a0703a485e305` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1022_Honekuchi.asset` | `8a0fc99f5d734be8b67ed1f1f62e97e5a454df2789140adad67c5b24c6a344fa` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1022_Honekuchi.asset.meta` | `2d062c74ad513c10ba91d6987d3ee95fc32bb6ebae33ba9cae7a7bfec6500912` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1023_Fujikibazo.asset` | `4c73ae74c69d5c3c63c89b0e553fff58e667ad3f1afd83ce73cbc6c95ffaa55c` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1023_Fujikibazo.asset.meta` | `f4134312d074179433101e4abad93b2d1ed30b4b90f6ef6ac507a5bed1fb08ae` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1024_Shirozura.asset` | `3b3001712b9d7237f8ba5bdd80d388ecf2092574e43a9bf32d645a5d34c2e3b4` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1024_Shirozura.asset.meta` | `bbf39cc30e33197481487179bee225f7816312a004b7915337ceaf7996b2f66a` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1025_Hitomoshio.asset` | `0f3a1b531b804f2c1b62a37713d3847266973c337bcf741bca3d7e36210c0fe3` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1025_Hitomoshio.asset.meta` | `443f3aeb05b40ebfb4f9925d435ba22311442f0a41c8ca3c47632d14af827341` |
+| `Assets/_Project/SO/Item/ItemCatalog.asset` | `66c1b2bd9bb1d8871e430865bc3656a70eb2cd185dc3f46125dd74d6d7528911` |
+| `Assets/_Project/Scripts/Editor/FishingContentChecks.cs` | `ada29351bd86403c4888da7bd414683d75be5d12dc253e2b152c9d45e103daf7` |
+| `Assets/_Project/Scripts/Editor/FishingContentChecks.cs.meta` | `35a12b1988eeccfd216a168f765603f509084e31e7aa4830b5f21dfb5364a785` |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `a5024e6274726ebfded2a46c7bc3c06e6f787a109d34b2ebb75919d01adaa30f` |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `8a4a3c7f038eead911b837ec4a68acceabd2e729bd46114bc715198efb37e620` |
+| `Assets/_Project/Scripts/MiniGame/FishingCatchQuantity.cs` | `faaa48d5e13056b507510ee135a5e425f60eb761be334e22b24ef8cb92605ef1` |
+| `Assets/_Project/Scripts/MiniGame/FishingCatchQuantity.cs.meta` | `a40820cbf19e7ff6a533ab2dba4b637574df05a3827ae2edd92ee3b9d5c8ecd4` |
+| `Assets/_Project/Scripts/MiniGame/MiniGameResultPresenter.cs` | `fb26ad93538fb34cebe48441508f9997ec8c3be2f339914a6a0bc601b766cf19` |
+| `Assets/_Project/Scripts/View/MiniGameResultView.cs` | `dead846ec13853a9ba39288e311ded59b0e48637b1c17cbf0d873c5882ed81b2` |
+| `Docs/GameLoopMockup/WorkPlan.md` | `3a69744ff5df030bb2499b98039abe7f53e940860cef5310aaf51e75bf733090` |
+
+対象集合SHA-256: `72a9651613c59926ec3add6f42c9c02c8ac550bfccfa43658bd237629a9a1b39`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
 | --- | --- | --- | --- |
-| R-01 | 実装済み・一部実行確認 | 9-2acで初回夜のキャストから同夜Camp帰還、報告待ちまでをPlay確認した　報告操作・掟選択・準備・再出発は未確認　掟の違反時の効果は未実装 | AC-01全体・AC-02の残りをUnityで確認する |
+| R-01 | 初回進行の通し確認 | 9-2auで夜の釣り継続と手動帰還の実装・自動検証を記録した　通常入力で5匹釣って帰還し本編へ進む確認が残る　掟は9-2azの仮の週方式が実装済み | 初回夜から本編の一日までを通常入力で確認し、掟の採用方針をそろえる |
 | R-02 | 対応済み | 9-2dで同時間帯の別時刻・同時刻・過ぎた時刻・翌日指定の契約を実装した | GameTimeChecksの境界検証と9-2dの結果を参照する |
 | R-03 | 対応済み | 9-2cのチュートリアルに続き、9-2dでEditor確認ボタンとStart系APIも時計の更新へ統一した | GameTimeChecksの時刻・時間帯・通知の整合確認と9-2dの結果を参照する |
 | R-04 | 対応済み | 9-2dで_currentDay・_currentWeekを含む派生購読と通知をDisposeし、破棄後の更新を拒否するよう変更した | GameTimeChecksの破棄後更新と二重Disposeの確認を参照する |
@@ -2605,7 +2773,7 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 | 項目 | 仕様（第8章） | 既存の実装 |
 | --- | --- | --- |
 | 初夜の遭遇と完了 | TUT-01・TUT-05 | 9-2acで初回キャストから一人称の遭遇と強制帰還を接続した　報告から同夜の再出発は9-2z参照　AC-01全体のUnity実操作は未確認 |
-| ノルマ・夜の掟・強化 | TUT-03・RULE-01・UPG-01 | ノルマ提示と任意準備を9-2z、RuleManagerからの掟選択・表示を9-2aa・9-2abで追加した　3つの掟の違反効果、ノルマ達成、AC-02全体の実行は未確認 |
+| ノルマ・掟・強化 | TUT-03・RULE-01・UPG-01 | 9-2auの初回夜変更と9-2azの週の掟・4つの違反効果・保存接続を確認した　毎朝方式との採用方針、通常入力の通し操作、担当メンバーの網強化の統合状態は確認が残る |
 | 時間・日付 | TIME-01〜TIME-03 | 9-2dで累積秒からの時刻・日・週・時間帯の更新口を統一　朝の業務処理と保存は残作業 |
 | 状態の共有 | STATE-01 | GameProgressとInventoryのRoot登録あり　通貨・取引の一体更新は今回監査していない |
 | 保存 | SAVE-01 | 9-2aqで既存の音量・会話履歴を保ちながら進行・所持品・残高・強化・消耗品効果・ノルマを保存し、タイトルから再開する処理を追加した　夜・朝・ポーズ保存と週初め復帰はテスト済み　OS再起動とWindows配布ビルドは未確認 |
@@ -2626,6 +2794,18 @@ AC-01〜AC-12のUnityでの合格は未確認とする
 | Unity Pipeline | manifestでは0.7.0-exp.1 | 既存参照あり　SRC-007では今回の接続に未使用と報告されている |
 
 ### 9-8. 文書検証・最終レビューの判断
+
+【12月17日追加計画の実装QA】2026-12-17 JST、9-2bdの59ファイルと対象集合を照合した　Unityの内容チェックと既存チェックは合格し、Play Modeで模擬結果の表示・在庫・ノルマ・保存を確認した　Windowsビルド成功と起動ログを確認したが、Windows版の画面操作は未確認
+対象集合SHA-256: `72a9651613c59926ec3add6f42c9c02c8ac550bfccfa43658bd237629a9a1b39`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `19f2078e97b8afbd7949c1de6a890b76859a5f892ee33261745d8dc43f82380e`
+
+【未登録魚の調査と追加計画QA】2026-12-17 JST、9-2bcの17ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画と素材リストの表、文書のgit diff --checkを照合し合格　既存13件の魚SOとSprite参照、未登録画像12点と追加用途候補1点を区別し、名称・説明の候補を記録した　魚SOの作成やUnity実行は今回行っていない
+対象集合SHA-256: `e252b904d75a75e0b4c2bccfe1eecd07cfbd27641137de6f2d96c0733826e9fc`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `a7e4a16c51a383239f88fd1c285ca808267eb5cb91b4cedbaa2aeca65fc567ae`
+
+【12月17日の成績別釣果・追加強化計画QA】2026-12-17 JST、9-2bbの7ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表、文書のgit diff --checkを照合し合格　確定した成績別の基本数と、確認中の強化方式・初回昼の例外を分けて記録した　今回は計画更新であり、製品コード・テスト・Unityの新たな合格記録は追加していない
+対象集合SHA-256: `5e33809c1d1b009fe861e4d3006ccfe666ba6b1121296b96f7cd1f68d8d5d4bc`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `105f4fd2f07f23a30bd0de3898f3992246ee114a2f456c4bd511416fcbb8de8b`
 
 【文書QA】2026-10-29 20:25:31 JST、0〜9章と旧構成の対応を検査した
 9-8より前の本文SHA-256: `5754c62d4a6823464b98a8cca0fd84ea38fc2d5a6dfc79a50daa0b6bcca0920a`
@@ -2819,6 +2999,10 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 対象集合SHA-256: `e6056084e2761643bc61b5ff41ad5dc5f8c0525bc778ca7800882f05dfa240f8`
 9-8より前の本文SHA-256（改行LF・UTF-8）: `f8e2cbc6aaea65b8e285cab434a45ad49eb06446043d62c8efe485ffc07f38a2`
 
+【12月16日の実装棚卸しと計画更新QA】2026-12-16 JST、9-2azの9ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表・ローカルリンク、文書のgit diff --checkを照合し合格　静的読解、既存ログ、Console読取と、今回未実行のPlay・テスト・Windows確認を区別した
+対象集合SHA-256: `7711d5566c7f48c4a056ef2dd091f75d2a1e4e628b9df090899ba7a1948483b8`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `04f46eedc89ccf49414f054924902480f934b529c806676280d4ad2e482fa2f3`
+
 #### 9-2au. 初回夜ノルマの継続・保存再開
 
 【実装】初回昼の一匹制限を保ち、初回夜はキャンプから出発する段階でノルマを一度だけ発行する　ノルマの3匹達成後も釣りを止めず、所持魚を増やせる状態を保ち、達成後の手動帰還で翌朝のラジオ案内へ進む　告知は共有メニュー入力を占有し、釣り開始のゲーム操作条件で遮断する　帰還報告・再出発では同じ期限と進捗を使い、セーブ復元は中央告知を再表示しない
@@ -2836,3 +3020,23 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 | `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `c95200c0456ccc9b84d85efb36daa370d5221aee572679f085d9541a61938f2e` | 告知の一度化、期限・進捗の保持、達成後の加算抑止 | 改修済 |
 
 対象集合: 5ファイル、SHA-256 `c1fdfe48974bf414553cc36ba89e6379f5df663fb37a22869e37fe1ee4cb7767`
+
+
+#### 9-2ay. 画像素材の配置整理とGitHub素材の採用
+
+【実装】Graphics配下を Characters／Fishing／Items／UI／Environment に整理し、既存アセット126件のmetaとGUIDを照合した　画像パスを指定するセットアップと原本生成手順を更新した　ルートの画像29件は採用1件、候補保管25件、同一バイトの重複整理3件とした　PR #152の透過ワカメを矢印、PR #151の浮きを波紋の画面で採用した　比較画像12件はArtifacts/Lightingへ移した
+
+【検証】2026-12-16 JST、Unity 6000.6.9f1でコンパイル状態と移動・新規アセット128件のGUIDと読み込みを確認した　タイトル・導入・キャンプ・釣り場をPlay Modeで表示し、釣り場で既存Viewを呼び出してミニゲーム2画面を1280×720で確認した　通常の釣り開始から決着までの操作は未実施　矢印画面のタイマーとノルマの重なりは旧ワカメのプレビューでも再現した　Editorの自動更新によるプロジェクト設定とパッケージ差分は復元した
+
+【既存テスト】FishingMiniGameChecks.RunはSO_Fish_1013_EnemyFishに矢印ミニゲームを要求する既存のassertで不合格　この魚の抽選設定は作業前のGit版と一致した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/Fishing/MiniGames/Moonlit/RouteKelp_Transparent.png` | d63ccd05e593853974c9067aa26f607324be2426a2f02bc50bb9e16cbf8bd3ce | 2026-12-16 JST | PR #152の透過画像を矢印画面で表示 | 改修済 |
+| `Assets/_Project/Graphics/Fishing/Bobber/uki.png` | 643c81bc7a57a382dde4708b1e71918bb35dd881b159e39de812df25967291f6 | 2026-12-16 JST | PR #151の浮きを波紋画面で表示 | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | 49ad6cedffe838a2530940662e7e1fd8e4100ffc1f3958c6997015eca268a19b | 2026-12-16 JST | 透過ワカメのSprite参照を解決 | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_Ripple.asset` | 79536f4661612e63f107b21522b653103b8c954fa9897fb4fbefd040cea644fa | 2026-12-16 JST | 浮きのSprite参照を解決 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameSettings.cs` | 30048e6aed73d041e5a0b22f44b1c71f19011a0e01ccb542a12d1321f70f3872 | 2026-12-16 JST | 浮き画像の任意参照を追加 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | dc5ac8e5779ca07f2b4dca92aa68bf1d704f94b3f905d5f7741a7b12ac211f96 | 2026-12-16 JST | 浮き画像を表示し画像未設定時は既存の描画を使用 | 改修済 |
+
+対象集合 307 ファイル、SHA-256 `c2caf3786d5365eec0788b836adc39b16ac14b7fcfed5511c0cd1057312c5875`
