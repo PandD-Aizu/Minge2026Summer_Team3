@@ -1,0 +1,222 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using _Project.Scripts.Core;
+using _Project.Scripts.Data;
+using _Project.Scripts.Data.Fish;
+using _Project.Scripts.Data.Item;
+using AutoNets;
+using ExchangePoint;
+using InventoryData;
+using R3;
+using SaveSettings;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+/// <summary>自動網を一時セーブで購入から再起動後の回収まで検証する</summary>
+public static class AutoNetChecks
+{
+    /// <summary>実セーブや調整済みアセットを変更せずゲーム内の操作を検証する</summary>
+    /// <remarks>戻り値はなし</remarks>
+    /// <example>Unity -batchmode -executeMethod AutoNetChecks.Run</example>
+    [MenuItem("Tools/Validation/Auto Net")]
+    public static void Run()
+    {
+        var save = new SaveService(Path.Combine(Path.GetTempPath(), $"auto-net-{Guid.NewGuid()}.json"));
+        var assets = EconomyChecks.Assets;
+        Check(assets != null && assets.AutoNetSettings != null, "セットアップ済みの経済設定");
+        try
+        {
+            // 7時に買った最初の網だけが9時と11時の周期を迎える
+            using var clock = new GameProgress();
+            var inventory = new Inventory(save, assets);
+            using var nets = new AutoNetService(inventory, assets, clock, () => 0f);
+            nets.Initialize();
+            var shop = new ExchangePointService(inventory, assets.Items, nets);
+            var tool = assets.Items.FindById(AutoNetSettings.NetId);
+            Check(!nets.TryUpgrade(0, out _) && !shop.TryBuy(tool, 1, out _), "未設置の強化と残高不足");
+            Check(new Wallet(inventory).TryDeposit(1900), "検証用の貝を入金");
+            Check(shop.TryBuy(tool, 1, out _) && inventory.Balance == 1700 && nets.Count == 1
+                && inventory.GetCount(tool.ItemId) == 0, "購入・支払い・即設置");
+            clock.AdvanceGameTimeByHours(2);
+            Check(nets.GetStoredCount(0) == 1, "2時間で1匹");
+            clock.AdvanceGameTimeByHours(3);
+            Check(nets.GetStoredCount(0) == 2, "5時間で2匹");
+
+            // 12時に設置した残りの網は14時から捕獲を始める
+            int remaining = nets.Settings.MaxNets - nets.Count;
+            Check(shop.TryBuy(tool, remaining, out _) && nets.Count == nets.Settings.MaxNets, "残りのアンカーまで購入");
+            int balance = inventory.Balance;
+            Check(!shop.TryBuy(tool, 1, out _) && inventory.Balance == balance, "設置上限を超える購入を拒否");
+            clock.AdvanceGameTimeByHours(1);
+            Check(nets.GetStoredCount(0) == 3 && nets.GetStoredCount(1) == 0, "端数の持ち越しと網別の起点");
+
+            // 13時から翌朝5時まで一度に進め、19時と翌4時の分類を両方確認する
+            var events = new List<(int index, FishDefinition fish)>();
+            using var listener = nets.Caught.Subscribe(events.Add);
+            clock.AdvanceGameTimeHours(5);
+            bool[] oddHours = { false, false, true, true, true, true, true, false };
+            bool[] evenHours = { false, false, false, true, true, true, true, false };
+            Check(events.Where(c => c.index == 0).Select(c => c.fish.IsAbnormal).SequenceEqual(oddHours)
+                && events.Where(c => c.index == 1).Select(c => c.fish.IsAbnormal).SequenceEqual(evenHours),
+                "早送りで各周期の昼夜を判定");
+
+            // 各段階の消費素材と周期ごとの増分を独立に検証する
+            Check(!nets.TryUpgrade(0, out _), "素材不足なら段階を保持");
+            inventory.Add(AutoNetSettings.WoodId, 19);
+            inventory.Add(AutoNetSettings.StoneId, 14);
+            int[] wood = { 16, 10, 0 }, stone = { 12, 8, 0 }, amount = { 1, 2, 3 };
+            for (int level = 0; level < 3; level++)
+            {
+                int before = nets.GetStoredCount(0);
+                Check(nets.TryUpgrade(level, out _) && nets.Level == level + 1 && !nets.TryUpgrade(level, out _),
+                    "表示した段階だけを強化");
+                Check(inventory.GetCount(AutoNetSettings.WoodId) == wood[level]
+                    && inventory.GetCount(AutoNetSettings.StoneId) == stone[level], "木材と石ころの消費");
+                clock.AdvanceGameTimeByHours(2);
+                Check(nets.GetStoredCount(0) == before + amount[level], "段階ごとの捕獲数");
+            }
+            Check(!nets.TryUpgrade(3, out _), "強化上限");
+
+            // 全網の保存内容と再読込後の回収結果を照合する
+            var snapshot = save.LoadSaveData().autoNets;
+            var restored = new Inventory(save, assets);
+            using var restarted = new GameProgress();
+            using var loaded = new AutoNetService(restored, assets, restarted, () => 0f);
+            Check(restored.Balance == balance && loaded.Count == nets.Count && loaded.Level == 3, "残高と全網の強化を復元");
+            for (int i = 0; i < loaded.Count; i++)
+                Check(loaded.GetStoredCount(i) == nets.GetStoredCount(i), "網ごとの中身を復元");
+            loaded.Initialize();
+            var reset = save.LoadSaveData().autoNets;
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                Check(snapshot.nets[i].origin == (i == 0 ? 7 : 12) * 3600
+                    && snapshot.nets[i].lastProcessed > restarted.GameSeconds.CurrentValue, "網ごとの設置・処理時刻");
+                Check(reset.nets[i].lastProcessed == restarted.GameSeconds.CurrentValue
+                    && reset.nets[i].origin == reset.nets[i].lastProcessed
+                    && loaded.GetStoredCount(i) == nets.GetStoredCount(i), "巻き戻りでは捕獲せず中身を保持");
+            }
+            Check(loaded.TryCollect(0, out var collected) && loaded.GetStoredCount(0) == 0
+                && !loaded.TryCollect(0, out _), "一度だけ回収");
+            var after = new Inventory(save, assets);
+            foreach (var item in snapshot.nets[0].fish)
+                Check(collected[(FishDefinition)assets.Items.FindById(item.itemId)] == item.count
+                    && after.GetCount(item.itemId) == item.count, "魚種ごとの移動を一括保存");
+
+            // 壊れた網が他の取引で上書きされないことを確認する
+            var damaged = save.LoadSaveData();
+            damaged.autoNets.nets[0].fish.Add(new OwnedItemData { itemId = int.MaxValue, count = 1 });
+            Check(save.WriteSaveData(damaged) && !new Wallet(new Inventory(save, assets)).TryDeposit(1), "未知の魚IDを拒否");
+            CheckWeights(assets);
+            CheckFailedWrites(assets);
+            Debug.Log("AUTO NET CHECKS PASSED");
+        }
+        finally { save.DeleteSaveData(); }
+    }
+
+    /// <summary>保存を意図的に失敗させ全操作の状態と通知を確認する</summary>
+    /// <param name="assets">正規の経済設定</param><example>独立した一時保存先で呼ぶ</example>
+    private static void CheckFailedWrites(EconomyAssets assets)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"auto-net-failure-{Guid.NewGuid()}.json");
+        var save = new SaveService(path);
+        try
+        {
+            // 一匹と初回強化分の素材を用意してから一時ファイルの生成を妨げる
+            var inventory = new Inventory(save, assets);
+            using var clock = new GameProgress();
+            using var nets = new AutoNetService(inventory, assets, clock, () => 0f);
+            Check(new Wallet(inventory).TryDeposit(1000) && nets.TryBuyNet(1, out _), "保存失敗検証用の網");
+            inventory.Add(AutoNetSettings.WoodId, 3);
+            inventory.Add(AutoNetSettings.StoneId, 2);
+            clock.AdvanceGameTimeByHours(2);
+            Check(nets.ProcessTime(), "保存失敗検証用の魚");
+            clock.AdvanceGameTimeByHours(2);
+            string before = File.ReadAllText(path);
+            Directory.CreateDirectory(path + ".tmp");
+
+            // 失敗中は通知も時刻の消化もせず、保存復旧後に同じ周期を一度だけ処理する
+            int events = 0;
+            using var listener = nets.Caught.Subscribe(_ => events++);
+            Check(!nets.TryBuyNet(1, out _) && inventory.Balance == 800 && nets.Count == 1, "設置失敗で残高を保持");
+            Check(!nets.TryUpgrade(0, out _) && nets.Level == 0 && inventory.GetCount(AutoNetSettings.WoodId) == 3
+                && inventory.GetCount(AutoNetSettings.StoneId) == 2, "強化失敗で素材を保持");
+            Check(!nets.TryCollect(0, out _) && inventory.Items.Count == 2 && nets.GetStoredCount(0) == 1, "回収失敗で魚を保持");
+            Check(!nets.ProcessTime() && nets.GetStoredCount(0) == 1 && events == 0, "捕獲失敗で通知を抑止");
+            Check(File.ReadAllText(path) == before, "失敗中の保存内容を保持");
+            Directory.Delete(path + ".tmp");
+            Check(nets.ProcessTime() && nets.GetStoredCount(0) == 2 && events == 1, "未確定の周期を再処理");
+        }
+        finally
+        {
+            save.DeleteSaveData();
+            if (Directory.Exists(path + ".tmp")) Directory.Delete(path + ".tmp");
+        }
+    }
+
+    /// <summary>売値の異なるダミー魚と固定乱数で進行度の影響を検証する</summary>
+    /// <param name="source">複製元の正規経済設定</param><example>実アセットの価格を保ったまま検証する</example>
+    private static void CheckWeights(EconomyAssets source)
+    {
+        var assets = Object.Instantiate(source);
+        var catalog = Object.Instantiate(source.Items);
+        var cheap = ScriptableObject.CreateInstance<FishDefinition>();
+        var dear = ScriptableObject.CreateInstance<FishDefinition>();
+        try
+        {
+            // 2種類の売値を持つ昼の抽選候補を検証専用カタログに置く
+            var items = new SerializedObject(catalog);
+            var array = items.FindProperty("_items");
+            array.arraySize = 3;
+            array.GetArrayElementAtIndex(0).objectReferenceValue = source.Items.FindById(AutoNetSettings.NetId);
+            var fish = new[] { cheap, dear };
+            for (int i = 0; i < fish.Length; i++)
+            {
+                var data = new SerializedObject(fish[i]);
+                data.FindProperty("itemId").intValue = 9000 + i;
+                data.FindProperty("_sellPrice").intValue = 10 + 90 * i;
+                data.ApplyModifiedPropertiesWithoutUndo();
+                array.GetArrayElementAtIndex(i + 1).objectReferenceValue = fish[i];
+            }
+            items.ApplyModifiedPropertiesWithoutUndo();
+            var economy = new SerializedObject(assets);
+            economy.FindProperty("_items").objectReferenceValue = catalog;
+            economy.ApplyModifiedPropertiesWithoutUndo();
+
+            // 同じ乱数が進行度0では安い魚、達成フラグ加算後は高い魚になる
+            float bias = assets.AutoNetSettings.ValueBiasPerProgress;
+            Check(AutoNetService.Weight(0, 2, bias) == 1 && AutoNetService.Weight(1, 2, bias) > AutoNetService.Weight(1, 0, bias),
+                "進行度が高いほど高順位の重みが増える");
+            var inventory = new Inventory();
+            using var clock = new GameProgress();
+            using var nets = new AutoNetService(inventory, assets, clock, () => 0.45f);
+            nets.Initialize();
+            Check(new Wallet(inventory).TryDeposit(300) && nets.TryBuyNet(1, out _), "抽選用の網を設置");
+            clock.SetStoryFlag(StoryFlag.None);
+            clock.AdvanceGameTimeByHours(2);
+            Check(nets.TryCollect(0, out var first) && first.ContainsKey(cheap), "進行度0とNoneの除外");
+            clock.SetStoryFlag(StoryFlag.FirstFishingCompleted);
+            clock.AdvanceGameTimeByHours(2);
+            Check(nets.TryCollect(0, out var second) && second.ContainsKey(dear), "売値順位を使った重み付き抽選");
+        }
+        finally
+        {
+            Object.DestroyImmediate(cheap);
+            Object.DestroyImmediate(dear);
+            Object.DestroyImmediate(catalog);
+            Object.DestroyImmediate(assets);
+        }
+    }
+
+    /// <summary>期待値を満たさない場合に実行を中断する</summary>
+    /// <param name="condition">成立すべき条件</param><param name="name">検証項目名</param>
+    /// <remarks>戻り値はなし</remarks>
+    /// <example>Check(nets.Count == 1, "購入")</example>
+    private static void Check(bool condition, string name)
+    {
+        if (!condition) throw new InvalidOperationException("自動網の検証失敗 " + name);
+        Debug.Log("自動網 OK " + name);
+    }
+}

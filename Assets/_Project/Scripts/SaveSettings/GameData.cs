@@ -7,12 +7,29 @@ namespace SaveSettings
     {
         public bool hasEconomy;
         public int balance;
+        public AutoNetState autoNets;
         public System.Collections.Generic.List<OwnedItemData> ownedItems = new();
         public System.Collections.Generic.List<UpgradeLevelData> upgradeLevels = new();
         public AudioSettingsData audioSettings = new();
         // 会話履歴だけを初回保存した場合は、FMOD側の既定音量を維持する
         public bool useDefaultAudioSettings;
         public System.Collections.Generic.List<string> shownDialogueIds = new();
+    }
+
+    [Serializable]
+    public sealed class AutoNetState
+    {
+        public int level;
+        // 一覧の順番が設置アンカーの番号に対応する
+        public System.Collections.Generic.List<AutoNetData> nets = new();
+    }
+
+    [Serializable]
+    public sealed class AutoNetData
+    {
+        public double origin;
+        public double lastProcessed;
+        public System.Collections.Generic.List<OwnedItemData> fish = new();
     }
 
     [Serializable]
