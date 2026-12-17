@@ -23,6 +23,7 @@ public class MiniGameResultPresenter
     private readonly PlayerInputReader _input;
     private readonly GameProgress _progress;
     private readonly UpgradeService _upgrades;
+    private readonly WeeklyRuleService _rules;
 
     /// <summary>釣果の表示、所持品、効果音に必要な依存関係を受け取る</summary>
     /// <param name="view">結果の表示先</param>
@@ -33,8 +34,8 @@ public class MiniGameResultPresenter
     /// <param name="progress">釣果の記録先</param>
     /// <example>FishingSceneLifetimeScopeから生成する</example>
     public MiniGameResultPresenter(MiniGameResultView view, Inventory inventory, FMODSEService se,
-        IPlayerPosition player, PlayerInputReader input, GameProgress progress, UpgradeService upgrades)
-    { _view = view; _inventory = inventory; _se = se; _player = player; _input = input; _progress = progress; _upgrades = upgrades; }
+        IPlayerPosition player, PlayerInputReader input, GameProgress progress, UpgradeService upgrades, WeeklyRuleService rules = null)
+    { _view = view; _inventory = inventory; _se = se; _player = player; _input = input; _progress = progress; _upgrades = upgrades; _rules = rules; }
 
     /// <summary>成績と針の段階からメイン魚の匹数を求める</summary>
     /// <param name="result">釣りの成績</param>
@@ -49,16 +50,17 @@ public class MiniGameResultPresenter
         return 0;
     }
 
-    /// <summary>魚を一度追加し、演出を中断しても獲得の有無を呼び出し側へ返す</summary>
+    /// <summary>成績に応じて魚を一括追加し、演出中断後も獲得の有無を返す</summary>
     /// <param name="result">ゲームの成績</param>
     /// <param name="fish">キャスト時に確定した魚</param>
     /// <param name="cancellation">釣り全体の中断トークン</param>
     /// <param name="retrieve">獲得確定後に実行する引き上げ演出、省略時は従来の結果表示だけを行う</param>
+    /// <param name="firstDayCatch">初回昼の案内中なら獲得を1匹に制限する</param>
     /// <returns>所持品へ魚を追加した場合はtrue</returns>
     /// <example>await presenter.PlayResultAsync(result, fish, token)</example>
     public async UniTask<bool> PlayResultAsync(MiniGameResult result, FishDefinition fish, CancellationToken cancellation,
         Func<int, IReadOnlyList<FishDefinition>, CancellationToken, UniTask> retrieve = null,
-        FishingTargetProvider targets = null)
+        FishingTargetProvider targets = null, bool firstDayCatch = false)
     {
         bool fishAdded = false;
         var extras = new List<FishDefinition>();
@@ -68,6 +70,7 @@ public class MiniGameResultPresenter
         {
             linked.Token.ThrowIfCancellationRequested();
             if (_input.IsGameplayInputBlocked) return false;
+            _rules?.RecordMiniGame(result == MiniGameResult.Miss);
             int delay;
             switch (result)
             {
@@ -89,19 +92,29 @@ public class MiniGameResultPresenter
             }
 
             // 演出の前に獲得を確定し、演出の中断によって二重追加や進行の不一致を起こさない
-            if (result != MiniGameResult.Miss && fish != null)
+            int quantity = FishingCatchQuantity.FromResult(result, firstDayCatch);
+            if (quantity > 0 && fish != null)
             {
-                mainCount = GetMainCount(result, _upgrades.MultiHookLevel);
+                // 初回昼は案内どおり1匹に制限し、追加魚も出さない
+                mainCount = firstDayCatch ? quantity : GetMainCount(result, _upgrades.MultiHookLevel);
                 if (mainCount > 0)
                 {
-                    if (targets != null) extras = targets.SelectExtras(fish, _upgrades.SplitRodLevel);
+                    if (!firstDayCatch && targets != null) extras = targets.SelectExtras(fish, _upgrades.SplitRodLevel);
                     var items = new Dictionary<int, int> { [fish.ItemId] = mainCount };
                     foreach (var extra in extras) items.Add(extra.ItemId, 1);
-                    if (!_inventory.TryAddCatch(items)) throw new InvalidOperationException("釣果を保存できない");
-                    // 最後の魚影判定にはメイン魚を残し、全種類の獲得を通知する
-                    foreach (var extra in extras) _progress.RecordFishCaught(extra.ItemId);
-                    for (int i = 0; i < mainCount; i++) _progress.RecordFishCaught(fish.ItemId);
-                    fishAdded = true;
+                    if (_inventory.TryAddCatch(items))
+                    {
+                        // 保存後に全匹を通知し、最後の魚影判定にはメイン魚を残す
+                        foreach (var extra in extras) _progress.RecordFishCaught(extra.ItemId);
+                        for (int i = 0; i < mainCount; i++) _progress.RecordFishCaught(fish.ItemId);
+                        fishAdded = true;
+                    }
+                    else
+                    {
+                        mainCount = 0;
+                        extras.Clear();
+                        Debug.LogWarning("釣果を保存できなかった");
+                    }
                 }
             }
 

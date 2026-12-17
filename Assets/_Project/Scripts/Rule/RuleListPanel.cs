@@ -12,6 +12,16 @@ public class RuleListPanel : MonoBehaviour
     [SerializeField] private TMP_Text rulesText;
 
     private RuleManager _subscribedManager;
+    private WeeklyRuleService _weeklyRules;
+
+    /// <summary>本編で選択した掟の共有先を表示へ接続する</summary>
+    /// <param name="rules">Rootの週の掟</param>
+    /// <example>各シーンのScope構築後に呼ぶ</example>
+    public void BindWeeklyRules(WeeklyRuleService rules)
+    {
+        _weeklyRules = rules;
+        RefreshList();
+    }
 
     private void Awake()
     {
@@ -55,6 +65,7 @@ public class RuleListPanel : MonoBehaviour
 
     private void TogglePanel()
     {
+        RefreshList();
         if (listPanel != null)
             listPanel.SetActive(!listPanel.activeSelf);
     }
@@ -72,6 +83,14 @@ public class RuleListPanel : MonoBehaviour
                 selectedRuleText.AppendLine().Append(currentRule.description);
 
             rulesText.text = selectedRuleText.ToString();
+            return;
+        }
+
+        if (_weeklyRules != null)
+        {
+            var selected = _weeklyRules.Selected;
+            rulesText.text = selected == null ? "今週の掟は未選択" :
+                "今週の掟\n" + selected.ruleName + "\n" + selected.DisplayDescription;
             return;
         }
 

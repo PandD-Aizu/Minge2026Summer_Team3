@@ -16,7 +16,7 @@ MonoBehaviour:
   MorningChart: {fileID: 21300000, guid: eed55bf1393c4456b3b267a2481f9286, type: 3}
   EveningChart: {fileID: 21300000, guid: 9f934af4d1024cb6a148d3fef3444a66, type: 3}
   Sun: {fileID: 21300000, guid: 46f62bd11e8545788a039fa671ac2da3, type: 3}
-  Kelp: {fileID: 21300000, guid: 8d74b9b19fd947ef96a6a8c17dd57ce4, type: 3}
+  Kelp: {fileID: 21300000, guid: ce5eba4d9efd47a19fe925450bf94594, type: 3}
   Boot: {fileID: 21300000, guid: a017478c10f043c9906ff1d9e0579d06, type: 3}
   Hook: {fileID: 21300000, guid: abd4147903a346b9949d4b33ece2c213, type: 3}
   Arrow: {fileID: 21300000, guid: 132cfcabbcb448b99a19579720e8280d, type: 3}

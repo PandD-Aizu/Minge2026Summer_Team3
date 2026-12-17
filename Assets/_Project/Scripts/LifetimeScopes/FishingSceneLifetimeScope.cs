@@ -84,7 +84,10 @@ namespace LifetimeScopes
                 builder.RegisterComponent(ruleManager);
 
                 if (rulePanel != null)
+                {
                     rulePanel.BindRuleManager(ruleManager);
+                    builder.RegisterBuildCallback(container => rulePanel.BindWeeklyRules(container.Resolve<WeeklyRuleService>()));
+                }
 
                 var selectionPanel = FindTutorialRuleSelectionPanel();
                 if (selectionPanel != null)
