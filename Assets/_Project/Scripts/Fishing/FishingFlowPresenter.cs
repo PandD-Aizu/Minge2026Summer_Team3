@@ -5,6 +5,7 @@ using Controller;
 using Cysharp.Threading.Tasks;
 using FMODServices;
 using FMODSettings;
+using Fishing;
 using Input;
 using MiniGame;
 using R3;
@@ -57,7 +58,7 @@ namespace _Project.Scripts.Fishing
         /// <param name="fish">キャスト時に確定した魚</param>
         /// <param name="spot">確保する釣り場</param>
         /// <example>インタラクト時にStartFishing(fish, spot)を呼ぶ</example>
-        public void StartFishing(FishDefinition fish, FishingSpot spot)
+        public void StartFishing(FishDefinition fish, FishingSpot spot, FishingTargetProvider targets = null)
         {
             if (_disposed || IsFishing || !_reader.CanStartGameplayAction || !_tutorial.CanCast
                 || fish == null || spot == null) return;
@@ -66,7 +67,7 @@ namespace _Project.Scripts.Fishing
             var reservation = spot.TryReserve();
             if (reservation == null) return;
             _session = CancellationTokenSource.CreateLinkedTokenSource(_reader.GetCancellationTokenOnDestroy(), spot.GetCancellationTokenOnDestroy());
-            RunAsync(fish, spot, reservation, _session).Forget();
+            RunAsync(fish, spot, reservation, _session, targets).Forget();
         }
 
         /// <summary>キャストから結果まで進め、すべての終了経路で確保したリソースを解放する</summary>
@@ -76,7 +77,7 @@ namespace _Project.Scripts.Fishing
         /// <param name="session">この実行が所有する中断元</param>
         /// <returns>釣りと後始末の完了までの待機</returns>
         /// <example>StartFishingから一度だけ実行する</example>
-        private async UniTask RunAsync(FishDefinition fish, FishingSpot spot, IDisposable reservation, CancellationTokenSource session)
+        private async UniTask RunAsync(FishDefinition fish, FishingSpot spot, IDisposable reservation, CancellationTokenSource session, FishingTargetProvider targets)
         {
             var token = session.Token;
             bool fishAdded = false;
@@ -122,7 +123,8 @@ namespace _Project.Scripts.Fishing
                 State = FishingState.Result;
                 // ゲームのUIはPlayAsyncのfinallyで閉じられている Escだけは結果中も受け付ける
                 fishAdded = await _results.PlayResultAsync(result, fish, token,
-                    retrieveToken => _cast.PlayRetrieveAsync(result == MiniGameResult.Miss ? null : fish.ItemImage, retrieveToken));
+                    (count, extras, retrieveToken) => _cast.PlayRetrieveAsync(result == MiniGameResult.Miss ? null : fish.ItemImage, retrieveToken, extras, count),
+                    targets);
             }
             catch (OperationCanceledException) { }
             catch (Exception exception) { Debug.LogException(exception); }

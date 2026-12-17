@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using _Project.Scripts.Data;
 using _Project.Scripts.Data.Item;
+using _Project.Scripts.Data.Fish;
 using ExchangePoint;
 using InventoryData;
 using MiniGame;
@@ -32,7 +33,7 @@ public static class UpgradeChecks
             }), "検証用セーブ");
             var inventory = new Inventory(save);
             var service = new UpgradeService(inventory, EconomyChecks.Assets);
-            Check(service.Definitions.Count == 2, "強化2種類");
+            Check(service.Definitions.Count == 4, "強化4種類");
             var movement = service.Definitions.Single(d => d.Effect == UpgradeEffect.MoveSpeed);
             var fishing = service.Definitions.Single(d => d.Effect == UpgradeEffect.FishingGain);
             Check(service.MoveSpeedMultiplier == 1 && service.FishingGainMultiplier == 1, "初期倍率");
@@ -54,6 +55,7 @@ public static class UpgradeChecks
                 && save.HasShownDialogue("preserve-me"), "音量と会話履歴の保持");
 
             VerifyEffects(service);
+            VerifyCatchUpgrades();
 
             // 調合は残高を変えず、同じ魚を2回消費できない
             var recipe = EconomyChecks.Assets.Recipes.Single(r => r.RewardItem.ItemId == 3000);
@@ -100,6 +102,50 @@ public static class UpgradeChecks
         {
             save.DeleteSaveData();
         }
+    }
+
+    /// <summary>針と竿の購入、釣果数、一括追加を検証する</summary>
+    /// <example>強化全体の検証から呼ぶ</example>
+    private static void VerifyCatchUpgrades()
+    {
+        var inventory = new Inventory();
+        Check(inventory.TryRestorePersistentData(new EconomySnapshotData { balance = 300 }, out _), "検証残高");
+        var service = new UpgradeService(inventory, EconomyChecks.Assets);
+        var hook = service.Definitions.Single(d => d.Effect == UpgradeEffect.MultiHook);
+        var rod = service.Definitions.Single(d => d.Effect == UpgradeEffect.SplitRod);
+        Check(hook.Icon != null && rod.Icon != null, "強化アイコン");
+        Check(service.TryBuy(hook, 0, out _) && service.MultiHookLevel == 1, "針の購入");
+        Check(service.SplitRodLevel == 0, "竿の段階は独立");
+        Check(MiniGameResultPresenter.GetMainCount(MiniGameResult.Good, 0) == 1
+            && MiniGameResultPresenter.GetMainCount(MiniGameResult.Great, 0) == 2, "未強化の釣果");
+        Check(MiniGameResultPresenter.GetMainCount(MiniGameResult.Good, 1) == 3
+            && MiniGameResultPresenter.GetMainCount(MiniGameResult.Great, 1) == 5
+            && MiniGameResultPresenter.GetMainCount(MiniGameResult.Miss, 5) == 0, "針の釣果");
+        Check(service.TryBuy(rod, 0, out _) && service.SplitRodLevel == 1 && service.MultiHookLevel == 1, "竿の購入と針の併用");
+        Check(inventory.TryAddCatch(new System.Collections.Generic.Dictionary<int, int> { [1001] = 5, [1002] = 1 })
+            && inventory.GetCount(1001) == 5 && inventory.GetCount(1002) == 1, "複数魚の追加");
+        Check(!inventory.TryAddCatch(new System.Collections.Generic.Dictionary<int, int> { [1001] = 1, [0] = 1 })
+            && inventory.GetCount(1001) == 5, "無効な釣果では一括追加しない");
+        var catalog = EconomyChecks.Assets.Items;
+        var main = (FishDefinition)catalog.FindById(1001);
+        var other = (FishDefinition)catalog.FindById(1002);
+        var obj = new GameObject("CatchTargetCheck");
+        obj.SetActive(false);
+        try
+        {
+            var provider = obj.AddComponent<Fishing.FishingTargetProvider>();
+            var serialized = new SerializedObject(provider);
+            var candidates = serialized.FindProperty("_fishCandidates");
+            candidates.arraySize = 4;
+            candidates.GetArrayElementAtIndex(0).objectReferenceValue = main;
+            candidates.GetArrayElementAtIndex(1).objectReferenceValue = other;
+            candidates.GetArrayElementAtIndex(2).objectReferenceValue = other;
+            candidates.GetArrayElementAtIndex(3).objectReferenceValue = null;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var extras = provider.SelectExtras(main, 5);
+            Check(extras.Count == 1 && extras[0] == other, "追加魚はメイン魚と重複せず候補数を超えない");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(obj); }
     }
 
     /// <summary>実際の移動コンポーネントと釣りモデルで倍率の反映を比較する</summary>

@@ -14,6 +14,19 @@ namespace Upgrades
         public IReadOnlyList<UpgradeDefinition> Definitions => _definitions;
         public float MoveSpeedMultiplier => GetMultiplier(UpgradeEffect.MoveSpeed);
         public float FishingGainMultiplier => GetMultiplier(UpgradeEffect.FishingGain);
+        public int MultiHookLevel => GetEffectLevel(UpgradeEffect.MultiHook);
+        public int SplitRodLevel => GetEffectLevel(UpgradeEffect.SplitRod);
+
+        /// <summary>指定した強化の購入回数を返す 未登録なら0</summary>
+        /// <param name="effect">対象の強化</param>
+        /// <returns>購入済み段階</returns>
+        /// <example>GetEffectLevel(UpgradeEffect.MultiHook)</example>
+        public int GetEffectLevel(UpgradeEffect effect)
+        {
+            foreach (var definition in _definitions)
+                if (definition.Effect == effect) return Mathf.Clamp(GetLevel(definition), 0, definition.MaxLevel);
+            return 0;
+        }
 
         /// <summary>Rootの共有所持状態とAddressables内の強化定義を接続する</summary>
         /// <param name="inventory">取引と同じ保存状態</param>

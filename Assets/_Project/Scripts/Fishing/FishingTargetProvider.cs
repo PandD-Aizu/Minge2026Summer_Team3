@@ -3,6 +3,7 @@ using UnityEngine;
 using _Project.Scripts.Core;
 using R3;
 using VContainer;
+using System.Collections.Generic;
 
 namespace Fishing
 {
@@ -18,6 +19,33 @@ namespace Fishing
         private System.IDisposable _timeSubscription;
 
         public FishDefinition FishDefinition => _fishDefinition;
+
+        /// <summary>同じ釣り場と時間帯からメイン魚以外を重複なしで抽選する</summary>
+        /// <param name="main">狙った魚</param>
+        /// <param name="count">追加する種類数の上限</param>
+        /// <returns>抽選できた追加魚</returns>
+        /// <example>SelectExtras(mainFish, 2)で最大2種類を取得する</example>
+        public List<FishDefinition> SelectExtras(FishDefinition main, int count)
+        {
+            var result = new List<FishDefinition>();
+            if (main == null || count <= 0 || _fishCandidates == null) return result;
+
+            // 同じIDの候補と昼の異形魚を除く
+            bool night = _gameProgress != null && _gameProgress.CurrentTimeOfDay == TimeOfDay.Night;
+            var seen = new HashSet<int> { main.ItemId };
+            var candidates = new List<FishDefinition>();
+            foreach (var fish in _fishCandidates)
+                if (fish != null && (night || !fish.IsAbnormal) && seen.Add(fish.ItemId))
+                    candidates.Add(fish);
+
+            while (result.Count < count && candidates.Count > 0)
+            {
+                int index = Random.Range(0, candidates.Count);
+                result.Add(candidates[index]);
+                candidates.RemoveAt(index);
+            }
+            return result;
+        }
 
         /// <summary>表示済みの魚影も直前の釣果と重複しないよう確認する 引数はなし</summary>
         /// <returns>釣りを始める魚 候補がなければnull</returns>

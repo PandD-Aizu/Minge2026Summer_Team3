@@ -5,6 +5,7 @@ using _Project.Scripts.Data.Fish;
 using _Project.Scripts.Data.Item;
 using Controller;
 using ItemMenus;
+using MiniGame;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -335,12 +336,17 @@ namespace ExchangePoint
             _displayedLevel = _upgrades.GetLevel(upgrade);
             var next = upgrade.GetNextStage(_displayedLevel);
             float current = upgrade.GetTotalEffect(_displayedLevel);
+            bool catchUpgrade = upgrade.Effect == UpgradeEffect.MultiHook || upgrade.Effect == UpgradeEffect.SplitRod;
+            string EffectText(int level) => upgrade.Effect == UpgradeEffect.MultiHook
+                ? $"Good {MiniGameResultPresenter.GetMainCount(MiniGameResult.Good, level)}匹 / Great {MiniGameResultPresenter.GetMainCount(MiniGameResult.Great, level)}匹"
+                : $"追加魚 {level}種類まで";
             _tradeTitle.text = "強化";
             _receivedPicture.sprite = _assets.Shell;
             _receivedPicture.enabled = true;
             _receivedAmount.text = next == null ? "上限" : $"{next.Price:N0}";
             _detail.text = $"{upgrade.DisplayName}\n{upgrade.Description}\n"
-                + (next == null ? $"累積効果 +{current:P0}" : $"累積効果 +{current:P0} → +{current + next.EffectAmount:P0}");
+                + (catchUpgrade ? EffectText(_displayedLevel) + (next == null ? "" : " → " + EffectText(_displayedLevel + 1))
+                    : next == null ? $"累積効果 +{current:P0}" : $"累積効果 +{current:P0} → +{current + next.EffectAmount:P0}");
             _givenAmount.text = $"Lv {_displayedLevel} / {upgrade.MaxLevel}";
             _maximumLabel.text = next == null ? "最大まで強化済み" : Maximum() == 0 ? "所持金が不足している"
                 : !string.IsNullOrEmpty(_result) ? _result : "購入すると即反映";

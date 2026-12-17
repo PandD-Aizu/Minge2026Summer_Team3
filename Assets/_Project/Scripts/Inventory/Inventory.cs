@@ -207,6 +207,19 @@ namespace InventoryData
                 throw new InvalidOperationException("所持品を追加できない");
         }
 
+        /// <summary>複数の釣果を一度の保存で追加する</summary>
+        /// <param name="items">魚IDと追加匹数</param>
+        /// <returns>全件を保存できた場合true</returns>
+        /// <example>TryAddCatch(new Dictionary&lt;int, int&gt; { [1001] = 3 })</example>
+        public bool TryAddCatch(IReadOnlyDictionary<int, int> items)
+        {
+            if (_loadFailed || items == null || items.Count == 0) return false;
+            var next = new Dictionary<int, int>(_items);
+            foreach (var pair in items)
+                if (pair.Value <= 0 || !Apply(next, pair.Key, pair.Value)) return false;
+            return TryCommit(next, Balance, _upgradeLevels, out _);
+        }
+
         /// <summary>所持品を減らして保存する</summary>
         /// <param name="itemId">アイテムID</param><param name="amount">消費する正の数量</param>
         /// <returns>保存まで成功した場合はtrue</returns>

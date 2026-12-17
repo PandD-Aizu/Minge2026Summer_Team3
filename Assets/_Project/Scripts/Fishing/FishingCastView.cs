@@ -1,4 +1,6 @@
 using System.Threading;
+using System.Collections.Generic;
+using _Project.Scripts.Data.Fish;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
@@ -49,6 +51,12 @@ namespace _Project.Scripts.Fishing
         private bool _splashPending;
         private LineRenderer _hook;
         private SpriteRenderer _caughtFish;
+        private readonly List<LineRenderer> _extraLines = new();
+        private readonly List<LineRenderer> _extraRods = new();
+        private readonly List<SpriteRenderer> _extraFish = new();
+        private readonly List<LineRenderer> _hookBranches = new();
+        private int _extraCount;
+        private bool _multiHook;
         private readonly Vector3[] _hookPoints = new Vector3[12];
         private AsyncOperationHandle<Material> _splashMaterial;
         private Camera _retrieveCamera;
@@ -192,7 +200,8 @@ namespace _Project.Scripts.Fishing
         /// <param name="cancellation">釣り終了やシーン破棄を通知するトークン</param>
         /// <returns>引き上げと道具の非表示が完了するまでの待機</returns>
         /// <example>成功時はawait PlayRetrieveAsync(fish.ItemImage, token)を呼ぶ</example>
-        public async UniTask PlayRetrieveAsync(Sprite fishSprite, CancellationToken cancellation)
+        public async UniTask PlayRetrieveAsync(Sprite fishSprite, CancellationToken cancellation,
+            IReadOnlyList<FishDefinition> extras = null, int mainCount = 1)
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, this.GetCancellationTokenOnDestroy());
             try
@@ -228,6 +237,7 @@ namespace _Project.Scripts.Fishing
                 _hook.gameObject.SetActive(true);
                 _caughtFish.sprite = fishSprite;
                 _caughtFish.gameObject.SetActive(fishSprite != null);
+                SetupCatchBranches(extras, mainCount);
                 _splashPending = fishSprite != null;
                 if (fishSprite != null)
                 {
@@ -244,6 +254,66 @@ namespace _Project.Scripts.Fishing
             {
                 if (this != null) Hide();
             }
+        }
+
+        /// <summary>追加魚の糸と魚、複数の針先を再利用できるよう準備する</summary>
+        /// <param name="extras">追加魚の一覧</param>
+        /// <param name="mainCount">メイン魚の匹数</param>
+        /// <example>引き上げ開始時にSetupCatchBranches(extras, count)を呼ぶ</example>
+        private void SetupCatchBranches(IReadOnlyList<FishDefinition> extras, int mainCount)
+        {
+            _extraCount = extras?.Count ?? 0;
+            _multiHook = mainCount > 2;
+            while (_extraLines.Count < _extraCount)
+            {
+                _extraLines.Add(CreateBranchLine("SplitLine", 3));
+                var rod = CreateBranchLine("SplitRod", 3);
+                rod.startWidth = 0.055f;
+                rod.endWidth = 0.025f;
+                _extraRods.Add(rod);
+                var obj = new GameObject("ExtraCaughtFish", typeof(SpriteRenderer));
+                obj.transform.SetParent(_hook.transform, false);
+                var renderer = obj.GetComponent<SpriteRenderer>();
+                renderer.sortingOrder = 5;
+                _extraFish.Add(renderer);
+            }
+            for (int i = 0; i < _extraLines.Count; i++)
+            {
+                bool active = i < _extraCount;
+                _extraLines[i].gameObject.SetActive(active);
+                _extraRods[i].gameObject.SetActive(active);
+                _extraFish[i].gameObject.SetActive(active);
+                if (!active) continue;
+                var sprite = extras[i].ItemImage;
+                _extraFish[i].sprite = sprite;
+                if (sprite != null)
+                {
+                    float extent = Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
+                    _extraFish[i].transform.localScale = Vector3.one * (_caughtFishSize * 0.7f / Mathf.Max(0.001f, extent));
+                }
+            }
+            if (_multiHook && _hookBranches.Count == 0)
+                for (int i = 0; i < 2; i++) _hookBranches.Add(CreateBranchLine("HookBranch", 4));
+            foreach (var branch in _hookBranches) branch.gameObject.SetActive(_multiHook);
+        }
+
+        /// <summary>釣り糸と同じ材質の線を針の子として作る</summary>
+        /// <param name="label">生成名</param>
+        /// <param name="points">頂点数</param>
+        /// <returns>ワールド座標の線</returns>
+        /// <example>CreateBranchLine("SplitLine", 3)</example>
+        private LineRenderer CreateBranchLine(string label, int points)
+        {
+            var obj = new GameObject(label, typeof(LineRenderer));
+            obj.transform.SetParent(_hook.transform, false);
+            var line = obj.GetComponent<LineRenderer>();
+            line.sharedMaterial = _line.sharedMaterial;
+            line.useWorldSpace = true;
+            line.positionCount = points;
+            line.startWidth = line.endWidth = 0.025f;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            return line;
         }
 
         /// <summary>再利用する釣り針と魚の描画オブジェクトを初回だけ生成する</summary>
@@ -304,6 +374,39 @@ namespace _Project.Scripts.Fishing
                 fishOffset += new Vector3(-bounds.center.x * scale, -bounds.max.y * scale, 0f);
             }
             _caughtFish.transform.SetPositionAndRotation(position + rotation * fishOffset, rotation);
+
+            // 竿先から枝分かれした糸を伸ばし、追加魚を扇状に引き上げる
+            for (int i = 0; i < _extraCount; i++)
+            {
+                float side = (i % 2 == 0 ? -1f : 1f) * (1f + i / 2);
+                Vector3 offset = facing * new Vector3(side * 0.55f, -0.12f * (i + 1), 0f);
+                Vector3 end = position + offset;
+                var line = _extraLines[i];
+                Vector3 tip = _rodTip.position + facing * new Vector3(side * 0.16f, -0.04f, 0f);
+                var rod = _extraRods[i];
+                rod.SetPosition(0, _rod.position);
+                rod.SetPosition(1, Vector3.Lerp(_rod.position, tip, 0.55f));
+                rod.SetPosition(2, tip);
+                line.SetPosition(0, tip);
+                line.SetPosition(1, Vector3.Lerp(tip, end, 0.5f) + Vector3.down * 0.08f);
+                line.SetPosition(2, end);
+                var fish = _extraFish[i];
+                float scale = fish.transform.localScale.x;
+                Vector3 top = fish.sprite != null ? new Vector3(-fish.sprite.bounds.center.x * scale, -fish.sprite.bounds.max.y * scale, 0f) : Vector3.zero;
+                fish.transform.SetPositionAndRotation(end + rotation * (top + Vector3.down * 0.15f), rotation);
+            }
+            if (_multiHook)
+            {
+                for (int i = 0; i < _hookBranches.Count; i++)
+                {
+                    float side = i == 0 ? -1f : 1f;
+                    var branch = _hookBranches[i];
+                    branch.SetPosition(0, position + rotation * new Vector3(0f, -0.08f, 0f));
+                    branch.SetPosition(1, position + rotation * new Vector3(side * 0.12f, -0.19f, 0f));
+                    branch.SetPosition(2, position + rotation * new Vector3(side * 0.12f, -0.27f, 0f));
+                    branch.SetPosition(3, position + rotation * new Vector3(side * 0.07f, -0.23f, 0f));
+                }
+            }
 
             // 魚の上端が海面を抜けるタイミングで、元の釣り地点に一度だけ飛沫を出す
             if (_splashPending && position.y - 0.25f >= _waterSurfaceHeight)

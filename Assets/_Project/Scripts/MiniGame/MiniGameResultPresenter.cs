@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using _Project.Scripts.Data.Fish;
 using _Project.Scripts.View;
@@ -9,6 +10,8 @@ using FMODServices;
 using FMODSettings;
 using MiniGame;
 using UnityEngine;
+using Fishing;
+using Upgrades;
 
 /// <summary>ゲーム種類に依存せず、成績の表示と魚の獲得を行う</summary>
 public class MiniGameResultPresenter
@@ -19,6 +22,7 @@ public class MiniGameResultPresenter
     private readonly IPlayerPosition _player;
     private readonly PlayerInputReader _input;
     private readonly GameProgress _progress;
+    private readonly UpgradeService _upgrades;
 
     /// <summary>釣果の表示、所持品、効果音に必要な依存関係を受け取る</summary>
     /// <param name="view">結果の表示先</param>
@@ -29,8 +33,21 @@ public class MiniGameResultPresenter
     /// <param name="progress">釣果の記録先</param>
     /// <example>FishingSceneLifetimeScopeから生成する</example>
     public MiniGameResultPresenter(MiniGameResultView view, Inventory inventory, FMODSEService se,
-        IPlayerPosition player, PlayerInputReader input, GameProgress progress)
-    { _view = view; _inventory = inventory; _se = se; _player = player; _input = input; _progress = progress; }
+        IPlayerPosition player, PlayerInputReader input, GameProgress progress, UpgradeService upgrades)
+    { _view = view; _inventory = inventory; _se = se; _player = player; _input = input; _progress = progress; _upgrades = upgrades; }
+
+    /// <summary>成績と針の段階からメイン魚の匹数を求める</summary>
+    /// <param name="result">釣りの成績</param>
+    /// <param name="level">針の購入段階</param>
+    /// <returns>獲得するメイン魚の匹数</returns>
+    /// <example>GetMainCount(MiniGameResult.Great, 1)は5</example>
+    public static int GetMainCount(MiniGameResult result, int level)
+    {
+        level = Mathf.Clamp(level, 0, UpgradeDefinition.MaximumLevel);
+        if (result == MiniGameResult.Great) return level == 0 ? 2 : 4 + level;
+        if (result == MiniGameResult.Good) return level == 0 ? 1 : 2 + level;
+        return 0;
+    }
 
     /// <summary>魚を一度追加し、演出を中断しても獲得の有無を呼び出し側へ返す</summary>
     /// <param name="result">ゲームの成績</param>
@@ -40,9 +57,12 @@ public class MiniGameResultPresenter
     /// <returns>所持品へ魚を追加した場合はtrue</returns>
     /// <example>await presenter.PlayResultAsync(result, fish, token)</example>
     public async UniTask<bool> PlayResultAsync(MiniGameResult result, FishDefinition fish, CancellationToken cancellation,
-        Func<CancellationToken, UniTask> retrieve = null)
+        Func<int, IReadOnlyList<FishDefinition>, CancellationToken, UniTask> retrieve = null,
+        FishingTargetProvider targets = null)
     {
         bool fishAdded = false;
+        var extras = new List<FishDefinition>();
+        int mainCount = 0;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, _view.GetCancellationTokenOnDestroy());
         try
         {
@@ -71,17 +91,26 @@ public class MiniGameResultPresenter
             // 演出の前に獲得を確定し、演出の中断によって二重追加や進行の不一致を起こさない
             if (result != MiniGameResult.Miss && fish != null)
             {
-                _inventory.Add(fish.ItemId);
-                _progress.RecordFishCaught(fish.ItemId);
-                fishAdded = true;
+                mainCount = GetMainCount(result, _upgrades.MultiHookLevel);
+                if (mainCount > 0)
+                {
+                    if (targets != null) extras = targets.SelectExtras(fish, _upgrades.SplitRodLevel);
+                    var items = new Dictionary<int, int> { [fish.ItemId] = mainCount };
+                    foreach (var extra in extras) items.Add(extra.ItemId, 1);
+                    if (!_inventory.TryAddCatch(items)) throw new InvalidOperationException("釣果を保存できない");
+                    // 最後の魚影判定にはメイン魚を残し、全種類の獲得を通知する
+                    foreach (var extra in extras) _progress.RecordFishCaught(extra.ItemId);
+                    for (int i = 0; i < mainCount; i++) _progress.RecordFishCaught(fish.ItemId);
+                    fishAdded = true;
+                }
             }
 
             // 獲得済みの魚を演出中のキャンセルで失わないよう、このtry内で待機する
-            if (retrieve != null) await retrieve(linked.Token);
+            if (retrieve != null) await retrieve(mainCount, extras, linked.Token);
             await UniTask.Delay(delay, cancellationToken: linked.Token);
             _view.HideResult();
             if (fishAdded && !_input.IsGameplayInputBlocked)
-                await _view.ShowFishAsync(fish, _player.PlayerPosition, linked.Token);
+                await _view.ShowFishAsync(fish, _player.PlayerPosition, linked.Token, mainCount, extras);
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) { Debug.LogException(exception); }
