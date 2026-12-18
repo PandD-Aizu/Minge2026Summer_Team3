@@ -2872,6 +2872,28 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 
 対象集合: 11ファイル、SHA-256 `7a35822595a0485c7f7cfa468db414fd945eda2c60f3e8f947f1a3ec66a066b7`
 
+#### 9-2bk. 魚すくい網の引き継ぎ計画
+
+【出所】2026-12-18 JST、ユーザーがJで竿釣り、Kで網を振ってミニゲームを挟まず1匹すくう仕様を採用し、仮モデルによる試作をGPT-6 Luna・超高へ渡す計画を依頼した
+【試作方針】既存の交換所で1段階を解放し、岸近くの通常魚1匹を対象にする。仮価格100円、射程2.5m、振り約0.5秒。釣果は魚影の予約と既存の進行保存を使って確定する
+【引き継ぎ】既存入力、魚影の出現・予約、釣果の保存経路を確認した。仮モデルの差し替え、通常カメラ、入力競合、保存失敗と中断の合格条件を作業計画へ記録した。今回は文書計画
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | `cc28715379ff07ae1b403f3228c07867a7649e4026fd42b1a6c9a7c5e1141b9c` | 2026-12-18 JST | 購入段階と効果の登録先を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `ed6330d497aa4b7600ef1a4a2e07ea50c7221dd0596b24b10f9cb298226e8177` | 2026-12-18 JST | 竿の起動、操作制限、海鳥の出発の接点を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | `88ddad415e12e417a09daa2b335247017f2474060c2e4dbb33be5255cf80e753` | 2026-12-18 JST | 出現中の魚影、現在位置、主人公優先の予約を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `1a6f5731f2b8a07a63b1007d60f5fd36fb21468e6c18bef5648fede2d6d67b33` | 2026-12-18 JST | 魚種と週の制限の判定経路を確認 | 分析済 |
+| `Assets/_Project/Scripts/Input/PlayerInputAction.inputactions` | `1459ccea7e4765509d625385c20edbc4338a9d3fecf93584c268dd335af44bda` | 2026-12-18 JST | Jの割り当てとKの追加先を確認 | 分析済 |
+| `Assets/_Project/Scripts/Input/PlayerInputAction.inputactions.meta` | `249c7181292ad0503692a1de9e6a2361bf748489ab51942aed3140e64d964257` | 2026-12-18 JST | 入力C#の自動生成設定を確認 | 分析済 |
+| `Assets/_Project/Scripts/Input/PlayerInputReader.cs` | `fb8b65bd844c8c1c5fbfba117d49ca8462eb8d63cf2c06e175d354a2002b7c78` | 2026-12-18 JST | 既存のフィールド操作可否とJの優先処理を確認 | 分析済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `140c44795450deeb37281f8640bff73626fd1e16dbbbea515513a62d9c2b1a67` | 2026-12-18 JST | 魚の追加と釣果保存の接続先を確認 | 分析済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `08a65f30fc4fdfd3aa99a8cde5688cbaf9445acfc2a48f280963aef0a6c709cc` | 2026-12-18 JST | 本編の釣り場での入力・進行の登録先を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `6ecad35f807b6529e0676d7eef00d61ee58b7f27cb8f80b987e07b6556475887` | 2026-12-18 JST | 補助釣果とノルマ・掟の保存および失敗時の復元を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `a5c9dd07e4919d4c0b0ed076084322be396be041567abfe78215652ddef4dbdf` | 2026-12-18 JST | Luna向けにJ・Kの仕様、仮モデル、実装順と合格条件を追記 | 改修済 |
+
+対象集合: 11ファイル、SHA-256 `d4965d0ba2f39441587055644391ae63ec0a956cc23dbb7db2e7cea3f0d02346`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -2941,6 +2963,9 @@ AC-01〜AC-12のUnityでの合格は未確認とする
 | Unity Pipeline | manifestでは0.7.0-exp.1 | 既存参照あり　SRC-007では今回の接続に未使用と報告されている |
 
 ### 9-8. 文書検証・最終レビューの判断
+
+【魚すくい網の引き継ぎ計画の文書QA】2026-12-18 JST、9-2bkの11ファイルの生バイトSHA-256、対象集合、作業計画の見出し、git diff --checkを照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `a3a05f54c9bed5407e9f071588b6fbd767fb0290a508d315a987355b14ce0b44`
 
 【海鳥の群れの引き継ぎ計画の文書QA】2026-12-18 JST、9-2bjの11ファイルの生バイトSHA-256、対象集合、作業計画の見出し、git diff --checkを照合した
 9-8より前の本文SHA-256（改行LF・UTF-8）: `4460ffcd08b25f7c190477e1b0ade5ddf8c2cdc099418cfe5bb3786d73308351`

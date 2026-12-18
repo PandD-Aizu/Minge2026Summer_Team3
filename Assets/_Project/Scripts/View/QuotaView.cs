@@ -157,27 +157,25 @@ namespace Quota
                 float elapsed = 0f;
                 while (elapsed < duration)
                 {
-                    elapsed += Time.unscaledDeltaTime;
+                    // フレーム落ちでも弾みの途中を表示できるように進行量を制限する
+                    elapsed += Mathf.Min(Time.unscaledDeltaTime, duration * 0.25f);
                     float height = Mathf.Sin(Mathf.Clamp01(elapsed / duration) * Mathf.PI);
-                    _panelRectTransform.anchoredPosition = origin + Vector2.up * (12f * height);
-                    _panelRectTransform.localScale = Vector3.one * (1f + 0.06f * height);
+                    _panelRectTransform.anchoredPosition = origin + Vector2.up * (28f * height);
                     yield return null;
                 }
             }
 
             _panelRectTransform.anchoredPosition = origin;
-            _panelRectTransform.localScale = Vector3.one;
             _bounce = null;
         }
 
-        /// <summary>再生中の弾みを止めて右上の通常位置と大きさへ戻す</summary>
+        /// <summary>再生中の弾みを止めて右上の通常位置へ戻す</summary>
         private void StopBounce()
         {
             if (_bounce == null) return;
             StopCoroutine(_bounce);
             _bounce = null;
             _panelRectTransform.anchoredPosition = new Vector2(-32, -32);
-            _panelRectTransform.localScale = Vector3.one;
         }
 
         /// <summary>現在のノルマ表示を閉じる</summary>

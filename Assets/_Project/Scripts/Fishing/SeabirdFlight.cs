@@ -6,6 +6,7 @@ using _Project.Scripts.Data;
 using _Project.Scripts.Data.Fish;
 using Cysharp.Threading.Tasks;
 using Fishing;
+using Controller;
 using SaveSettings;
 using TMPro;
 using UnityEngine;
@@ -22,13 +23,14 @@ namespace _Project.Scripts.Fishing
         private readonly PlayerInputReader _player;
         private readonly WeeklyRuleService _rules;
         private readonly EconomyAssets _assets;
+        private readonly ClockController _clock;
         private CancellationTokenSource _flight;
         private GameObject _flock;
         private GameObject _notice;
         private bool _disposed;
 
         public SeabirdFlight(UpgradeService upgrades, GameProgress progress, GameSaveCoordinator save,
-            PlayerInputReader player, WeeklyRuleService rules, EconomyAssets assets)
+            PlayerInputReader player, WeeklyRuleService rules, EconomyAssets assets, ClockController clock)
         {
             _upgrades = upgrades;
             _progress = progress;
@@ -36,7 +38,9 @@ namespace _Project.Scripts.Fishing
             _player = player;
             _rules = rules;
             _assets = assets;
+            _clock = clock;
             _save.SessionReset += Cancel;
+            _progress.CaptureStarted += Cancel;
         }
 
         /// <summary>購入段階ごとの見える羽数を返す</summary>
@@ -85,6 +89,12 @@ namespace _Project.Scripts.Fishing
                 {
                     var model = SeabirdModel.Create(_assets.SeabirdPrefab);
                     model.transform.SetParent(_flock.transform, false);
+                    Vector3 heading = offshore - start;
+                    heading.y = 0f;
+                    float side = birds > 1 ? Mathf.Sin(i * 2.4f) * 5f : 0f;
+                    model.transform.position = start + Vector3.Cross(Vector3.up, heading.normalized) * side * 0.3f;
+                    if (heading.sqrMagnitude > 0.000001f)
+                        model.transform.rotation = Quaternion.LookRotation(heading);
                     models.Add(model);
                 }
 
@@ -94,29 +104,46 @@ namespace _Project.Scripts.Fishing
                     flight.Token.ThrowIfCancellationRequested();
                     if (_player == null || !_player.isActiveAndEnabled || !_flock)
                         return;
+                    if (_clock.IsPaused || Time.deltaTime <= 0f)
+                    {
+                        await UniTask.Yield(PlayerLoopTiming.Update, flight.Token);
+                        continue;
+                    }
                     elapsed += Time.deltaTime;
                     shore = _player.transform.position + Vector3.up * 1.5f;
                     for (int i = 0; i < birds; i++)
                     {
-                        float delay = birds > 1 ? i * 0.14f : 0f;
-                        float t = Mathf.Clamp01((elapsed - delay) / (15f - 1.3f));
-                        float side = birds > 1 ? Mathf.Sin(i * 2.4f) * 3f : 0f;
+                        float delay = birds > 1 ? i * 0.24f : 0f;
+                        float t = Mathf.Clamp01((elapsed - delay) / (15f - (birds - 1) * 0.24f));
+                        float side = birds > 1 ? Mathf.Sin(i * 2.4f) * 5f : 0f;
                         Vector3 lateral = Vector3.Cross(Vector3.up, (offshore - start).normalized) * side;
                         Vector3 a = start + lateral * 0.3f;
                         Vector3 b = offshore + lateral;
+                        if (birds > 1)
+                        {
+                            Vector3 forward = offshore - start;
+                            forward.y = 0f;
+                            b += forward.normalized * (Mathf.Cos(i * 2.4f) * 1.5f);
+                        }
                         Vector3 end = shore + lateral * 0.35f;
                         Vector3 pos = Vector3.Lerp(a, end, t) + (b - Vector3.Lerp(a, end, 0.5f))
                             * Mathf.Sin(t * Mathf.PI);
-                        pos.y = Mathf.Lerp(Mathf.Lerp(a.y, end.y, t), b.y + 0.25f,
+                        pos.y = Mathf.Lerp(Mathf.Lerp(a.y, end.y, t), b.y + 0.65f,
                             Mathf.Pow(Mathf.Sin(t * Mathf.PI), 8f))
                             + Mathf.Sin(t * Mathf.PI) * (3f + i * 0.35f) * (1f - Mathf.Pow(Mathf.Sin(t * Mathf.PI), 8f));
                         var model = models[i];
                         Vector3 previous = model.transform.position;
                         model.transform.position = pos;
                         Vector3 direction = pos - previous;
-                        if (direction.sqrMagnitude > 0.00001f)
+                        Vector3 horizontal = direction;
+                        horizontal.y = 0f;
+                        if (direction.sqrMagnitude > 0.00001f && horizontal.sqrMagnitude > 0.000001f)
+                        {
+                            float pitch = Mathf.Clamp(-Mathf.Atan2(direction.y, horizontal.magnitude) * Mathf.Rad2Deg, -75f, 75f);
+                            Quaternion heading = Quaternion.LookRotation(horizontal);
                             model.transform.rotation = Quaternion.Slerp(model.transform.rotation,
-                                Quaternion.LookRotation(direction), 1f - Mathf.Exp(-Time.deltaTime * 8f));
+                                heading * Quaternion.Euler(pitch, 0f, 0f), 1f - Mathf.Exp(-Time.deltaTime * 8f));
+                        }
                         model.Animate(elapsed, i, t > 0.5f && i < count, fish.ItemImage);
                     }
                     await UniTask.Yield(PlayerLoopTiming.Update, flight.Token);
@@ -163,6 +190,7 @@ namespace _Project.Scripts.Fishing
         {
             _disposed = true;
             _save.SessionReset -= Cancel;
+            _progress.CaptureStarted -= Cancel;
             Cancel();
             if (_notice != null) UnityEngine.Object.Destroy(_notice);
         }

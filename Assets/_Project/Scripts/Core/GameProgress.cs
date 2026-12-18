@@ -90,6 +90,12 @@ namespace _Project.Scripts.Core
 
         private readonly HashSet<StoryFlag> storyFlags = new();
         private bool _captureReturnPending;
+        /// <summary>捕獲演出の開始を購読者へ通知する</summary>
+        public event System.Action CaptureStarted;
+
+        /// <summary>捕獲演出の開始を進行中の補助処理へ通知する</summary>
+        /// <example>GameOverPresenterが捕獲状態へ切り替えたときに呼ぶ</example>
+        public void NotifyCaptureStarted() => CaptureStarted?.Invoke();
         private bool _retryReturnPending;
         public bool IsRetryReturnPending => _retryReturnPending;
 

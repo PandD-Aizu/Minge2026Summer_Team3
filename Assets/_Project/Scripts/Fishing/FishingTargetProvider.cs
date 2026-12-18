@@ -22,6 +22,14 @@ namespace Fishing
         public FishDefinition FishDefinition => _fishDefinition;
         public IReadOnlyList<FishDefinition> FishCandidates => _fishCandidates;
 
+        /// <summary>出現中の魚が現在の時間帯と掟で獲得可能か返す</summary>
+        public bool IsCurrentFishAllowed()
+        {
+            if (_fishDefinition == null || _fishDefinition.ItemId == _rules?.ActiveItem(WeeklyRuleEffect.ExcludeFish)) return false;
+            if (_rules?.ForcedFish != null && _rules.ForcedFish.ItemId != _fishDefinition.ItemId) return false;
+            return !_fishDefinition.IsAbnormal || (_gameProgress != null && _gameProgress.CurrentTimeOfDay == TimeOfDay.Night);
+        }
+
         /// <summary>同じ釣り場と時間帯からメイン魚以外を重複なしで抽選する</summary>
         /// <param name="main">狙った魚</param>
         /// <param name="count">追加する種類数の上限</param>

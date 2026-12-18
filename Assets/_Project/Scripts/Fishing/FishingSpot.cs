@@ -73,6 +73,7 @@ namespace _Project.Scripts.Fishing
         private bool _isMoving;
         private bool _isReserved;
         private bool _isShadowReserved;
+        private bool _scooped;
         private bool _isAvailable;
         private int _reservationVersion;
         private bool _fixedPosition;
@@ -88,6 +89,8 @@ namespace _Project.Scripts.Fishing
 
         public bool CanInteractShadow => IsFishAvailable && (!_isReserved || _isShadowReserved)
             && _currentTarget != null && _currentTarget.CanInteract;
+
+        public bool CanReserveForScoop => IsFishAvailable && (!_isReserved || _isShadowReserved);
 
         public FishingTargetProvider TargetProvider => _targetProvider;
         public bool CanReserveForShadow => IsFishAvailable && !_isReserved
@@ -125,6 +128,27 @@ namespace _Project.Scripts.Fishing
             return new ShadowReservation(this, ++_reservationVersion);
         }
 
+        /// <summary>網の対象を主人公の優先予約として確保する</summary>
+        /// <returns>確保できた予約、失敗時はnull</returns>
+        public ShadowReservation TryReserveForScoop()
+        {
+            if (!IsFishAvailable || (_isReserved && !_isShadowReserved)) return null;
+            _isReserved = true;
+            _isShadowReserved = false;
+            _returningToCenter = false;
+            _shadow.SetInteractionAvailable(false);
+            return new ShadowReservation(this, ++_reservationVersion);
+        }
+
+        /// <summary>保存済みの網の釣果に対応する魚影を今回の出現から取り除く</summary>
+        /// <param name="reservation">網が確保した予約</param>
+        public void ConsumeScoop(ShadowReservation reservation)
+        {
+            if (reservation == null || !reservation.IsValid || _isShadowReserved) return;
+            _scooped = true;
+            _isAvailable = false;
+        }
+
         /// <summary>釣り中の魚影を確保し、解放時に現在位置から遊泳を再開する</summary>
         /// <returns>確保を解除するオブジェクト、確保できない場合はnull</returns>
         /// <example>釣り開始時に保持し、共通フローのfinallyでDisposeする</example>
@@ -151,7 +175,7 @@ namespace _Project.Scripts.Fishing
             if (!isActiveAndEnabled || _shadow == null || !_shadow.gameObject.activeSelf) return;
             _returningToCenter = _fixedPosition;
             _movementTarget = _fixedPosition ? Vector3.zero : PickSwimTarget();
-            _shadow.SetInteractionAvailable(_tutorial != null && _tutorial.CanCast);
+            _shadow.SetInteractionAvailable(!_scooped && _tutorial != null && _tutorial.CanCast);
         }
 
         /// <summary>チュートリアル段階に合わせて魚影の接近判定と操作案内を切り替える</summary>
@@ -324,6 +348,7 @@ namespace _Project.Scripts.Fishing
             do
             {
                 bool isFirstCatch = _firstCatchSpot && _tutorial.IsFirstFishingPending;
+                _scooped = false;
                 PrepareShadow(isFirstCatch);
 
                 // 透明な状態から表示し、十分に見えるようになってから操作を受け付ける
@@ -340,7 +365,14 @@ namespace _Project.Scripts.Fishing
                 if (isFirstCatch)
                     await UniTask.WaitUntil(() => !_tutorial.IsFirstFishingPending, cancellationToken: cancellationToken);
                 else
-                    await WaitAsync(_visibleDuration, 0.01f, cancellationToken);
+                {
+                    float remaining = SampleSeconds(_visibleDuration, 0.01f);
+                    while (remaining > 0f && !_scooped)
+                    {
+                        await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+                        remaining -= Time.deltaTime;
+                    }
+                }
 
                 // 釣り中は同じ魚影を維持し、別の魚へ入れ替えない
                 await UniTask.WaitUntil(() => !_isReserved, cancellationToken: cancellationToken);

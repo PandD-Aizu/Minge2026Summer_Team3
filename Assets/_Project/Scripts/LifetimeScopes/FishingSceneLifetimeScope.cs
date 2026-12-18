@@ -69,6 +69,7 @@ namespace LifetimeScopes
             builder.Register<MiniGameSelector>(Lifetime.Singleton);
             builder.Register<FishingBiteController>(Lifetime.Singleton);
             builder.Register<SeabirdFlight>(Lifetime.Scoped);
+            builder.RegisterEntryPoint<FishScoopPresenter>();
             builder.Register<FishingFlowPresenter>(Lifetime.Singleton);
 
             // ミニゲーム全体の進行と結果表示を登録

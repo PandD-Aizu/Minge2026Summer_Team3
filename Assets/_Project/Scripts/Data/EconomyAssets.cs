@@ -18,7 +18,9 @@ namespace _Project.Scripts.Data
         [SerializeField] private Sprite _cooler;
         [SerializeField] private GameObject _fishLampPrefab;
         [SerializeField] private GameObject _seabirdPrefab;
+        [SerializeField] private GameObject _fishScoopModel;
         public GameObject SeabirdPrefab => _seabirdPrefab;
+        public GameObject FishScoopModel => _fishScoopModel;
 
         public ItemCatalog Items => _items;
         public ExchangeRecipeDefinition[] Recipes => _recipes;

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Upgrades
 {
-    public enum UpgradeEffect { MoveSpeed, FishingGain, MultiHook, SplitRod, ShadowFishing, FishLamp, Seabirds }
+    public enum UpgradeEffect { MoveSpeed, FishingGain, MultiHook, SplitRod, ShadowFishing, FishLamp, Seabirds, FishScoop }
 
     /// <summary>購入段階ごとの価格と、元の能力に加算する割合を定義する</summary>
     [CreateAssetMenu(fileName = "Upgrade", menuName = "Game/Data/Upgrade")]

@@ -37,6 +37,16 @@
                     "priority": 0
                 },
                 {
+                    "name": "Scoop",
+                    "type": "Button",
+                    "id": "e9bb32e1-639e-41dc-a2e4-587e62ba6001",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
                     "name": "Cancel",
                     "type": "Button",
                     "id": "60c3bccb-c101-40c8-bd4a-6386614a9d80",
@@ -111,6 +121,17 @@
                     "processors": "",
                     "groups": "",
                     "action": "Inventory",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e9bb32e1-639e-41dc-a2e4-587e62ba6002",
+                    "path": "<Keyboard>/k",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Scoop",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

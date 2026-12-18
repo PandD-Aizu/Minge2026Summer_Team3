@@ -17,6 +17,7 @@ namespace Upgrades
         public int MultiHookLevel => GetEffectLevel(UpgradeEffect.MultiHook);
         public int SplitRodLevel => GetEffectLevel(UpgradeEffect.SplitRod);
         public int SeabirdLevel => GetEffectLevel(UpgradeEffect.Seabirds);
+        public bool FishScoopEnabled => GetEffectLevel(UpgradeEffect.FishScoop) > 0;
         public bool ShadowFishingEnabled => GetEffectLevel(UpgradeEffect.ShadowFishing) > 0;
         public int ShadowFishingLevel => GetEffectLevel(UpgradeEffect.ShadowFishing);
         public float ShadowFishingWaitSeconds => GetShadowWaitSeconds(ShadowFishingLevel);

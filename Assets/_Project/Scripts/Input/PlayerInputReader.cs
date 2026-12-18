@@ -52,10 +52,13 @@ public class PlayerInputReader : MonoBehaviour
     private readonly Subject<Unit> _interactPressed = new();
     private readonly Subject<Unit> _inventoryPressed = new();
     private readonly Subject<Unit> _cancelPressed = new();
+    private readonly Subject<Unit> _scoopPressed = new();
 
     public Observable<Unit> OnInteractPressed => _interactPressed;
     public Observable<Unit> OnInventoryPressed => _inventoryPressed;
     public Observable<Unit> OnCancelPressed => _cancelPressed;
+    public Observable<Unit> OnScoopPressed => _scoopPressed;
+    public bool IsGrounded => _player != null && _player.isGrounded;
 
     /// <summary>共通入力とメニューの状態を受け取り、キー入力を購読する</summary>
     /// <param name="inputActions">ゲーム全体で共有する入力アクション</param>
@@ -84,6 +87,9 @@ public class PlayerInputReader : MonoBehaviour
         _inputActions.Player.Cancel.OnPerformedAsObservable()
             .Where(_ => !IsGameplayInputBlocked)
             .Subscribe(_ => _cancelPressed.OnNext(Unit.Default)).AddTo(this);
+        _inputActions.Player.Scoop.OnPerformedAsObservable()
+            .Where(_ => CanStartGameplayAction)
+            .Subscribe(_ => _scoopPressed.OnNext(Unit.Default)).AddTo(this);
 
         if (isActiveAndEnabled)
         {
@@ -165,6 +171,7 @@ public class PlayerInputReader : MonoBehaviour
         _interactPressed.Dispose();
         _inventoryPressed.Dispose();
         _cancelPressed.Dispose();
+        _scoopPressed.Dispose();
     }
 
 }

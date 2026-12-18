@@ -14,10 +14,11 @@ namespace _Project.Scripts.Fishing
             var bird = root.AddComponent<SeabirdModel>();
             if (prefab != null)
             {
-                Object.Instantiate(prefab, root.transform);
-                bird._cargo = new GameObject("FishAnchor").transform;
-                bird._cargo.SetParent(root.transform, false);
-                bird._cargo.localPosition = Vector3.forward * 0.4f;
+                var instance = Object.Instantiate(prefab, root.transform);
+                Transform anchor = null;
+                foreach (var child in instance.GetComponentsInChildren<Transform>(true))
+                    if (child.name == "FishAnchor") { anchor = child; break; }
+                bird._cargo = CreateFish(anchor != null ? anchor : root.transform, anchor == null);
                 return bird;
             }
             var model = new GameObject("Model").transform;
@@ -31,21 +32,49 @@ namespace _Project.Scripts.Fishing
             bird._right.SetParent(model, false);
             Shape(bird._left, PrimitiveType.Cube, new Vector3(-.38f,0,0), new Vector3(.65f,.045f,.22f), Color.white);
             Shape(bird._right, PrimitiveType.Cube, new Vector3(.38f,0,0), new Vector3(.65f,.045f,.22f), Color.white);
-            bird._cargo = new GameObject("FishAnchor").transform;
-            bird._cargo.SetParent(root.transform, false);
-            bird._cargo.localPosition = new Vector3(0,-.12f,.35f);
-            Shape(bird._cargo, PrimitiveType.Sphere, Vector3.zero, new Vector3(.1f,.12f,.35f), Color.cyan);
+            bird._cargo = CreateFish(root.transform, true);
             return bird;
         }
 
-        private static void Shape(Transform parent, PrimitiveType type, Vector3 position, Vector3 scale, Color color)
+        /// <summary>くちばし付近に表示する仮の魚を作る</summary>
+        /// <param name="parent">魚を配置する親またはFishAnchor</param>
+        /// <param name="useDefaultPosition">既定のくちばし位置を使う場合はtrue</param>
+        /// <returns>表示を切り替える魚のTransform</returns>
+        /// <example>モデル生成時にCreateFish(root.transform, true)で作る</example>
+        private static Transform CreateFish(Transform parent, bool useDefaultPosition)
+        {
+            var cargo = new GameObject("CarriedFish").transform;
+            cargo.SetParent(parent, false);
+            if (useDefaultPosition) cargo.localPosition = new Vector3(0f, -0.12f, 0.4f);
+            var silver = new Color(0.42f, 0.75f, 0.85f);
+            Shape(cargo, PrimitiveType.Sphere, Vector3.zero, new Vector3(.12f, .14f, .36f), silver);
+            var tail = Shape(cargo, PrimitiveType.Sphere, new Vector3(0f, 0f, -.2f),
+                new Vector3(.035f, .17f, .13f), silver);
+            tail.transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
+            cargo.gameObject.SetActive(false);
+            return cargo;
+        }
+
+        /// <summary>仮モデルの形状を親のローカル座標に配置する</summary>
+        /// <param name="parent">配置先の親</param>
+        /// <param name="type">プリミティブの種類</param>
+        /// <param name="position">親からの位置</param>
+        /// <param name="scale">ローカルスケール</param>
+        /// <param name="color">描画色</param>
+        /// <returns>生成した形状</returns>
+        /// <example>魚の胴体を球で配置するときに呼ぶ</example>
+        private static GameObject Shape(Transform parent, PrimitiveType type, Vector3 position, Vector3 scale, Color color)
         {
             var obj = GameObject.CreatePrimitive(type);
             obj.transform.SetParent(parent, false);
             obj.transform.localPosition = position;
             obj.transform.localScale = scale;
             Object.Destroy(obj.GetComponent<Collider>());
-            obj.GetComponent<Renderer>().material.color = color;
+            var properties = new MaterialPropertyBlock();
+            properties.SetColor("_BaseColor", color);
+            properties.SetColor("_Color", color);
+            obj.GetComponent<Renderer>().SetPropertyBlock(properties);
+            return obj;
         }
 
         /// <summary>羽を動かし、魚の表示を切り替える</summary>

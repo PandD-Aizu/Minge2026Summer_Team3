@@ -351,7 +351,9 @@ namespace ExchangePoint
             var next = upgrade.GetNextStage(_displayedLevel);
             float current = upgrade.GetTotalEffect(_displayedLevel);
             bool catchUpgrade = upgrade.Effect == UpgradeEffect.MultiHook || upgrade.Effect == UpgradeEffect.SplitRod;
-            string EffectText(int level) => upgrade.Effect == UpgradeEffect.Seabirds
+            string EffectText(int level) => upgrade.Effect == UpgradeEffect.FishScoop
+                ? (level == 0 ? "未解放" : "Kで使用可能")
+                : upgrade.Effect == UpgradeEffect.Seabirds
                 ? (level == 0 ? "未解放" : $"{SeabirdFlight.Birds(level)}羽 / {SeabirdFlight.FishCount(level)}匹")
                 : upgrade.Effect == UpgradeEffect.ShadowFishing
                 ? (level > 0 ? $"待機 {UpgradeService.GetShadowWaitSeconds(level):0}秒 / 成功 {UpgradeService.GetShadowSuccessRate(level):P0}" : "未解放")
@@ -364,7 +366,7 @@ namespace ExchangePoint
             _receivedPicture.enabled = true;
             _receivedAmount.text = next == null ? "上限" : $"{next.Price:N0}";
             _detail.text = $"{upgrade.DisplayName}\n{upgrade.Description}\n"
-                + (catchUpgrade || upgrade.Effect == UpgradeEffect.Seabirds || upgrade.Effect == UpgradeEffect.ShadowFishing || upgrade.Effect == UpgradeEffect.FishLamp ? EffectText(_displayedLevel) + (next == null ? "" : " → " + EffectText(_displayedLevel + 1))
+                + (catchUpgrade || upgrade.Effect == UpgradeEffect.FishScoop || upgrade.Effect == UpgradeEffect.Seabirds || upgrade.Effect == UpgradeEffect.ShadowFishing || upgrade.Effect == UpgradeEffect.FishLamp ? EffectText(_displayedLevel) + (next == null ? "" : " → " + EffectText(_displayedLevel + 1))
                     : next == null ? $"累積効果 +{current:P0}" : $"累積効果 +{current:P0} → +{current + next.EffectAmount:P0}");
             _givenAmount.text = upgrade.Effect == UpgradeEffect.ShadowFishing
                 ? (_displayedLevel == 0 ? "未解放" : $"強化 {_displayedLevel - 1} / 5")

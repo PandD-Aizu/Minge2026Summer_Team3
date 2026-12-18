@@ -254,7 +254,12 @@ namespace SaveSettings
         /// <summary>影の一匹を所持品・ノルマ・掟とともに保存する</summary>
         /// <param name="fishId">釣り上げた魚のID</param>
         /// <returns>すべて保存できた場合true</returns>
-        public bool TrySaveShadowCatch(int fishId)
+        public bool TrySaveShadowCatch(int fishId) => TrySaveSingleCatch(fishId);
+
+        /// <summary>補助釣果1匹を所持品・ノルマ・掟と一緒に保存する</summary>
+        /// <param name="fishId">獲得した魚のID</param>
+        /// <returns>保存成功時はtrue</returns>
+        public bool TrySaveSingleCatch(int fishId)
         {
             if (_disposed || fishId <= 0) return false;
             var progress = _progress.CreateSnapshot();
