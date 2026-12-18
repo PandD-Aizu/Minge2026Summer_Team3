@@ -8,7 +8,7 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace _Project.Scripts.Fishing
 {
-    /// <summary>主人公の手元から竿を振り、魚影へ浮きと釣り糸を展開する</summary>
+    /// <summary>手元から竿を振り、魚影へ浮きと釣り糸を展開する</summary>
     [DisallowMultipleComponent]
     public sealed class FishingCastView : MonoBehaviour
     {
@@ -79,6 +79,8 @@ namespace _Project.Scripts.Fishing
         public bool HasLanded => _isFishing && _elapsed >= _castDuration;
         public bool IsConfigured => isActiveAndEnabled && _handAnchor != null && _rod != null
             && _rodTip != null && _bobber != null && _line != null;
+        /// <summary>自動釣りの投射、浮き、引き上げの時間を止める</summary>
+        public bool IsPaused { get; set; }
 
         /// <summary>待機中と食いつき中の浮きの揺れを切り替える</summary>
         /// <param name="biting">食いつき中ならtrue</param>
@@ -142,7 +144,7 @@ namespace _Project.Scripts.Fishing
             UpdateTackle();
         }
 
-        /// <summary>主人公の移動後に竿、浮き、糸を更新する</summary>
+        /// <summary>キャラクターの移動後に竿、浮き、糸を更新する</summary>
         /// <example>ポーズ中は投射と浮きの揺れも停止する</example>
         private void LateUpdate()
         {
@@ -154,6 +156,7 @@ namespace _Project.Scripts.Fishing
                 Hide();
                 return;
             }
+            if (IsPaused) return;
 
             if (_isRetrieving)
             {
@@ -262,7 +265,8 @@ namespace _Project.Scripts.Fishing
         /// <example>引き上げ開始時にSetupCatchBranches(extras, count)を呼ぶ</example>
         private void SetupCatchBranches(IReadOnlyList<FishDefinition> extras, int mainCount)
         {
-            _extraCount = extras?.Count ?? 0;
+            // 大量の追加魚は結果画面で確認できるよう、引き上げ演出の枝は5本までにする
+            _extraCount = Mathf.Min(extras?.Count ?? 0, 5);
             _multiHook = mainCount > 2;
             while (_extraLines.Count < _extraCount)
             {

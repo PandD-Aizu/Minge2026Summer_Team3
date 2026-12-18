@@ -22,6 +22,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 317afb26a87e959488acf6b44ed95b24, type: 2}
   - {fileID: 11400000, guid: 4563f06a28aa4034b999cb75eb0eb9c2, type: 2}
   - {fileID: 11400000, guid: 07d06980c0cc4d9a99413e592520958e, type: 2}
+  - {fileID: 11400000, guid: 6333a4dd9ee74304dbc0be8c88d854dd, type: 2}
+  - {fileID: 11400000, guid: 06beac4cd403a89429c85a9e26e04451, type: 2}
+  - {fileID: 11400000, guid: c18b4f69a50d42d29bf9f43ea166bc71, type: 2}
   _font: {fileID: 11400000, guid: 098a83154fed1ad45ae1d17df567b56b, type: 2}
   _shell: {fileID: 21300000, guid: 9239ceb7ad9649b2beeca781318da6c0, type: 3}
   _cooler: {fileID: 21300000, guid: 8f3156457b9b0d345aeb77da8efb570e, type: 3}
+  _fishLampPrefab: {fileID: 447907252303423493, guid: 0c82a91f10f630c4588ef089718a0aef, type: 3}

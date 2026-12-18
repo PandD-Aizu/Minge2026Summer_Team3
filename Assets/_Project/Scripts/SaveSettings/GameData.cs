@@ -45,6 +45,9 @@ namespace SaveSettings
     [Serializable]
     public class GameplaySaveData
     {
+        public float seabirdNextSeconds;
+        public bool hasFishLamp;
+        public FishLampSaveData fishLamp;
         public WeeklyRuleSaveData weeklyRules;
         public GameProgressSaveData progress = new();
         public TutorialSaveData tutorial = new();
@@ -56,6 +59,18 @@ namespace SaveSettings
         public float quotaDeadlineSeconds;
         public float torchRemaining;
         public float cloakUntil;
+    }
+
+    [Serializable]
+    public class FishLampSaveData
+    {
+        public string spotId;
+        public float[] position;
+        public float yaw;
+        public float[] waterPosition;
+        public System.Collections.Generic.List<int> candidateIds = new();
+        public System.Collections.Generic.List<int> fishIds = new();
+        public float nextSeconds;
     }
 
     [Serializable]

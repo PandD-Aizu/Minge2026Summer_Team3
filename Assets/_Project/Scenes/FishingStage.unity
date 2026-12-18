@@ -219822,6 +219822,7 @@ MonoBehaviour:
   autoRun: 1
   autoInjectGameObjects: []
   _playerInputReader: {fileID: 1479272001}
+  _shadowFishingPrefab: {fileID: 5973842756601673551, guid: ea4f0e2b50c61a142b2d1e6125f5fbe7, type: 3}
   _rotationMiniGameView: {fileID: 214451745}
   _gaugeMiniGameView: {fileID: 100146472}
   _fishingBiteSettings: {fileID: 11400000, guid: 30faa37f1dd8c2244883b1cd95401dd9, type: 2}

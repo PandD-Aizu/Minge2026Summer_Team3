@@ -16,6 +16,25 @@ namespace Upgrades
         public float FishingGainMultiplier => GetMultiplier(UpgradeEffect.FishingGain);
         public int MultiHookLevel => GetEffectLevel(UpgradeEffect.MultiHook);
         public int SplitRodLevel => GetEffectLevel(UpgradeEffect.SplitRod);
+        public int SeabirdLevel => GetEffectLevel(UpgradeEffect.Seabirds);
+        public bool ShadowFishingEnabled => GetEffectLevel(UpgradeEffect.ShadowFishing) > 0;
+        public int ShadowFishingLevel => GetEffectLevel(UpgradeEffect.ShadowFishing);
+        public float ShadowFishingWaitSeconds => GetShadowWaitSeconds(ShadowFishingLevel);
+        public float ShadowFishingSuccessRate => GetShadowSuccessRate(ShadowFishingLevel);
+
+        /// <summary>解放後の強化回数に応じた待機秒数を返す</summary>
+        /// <param name="purchaseLevel">解放を含む購入回数</param>
+        /// <returns>解放直後は30秒、最大強化で0秒</returns>
+        /// <example>GetShadowWaitSeconds(2)は24秒</example>
+        public static float GetShadowWaitSeconds(int purchaseLevel) =>
+            Mathf.Max(0, 30 - 6 * Mathf.Clamp(purchaseLevel - 1, 0, 5));
+
+        /// <summary>解放後の釣り成功確率を返す</summary>
+        /// <param name="purchaseLevel">解放を含む購入回数</param>
+        /// <returns>解放直後は0.5、最大強化で1</returns>
+        /// <example>GetShadowSuccessRate(6)は1</example>
+        public static float GetShadowSuccessRate(int purchaseLevel) =>
+            purchaseLevel <= 0 ? 0f : 0.5f + 0.1f * Mathf.Clamp(purchaseLevel - 1, 0, 5);
 
         /// <summary>指定した強化の購入回数を返す 未登録なら0</summary>
         /// <param name="effect">対象の強化</param>

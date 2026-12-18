@@ -152,7 +152,8 @@ namespace _Project.Scripts.View
         /// <example>UpdateExtraFishImages(extras)を釣果表示前に呼ぶ</example>
         private void UpdateExtraFishImages(IReadOnlyList<FishDefinition> extras)
         {
-            int count = extras?.Count ?? 0;
+            int total = extras?.Count ?? 0;
+            int count = Mathf.Min(total, 5);
             var panel = _fishDescription.rectTransform.parent;
             for (int i = 0; i < count; i++)
             {
@@ -176,7 +177,8 @@ namespace _Project.Scripts.View
                 iconRect.anchorMin = iconRect.anchorMax = new Vector2(left + width * 0.19f, 1f);
                 iconRect.sizeDelta = new Vector2(72f, 56f);
                 iconRect.anchoredPosition = new Vector2(0f, -36f);
-                icon.sprite = extras[i].ItemImage;
+                bool summary = total > count && i == count - 1;
+                icon.sprite = summary ? null : extras[i].ItemImage;
                 icon.enabled = icon.sprite != null;
                 var label = _extraFishLabels[i];
                 label.gameObject.SetActive(true);
@@ -184,7 +186,7 @@ namespace _Project.Scripts.View
                 label.rectTransform.anchorMax = new Vector2(left + width * 0.98f, 1f);
                 label.rectTransform.sizeDelta = new Vector2(0f, 56f);
                 label.rectTransform.anchoredPosition = new Vector2(0f, -36f);
-                label.text = "＋" + extras[i].ItemName;
+                label.text = summary ? $"ほか{total - count + 1}種類" : "＋" + extras[i].ItemName;
             }
             for (int i = count; i < _extraFishImages.Count; i++)
             {

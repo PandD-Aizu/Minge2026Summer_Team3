@@ -10,6 +10,9 @@ public class PlayerInputReader : MonoBehaviour
     private InventoryData.StagePlacements _placements;
     private InventoryData.IHeldPlaceable[] _placeableItems;
     private CharacterController _player;
+    private InventoryData.FishLampService _fishLamp;
+    private SaveSettings.GameSaveCoordinator _save;
+    private System.Func<bool> _collectFishLamp;
     private Input.MenuInputService _menuInput;
 
     private int _movementBlockCount;
@@ -99,11 +102,33 @@ public class PlayerInputReader : MonoBehaviour
         _placeableItems = GetComponents<InventoryData.IHeldPlaceable>();
     }
 
+    /// <summary>集魚灯の手持ち状態と保存処理を入力へ接続する</summary>
+    /// <param name="lamp">共有する集魚灯の状態</param>
+    /// <param name="save">設置を保存する進行管理</param>
+    [Inject]
+    private void BindFishLamp(InventoryData.FishLampService lamp, SaveSettings.GameSaveCoordinator save)
+    {
+        _fishLamp = lamp;
+        _save = save;
+    }
+
+    /// <summary>釣り場の集魚灯が近くにいる場合の回収操作を登録する</summary>
+    /// <param name="collect">入力を消費した場合trueを返す処理</param>
+    public void SetFishLampInteraction(System.Func<bool> collect) => _collectFishLamp = collect;
+
     /// <summary>手持ちアイテムの設置を優先し、同じJで会話や釣りを開始するのを防ぐ</summary>
     /// <example>インベントリを閉じた決定入力はフィールドへ引き継がない</example>
     private void DispatchInteract()
     {
         if (_menuInput.WasReleasedThisFrame) return;
+        var fishingScope = _fishLamp != null && _fishLamp.Armed
+            ? UnityEngine.Object.FindFirstObjectByType<LifetimeScopes.FishingSceneLifetimeScope>() : null;
+        if (CanStartGameplayAction && fishingScope != null && fishingScope.gameObject.scene == gameObject.scene)
+        {
+            _save.TryPlaceFishLamp(_player);
+            return;
+        }
+        if (CanStartGameplayAction && _collectFishLamp != null && _collectFishLamp()) return;
         if (CanStartGameplayAction && _placeableItems != null)
         {
             foreach (var item in _placeableItems)

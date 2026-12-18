@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using _Project.Scripts.Fishing;
 using _Project.Scripts.Data;
 using _Project.Scripts.Data.Fish;
 using _Project.Scripts.Data.Item;
@@ -161,7 +162,11 @@ namespace ExchangePoint
                 {
                     int level = _upgrades.GetLevel(offer.Upgrade);
                     var next = offer.Upgrade.GetNextStage(level);
-                    offer.Label.text = $"{offer.Upgrade.DisplayName}\nLv {level} / {offer.Upgrade.MaxLevel}\n"
+                    string levelText = offer.Upgrade.Effect == UpgradeEffect.ShadowFishing
+                        ? (level == 0 ? "未解放" : $"強化 {level - 1} / 5")
+                        : offer.Upgrade.Effect == UpgradeEffect.FishLamp ? (level == 0 ? "未解放" : "解放済み")
+                        : $"Lv {level} / {offer.Upgrade.MaxLevel}";
+                    offer.Label.text = $"{offer.Upgrade.DisplayName}\n{levelText}\n"
                         + (next == null ? "強化上限" : $"次の強化 {next.Price:N0}");
                     continue;
                 }
@@ -346,7 +351,12 @@ namespace ExchangePoint
             var next = upgrade.GetNextStage(_displayedLevel);
             float current = upgrade.GetTotalEffect(_displayedLevel);
             bool catchUpgrade = upgrade.Effect == UpgradeEffect.MultiHook || upgrade.Effect == UpgradeEffect.SplitRod;
-            string EffectText(int level) => upgrade.Effect == UpgradeEffect.MultiHook
+            string EffectText(int level) => upgrade.Effect == UpgradeEffect.Seabirds
+                ? (level == 0 ? "未解放" : $"{SeabirdFlight.Birds(level)}羽 / {SeabirdFlight.FishCount(level)}匹")
+                : upgrade.Effect == UpgradeEffect.ShadowFishing
+                ? (level > 0 ? $"待機 {UpgradeService.GetShadowWaitSeconds(level):0}秒 / 成功 {UpgradeService.GetShadowSuccessRate(level):P0}" : "未解放")
+                : upgrade.Effect == UpgradeEffect.FishLamp ? (level > 0 ? "設置可能" : "未解放")
+                : upgrade.Effect == UpgradeEffect.MultiHook
                 ? $"Good {MiniGameResultPresenter.GetMainCount(MiniGameResult.Good, level)}匹 / Great {MiniGameResultPresenter.GetMainCount(MiniGameResult.Great, level)}匹"
                 : $"追加魚 {level}種類まで";
             _tradeTitle.text = "強化";
@@ -354,9 +364,12 @@ namespace ExchangePoint
             _receivedPicture.enabled = true;
             _receivedAmount.text = next == null ? "上限" : $"{next.Price:N0}";
             _detail.text = $"{upgrade.DisplayName}\n{upgrade.Description}\n"
-                + (catchUpgrade ? EffectText(_displayedLevel) + (next == null ? "" : " → " + EffectText(_displayedLevel + 1))
+                + (catchUpgrade || upgrade.Effect == UpgradeEffect.Seabirds || upgrade.Effect == UpgradeEffect.ShadowFishing || upgrade.Effect == UpgradeEffect.FishLamp ? EffectText(_displayedLevel) + (next == null ? "" : " → " + EffectText(_displayedLevel + 1))
                     : next == null ? $"累積効果 +{current:P0}" : $"累積効果 +{current:P0} → +{current + next.EffectAmount:P0}");
-            _givenAmount.text = $"Lv {_displayedLevel} / {upgrade.MaxLevel}";
+            _givenAmount.text = upgrade.Effect == UpgradeEffect.ShadowFishing
+                ? (_displayedLevel == 0 ? "未解放" : $"強化 {_displayedLevel - 1} / 5")
+                : upgrade.Effect == UpgradeEffect.FishLamp ? (_displayedLevel == 0 ? "未解放" : "解放済み")
+                : $"Lv {_displayedLevel} / {upgrade.MaxLevel}";
             _maximumLabel.text = next == null ? "最大まで強化済み" : Maximum() == 0 ? "所持金が不足している"
                 : !string.IsNullOrEmpty(_result) ? _result : "購入すると即反映";
             _walletLabel.text = _service.Inventory.Balance.ToString("N0");

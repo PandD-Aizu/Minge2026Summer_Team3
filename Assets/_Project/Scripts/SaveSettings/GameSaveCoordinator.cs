@@ -7,6 +7,8 @@ using R3;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
+using System.Collections.Generic;
+using Fishing;
 
 namespace SaveSettings
 {
@@ -22,6 +24,7 @@ namespace SaveSettings
         private readonly QuotaService _quota;
         private readonly QuotaData[] _quotaData;
         private readonly WeeklyRuleService _rules;
+        private readonly FishLampService _fishLamp;
         private IDisposable _nightSubscription;
         private GameplaySaveData _loadedCurrent;
         private GameplaySaveData _weekStartState;
@@ -31,6 +34,8 @@ namespace SaveSettings
         private float _quotaDeadline;
         private bool _initialized;
         private bool _disposed;
+        private bool _committingFishLamp;
+        public float SeabirdNextSeconds { get; private set; }
 
         public bool HasPlayableSave => _loadedCurrent != null;
         public bool HasWeekStartCheckpoint => _weekStartState != null;
@@ -49,7 +54,7 @@ namespace SaveSettings
         [Inject]
         public GameSaveCoordinator(SaveService save, GameProgress progress, TutorialController tutorial,
             DayStartController dayStart, Inventory inventory, ConsumableEffects effects,
-            QuotaService quota, QuotaData[] quotaData, WeeklyRuleService rules = null)
+            QuotaService quota, QuotaData[] quotaData, WeeklyRuleService rules = null, FishLampService fishLamp = null)
         {
             _save = save;
             _progress = progress;
@@ -60,6 +65,7 @@ namespace SaveSettings
             _quota = quota;
             _quotaData = quotaData;
             _rules = rules;
+            _fishLamp = fishLamp;
         }
 
         /// <summary>起動時に保存済みの朝を復元し、以後の朝確認を自動保存へ接続する</summary>
@@ -68,6 +74,7 @@ namespace SaveSettings
         {
             if (_disposed || _initialized) return;
             _initialized = true;
+            if (_fishLamp != null) _fishLamp.Accumulated += SaveFishLamp;
             _dayStart.MorningConfirmed += SaveMorning;
             if (_rules != null) { _rules.SelectionConfirmed += SaveRules; _rules.ProgressChanged += SaveRules; }
 
@@ -118,6 +125,164 @@ namespace SaveSettings
         /// <example>ポーズ画面の保存ボタンから呼ぶ</example>
         public bool SaveManual() => SaveCurrent();
 
+        /// <summary>釣り場の岸と水面を対応付け、集魚灯を保存して設置する</summary>
+        /// <param name="player">足元を調べる主人公</param>
+        /// <returns>設置と保存に成功した場合true</returns>
+        public bool TryPlaceFishLamp(CharacterController player)
+        {
+            if (_fishLamp == null || !_fishLamp.Armed || player == null
+                || !StagePlacements.TryGetGroundPose(player, out var pose)) return false;
+            var scene = player.gameObject.scene;
+            var scope = UnityEngine.Object.FindFirstObjectByType<LifetimeScopes.FishingSceneLifetimeScope>();
+            if (scope == null || scope.gameObject.scene != scene) return false;
+
+            FishingTargetProvider nearest = null;
+            Vector3 water = default;
+            float best = 12f * 12f;
+            foreach (var provider in UnityEngine.Object.FindObjectsByType<FishingTargetProvider>(FindObjectsSortMode.None))
+            {
+                if (provider.gameObject.scene != scene || provider.FishCandidates == null) continue;
+                var spot = provider.GetComponent<_Project.Scripts.Fishing.FishingSpot>();
+                Vector3 point = spot != null ? spot.CastPosition : provider.transform.position;
+                Vector3 delta = point - pose.position;
+                if (Mathf.Abs(delta.y) > 5f) continue;
+                float distance = delta.x * delta.x + delta.z * delta.z;
+                if (distance >= best) continue;
+                best = distance;
+                nearest = provider;
+                water = point;
+            }
+
+            if (nearest == null) return false;
+            // 魚影の寄り先は海底寄りにあるため、描画用の海面があればその高さを使う
+            foreach (var surface in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (surface.gameObject.scene != scene || surface.name != "Water Surface") continue;
+                var bounds = surface.bounds;
+                if (water.x < bounds.min.x || water.x > bounds.max.x
+                    || water.z < bounds.min.z || water.z > bounds.max.z) continue;
+                water.y = surface.transform.position.y + 0.16f;
+                break;
+            }
+            var ids = new List<int>();
+            foreach (var fish in nearest.FishCandidates) if (fish != null) ids.Add(fish.ItemId);
+            if (ids.Count == 0) return false;
+            string id = scene.path;
+            for (var t = nearest.transform; t != null; t = t.parent) id += "/" + t.GetSiblingIndex();
+            return _fishLamp.TryPlace(id, pose, water, ids, SaveCurrent);
+        }
+
+        /// <summary>未回収魚を所持品、ノルマ、掟と同じ保存にまとめる</summary>
+        /// <returns>回収を保存できた場合true</returns>
+        public bool TryCollectFishLamp()
+        {
+            if (_fishLamp == null) return false;
+            return _fishLamp.TryCollect(fish =>
+            {
+                var counts = new Dictionary<int, int>();
+                foreach (int id in fish) counts[id] = counts.TryGetValue(id, out int count) ? count + 1 : 1;
+                var progress = _progress.CreateSnapshot();
+                var quota = _quota.CurrentQuota;
+                int quotaProgress = _quota.Progress;
+                var rules = _rules?.Capture();
+                return _inventory.TryAddCatch(counts, () =>
+                {
+                    bool committed = false;
+                    try
+                    {
+                        _committingFishLamp = true;
+                        foreach (int id in fish) _progress.RecordFishCaught(id);
+                        return committed = SaveCurrent();
+                    }
+                    finally
+                    {
+                        _committingFishLamp = false;
+                        if (!committed)
+                        {
+                            _progress.RestoreSnapshot(progress);
+                            if (quota != null) _quota.TryRestoreProgress(quota, quotaProgress);
+                            if (rules != null) _rules.Restore(rules);
+                        }
+                    }
+                });
+            });
+        }
+
+        /// <summary>時計で魚が集まった状態を自動保存する</summary>
+        private void SaveFishLamp()
+        {
+            if (!SaveCurrent()) Debug.LogError("集魚灯の蓄積を保存できない");
+        }
+
+        /// <summary>海鳥の次回出発時刻を保存する</summary>
+        public void SetSeabirdNext(float seconds)
+        {
+            SeabirdNextSeconds = seconds;
+            if (!SaveCurrent()) Debug.LogError("海鳥の出発時刻を保存できない");
+        }
+
+        /// <summary>海鳥の配達を所持品と進行へ一括反映する</summary>
+        public bool TryDeliverSeabirds(int fishId, int count)
+        {
+            if (_disposed || fishId <= 0 || count <= 0) return false;
+            var progress = _progress.CreateSnapshot();
+            var quota = _quota.CurrentQuota;
+            int quotaProgress = _quota.Progress;
+            var rules = _rules?.Capture();
+            return _inventory.TryAddCatch(new Dictionary<int, int> { [fishId] = count }, () =>
+            {
+                bool committed = false;
+                try
+                {
+                    _committingFishLamp = true;
+                    for (int i = 0; i < count; i++) _progress.RecordFishCaught(fishId);
+                    return committed = SaveCurrent();
+                }
+                finally
+                {
+                    _committingFishLamp = false;
+                    if (!committed)
+                    {
+                        _progress.RestoreSnapshot(progress);
+                        if (quota != null) _quota.TryRestoreProgress(quota, quotaProgress);
+                        if (rules != null) _rules.Restore(rules);
+                    }
+                }
+            });
+        }
+
+        /// <summary>影の一匹を所持品・ノルマ・掟とともに保存する</summary>
+        /// <param name="fishId">釣り上げた魚のID</param>
+        /// <returns>すべて保存できた場合true</returns>
+        public bool TrySaveShadowCatch(int fishId)
+        {
+            if (_disposed || fishId <= 0) return false;
+            var progress = _progress.CreateSnapshot();
+            var quota = _quota.CurrentQuota;
+            int quotaProgress = _quota.Progress;
+            var rules = _rules?.Capture();
+
+            return _inventory.TryAddCatch(new System.Collections.Generic.Dictionary<int, int> { [fishId] = 1 }, () =>
+            {
+                bool committed = false;
+                try
+                {
+                    // 購読先の進行更新を含む状態を一度に書き込む
+                    _progress.RecordFishCaught(fishId);
+                    return committed = SaveCurrent();
+                }
+                finally
+                {
+                    if (!committed)
+                    {
+                        _progress.RestoreSnapshot(progress);
+                        if (quota != null) _quota.TryRestoreProgress(quota, quotaProgress);
+                        if (rules != null) _rules.Restore(rules);
+                    }
+                }
+            });
+        }
+
         /// <summary>朝のラジオ確認が終わった時点を自動保存する</summary>
         /// <param name="morningId">確認した朝を示すDayStartControllerの番号</param>
         /// <example>DayStartController.MorningConfirmedから呼ばれる</example>
@@ -130,6 +295,7 @@ namespace SaveSettings
         /// <example>WeeklyRuleServiceの確定通知から呼ぶ</example>
         private void SaveRules()
         {
+            if (_committingFishLamp) return;
             if (!SaveCurrent()) Debug.LogError("掟の選択を保存できない");
         }
 
@@ -263,6 +429,7 @@ namespace SaveSettings
             _progress.ResetForNewGame();
             _tutorial.ResetForNewGame();
             _effects.ResetForNewGame();
+            _fishLamp?.Restore(null);
             _dayStart.RestoreConfirmedMorning(int.MinValue);
             _quota.StartQuota(null);
             _rules?.Reset();
@@ -315,6 +482,8 @@ namespace SaveSettings
         {
             if (!IsValidSnapshot(data, out error)) return false;
 
+            // 時計の復元通知で以前の灯りが蓄積・保存されるのを防ぐ
+            _fishLamp?.Restore(null);
             if (!_progress.TryRestorePersistentData(data.progress, out error)) return false;
             if (!_tutorial.TryRestorePersistentData(data.tutorial, false, out error)) return false;
             if (!_inventory.TryRestorePersistentData(data.economy, out error)) return false;
@@ -323,6 +492,8 @@ namespace SaveSettings
                 error = "消耗品の保存値が無効";
                 return false;
             }
+            SeabirdNextSeconds = data.seabirdNextSeconds;
+            _fishLamp?.Restore(data.hasFishLamp ? data.fishLamp : null);
 
             if (_rules != null)
             {
@@ -371,6 +542,7 @@ namespace SaveSettings
                 || !_inventory.CanRestorePersistentData || !Inventory.IsValidPersistentData(data.economy)
                 || !ConsumableEffects.IsValidPersistentData(data))
                 return false;
+            if (data.hasFishLamp && (data.fishLamp == null || _fishLamp == null || !_fishLamp.IsValid(data.fishLamp))) return false;
 
             if (data.hasQuota)
             {
@@ -404,7 +576,10 @@ namespace SaveSettings
                 quotaProgress = _hasQuota ? _quota.Progress : 0,
                 quotaDeadlineSeconds = _hasQuota ? _quotaDeadline : 0f
             };
+            data.seabirdNextSeconds = SeabirdNextSeconds;
             data.weeklyRules = _rules?.Capture();
+            data.fishLamp = _fishLamp?.Capture();
+            data.hasFishLamp = data.fishLamp != null;
             _effects.CapturePersistentData(data);
             return data;
         }
@@ -442,6 +617,7 @@ namespace SaveSettings
             _disposed = true;
             _dayStart.MorningConfirmed -= SaveMorning;
             if (_rules != null) { _rules.SelectionConfirmed -= SaveRules; _rules.ProgressChanged -= SaveRules; }
+            if (_fishLamp != null) _fishLamp.Accumulated -= SaveFishLamp;
             _nightSubscription?.Dispose();
             _nightSubscription = null;
             SessionReset = null;

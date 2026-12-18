@@ -20,6 +20,7 @@ namespace Fishing
         private WeeklyRuleService _rules;
 
         public FishDefinition FishDefinition => _fishDefinition;
+        public IReadOnlyList<FishDefinition> FishCandidates => _fishCandidates;
 
         /// <summary>同じ釣り場と時間帯からメイン魚以外を重複なしで抽選する</summary>
         /// <param name="main">狙った魚</param>

@@ -18,6 +18,7 @@ namespace LifetimeScopes
     public class FishingSceneLifetimeScope : LifetimeScope
     {
         [SerializeField] private PlayerInputReader _playerInputReader;
+        [SerializeField] private ShadowFishingActor _shadowFishingPrefab;
         [SerializeField] private RotationMiniGameView _rotationMiniGameView;
         [SerializeField] private GaugeMiniGameView _gaugeMiniGameView;
         [SerializeField] private FishingBiteSettings _fishingBiteSettings;
@@ -67,6 +68,7 @@ namespace LifetimeScopes
             builder.Register<MiniGameRegistry>(Lifetime.Singleton);
             builder.Register<MiniGameSelector>(Lifetime.Singleton);
             builder.Register<FishingBiteController>(Lifetime.Singleton);
+            builder.Register<SeabirdFlight>(Lifetime.Scoped);
             builder.Register<FishingFlowPresenter>(Lifetime.Singleton);
 
             // ミニゲーム全体の進行と結果表示を登録
@@ -78,6 +80,10 @@ namespace LifetimeScopes
 
             // 入力の受付
             builder.RegisterComponent(_playerInputReader);
+            if (_shadowFishingPrefab != null)
+                builder.RegisterEntryPoint<ShadowFishingPresenter>()
+                    .WithParameter(typeof(ShadowFishingActor), (object)_shadowFishingPrefab);
+            builder.RegisterEntryPoint<InventoryData.FishLampPresenter>();
 
             // 初回夜に決めた掟を再到着後もルール画面から確認できるよう登録する
             var rulePanel = FindRuleListPanel();

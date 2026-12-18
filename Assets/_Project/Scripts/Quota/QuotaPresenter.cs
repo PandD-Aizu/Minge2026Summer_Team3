@@ -162,7 +162,10 @@ namespace Quota
             // 達成後の魚も所持品へ渡しつつ、練習ノルマの保存値は目標数に保つ
             if (_issuedWeek == 0 && _quotaService.Progress >= _currentQuota.Value.QuotaAmount) return;
 
+            int previous = _quotaService.Progress;
             _quotaService.CheckCanApplyQuotaProgress(fishId, 1);
+            if (_quotaService.Progress > previous)
+                _quotaView.BounceProgress(_quotaService.Progress);
         }
 
 

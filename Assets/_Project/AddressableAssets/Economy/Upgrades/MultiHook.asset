@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: MultiHook
   m_EditorClassIdentifier: Assembly-CSharp::Upgrades.UpgradeDefinition
   _id: 3
-  _displayName: 多連釣り針
-  _description: 針先を増やし、狙った魚を一度に多く釣る
+  _displayName: "\u591A\u9023\u91E3\u308A\u91DD"
+  _description: "\u91DD\u5148\u3092\u5897\u3084\u3057\u3001\u72D9\u3063\u305F\u9B5A\u3092\u4E00\u5EA6\u306B\u591A\u304F\u91E3\u308B"
   _effect: 2
   _icon: {fileID: 21300000, guid: 45276cf8007348f2b03df8ae3552012b, type: 3}
-  _maxLevel: 5
+  _maxLevel: 20
   _stages:
   - _price: 100
     _effectAmount: 1
@@ -28,4 +28,34 @@ MonoBehaviour:
   - _price: 500
     _effectAmount: 1
   - _price: 800
+    _effectAmount: 1
+  - _price: 1200
+    _effectAmount: 1
+  - _price: 1600
+    _effectAmount: 1
+  - _price: 2100
+    _effectAmount: 1
+  - _price: 2700
+    _effectAmount: 1
+  - _price: 3400
+    _effectAmount: 1
+  - _price: 4200
+    _effectAmount: 1
+  - _price: 5100
+    _effectAmount: 1
+  - _price: 6100
+    _effectAmount: 1
+  - _price: 7200
+    _effectAmount: 1
+  - _price: 8400
+    _effectAmount: 1
+  - _price: 9700
+    _effectAmount: 1
+  - _price: 11100
+    _effectAmount: 1
+  - _price: 12600
+    _effectAmount: 1
+  - _price: 14200
+    _effectAmount: 1
+  - _price: 15900
     _effectAmount: 1

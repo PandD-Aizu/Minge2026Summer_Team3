@@ -91,6 +91,7 @@ namespace LifetimeScopes
             builder.Register<InventoryData.ConsumableEffects>(Lifetime.Singleton);
             builder.Register<InventoryData.Inventory>(Lifetime.Singleton);
             builder.Register<Upgrades.UpgradeService>(Lifetime.Singleton);
+            builder.Register<InventoryData.FishLampService>(Lifetime.Singleton);
             builder.Register<ExchangePoint.Wallet>(Lifetime.Singleton);
             builder.Register<ExchangePoint.ExchangePointService>(Lifetime.Singleton);
 

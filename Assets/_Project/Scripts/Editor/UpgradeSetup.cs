@@ -63,6 +63,7 @@ public static class UpgradeSetup
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.CreateAsset(recipe, recipePath);
         }
+        UpgradeExpansionSetup.Run();
         AssetDatabase.SaveAssets();
         Debug.Log("UPGRADE ASSETS READY");
     }

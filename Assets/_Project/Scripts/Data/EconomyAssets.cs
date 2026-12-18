@@ -16,6 +16,9 @@ namespace _Project.Scripts.Data
         [SerializeField] private TMP_FontAsset _font;
         [SerializeField] private Sprite _shell;
         [SerializeField] private Sprite _cooler;
+        [SerializeField] private GameObject _fishLampPrefab;
+        [SerializeField] private GameObject _seabirdPrefab;
+        public GameObject SeabirdPrefab => _seabirdPrefab;
 
         public ItemCatalog Items => _items;
         public ExchangeRecipeDefinition[] Recipes => _recipes;
@@ -23,5 +26,6 @@ namespace _Project.Scripts.Data
         public TMP_FontAsset Font => _font;
         public Sprite Shell => _shell;
         public Sprite Cooler => _cooler;
+        public GameObject FishLampPrefab => _fishLampPrefab;
     }
 }

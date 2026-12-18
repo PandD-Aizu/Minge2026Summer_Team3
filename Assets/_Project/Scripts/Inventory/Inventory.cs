@@ -220,6 +220,24 @@ namespace InventoryData
             return TryCommit(next, Balance, _upgradeLevels, out _);
         }
 
+        /// <summary>釣果と進行を一つの保存にまとめ、保存失敗時は所持品を戻す</summary>
+        /// <param name="items">追加する魚と匹数</param>
+        /// <param name="commitProgress">仮反映した所持品を含めて進行を保存する処理</param>
+        /// <returns>進行を含めて保存できた場合true</returns>
+        internal bool TryAddCatch(IReadOnlyDictionary<int, int> items, Func<bool> commitProgress)
+        {
+            if (_loadFailed || items == null || items.Count == 0 || commitProgress == null) return false;
+            var next = new Dictionary<int, int>(_items);
+            foreach (var pair in items)
+                if (pair.Value <= 0 || !Apply(next, pair.Key, pair.Value)) return false;
+
+            var previous = _items;
+            _items = next;
+            bool committed = false;
+            try { return committed = commitProgress(); }
+            finally { if (!committed) _items = previous; }
+        }
+
         /// <summary>所持品を減らして保存する</summary>
         /// <param name="itemId">アイテムID</param><param name="amount">消費する正の数量</param>
         /// <returns>保存まで成功した場合はtrue</returns>

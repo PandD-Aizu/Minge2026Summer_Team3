@@ -17,7 +17,7 @@ MonoBehaviour:
   _description: "\u5143\u306E\u79FB\u52D5\u901F\u5EA6\u306B\u52B9\u679C\u91CF\u3092\u52A0\u7B97"
   _effect: 0
   _icon: {fileID: 0}
-  _maxLevel: 5
+  _maxLevel: 20
   _stages:
   - _price: 100
     _effectAmount: 0.05
@@ -29,3 +29,33 @@ MonoBehaviour:
     _effectAmount: 0.1
   - _price: 800
     _effectAmount: 0.15
+  - _price: 1200
+    _effectAmount: 0.03
+  - _price: 1600
+    _effectAmount: 0.03
+  - _price: 2100
+    _effectAmount: 0.03
+  - _price: 2700
+    _effectAmount: 0.03
+  - _price: 3400
+    _effectAmount: 0.03
+  - _price: 4200
+    _effectAmount: 0.03
+  - _price: 5100
+    _effectAmount: 0.03
+  - _price: 6100
+    _effectAmount: 0.03
+  - _price: 7200
+    _effectAmount: 0.03
+  - _price: 8400
+    _effectAmount: 0.03
+  - _price: 9700
+    _effectAmount: 0.03
+  - _price: 11100
+    _effectAmount: 0.03
+  - _price: 12600
+    _effectAmount: 0.03
+  - _price: 14200
+    _effectAmount: 0.03
+  - _price: 15900
+    _effectAmount: 0.03
