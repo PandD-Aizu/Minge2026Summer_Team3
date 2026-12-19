@@ -14,6 +14,10 @@ namespace SaveSettings
         // 会話履歴だけを初回保存した場合は、FMOD側の既定音量を維持する
         public bool useDefaultAudioSettings;
         public System.Collections.Generic.List<string> shownDialogueIds = new();
+        public bool hasGameplay;
+        public bool hasWeekStart;
+        public GameplaySaveData gameplay;
+        public GameplaySaveData weekStart;
     }
 
     [Serializable]
@@ -53,5 +57,51 @@ namespace SaveSettings
         public float bgmVolume;
         public float seVolume;
         public float environmentVolume;
+    }
+
+    [Serializable]
+    public class GameplaySaveData
+    {
+        public WeeklyRuleSaveData weeklyRules;
+        public GameProgressSaveData progress = new();
+        public TutorialSaveData tutorial = new();
+        public EconomySnapshotData economy = new();
+        public int confirmedMorning = int.MinValue;
+        public bool hasQuota;
+        public int quotaWeek = -1;
+        public int quotaProgress;
+        public float quotaDeadlineSeconds;
+        public float torchRemaining;
+        public float cloakUntil;
+    }
+
+    [Serializable]
+    public class GameProgressSaveData
+    {
+        public float gameSeconds;
+        public bool hasMainStartDay;
+        public int mainStartDay;
+        public System.Collections.Generic.List<int> storyFlags = new();
+        public int lastCaughtFishId = -1;
+        public bool captureReturnPending;
+    }
+
+    [Serializable]
+    public class TutorialSaveData
+    {
+        public int step;
+        public bool firstCollectionAccessed;
+        public int nightFishingQuotaProgress;
+        public int nightFishingQuotaTarget;
+    }
+
+    [Serializable]
+    public class EconomySnapshotData
+    {
+        public int balance;
+        public bool hasAutoNets;
+        public AutoNetState autoNets;
+        public System.Collections.Generic.List<OwnedItemData> ownedItems = new();
+        public System.Collections.Generic.List<UpgradeLevelData> upgradeLevels = new();
     }
 }

@@ -171,6 +171,17 @@ namespace ExchangePoint
                         + (next == null ? "強化上限" : $"次の強化 {next.Price:N0}");
                     continue;
                 }
+
+                // 自動網も購入タブでは草だけの日の表示制限を適用する
+                if (offer.Mode == 1)
+                {
+                    bool purchaseVisible = _service.GrassShopActive
+                        ? offer.Item.ItemId == WeeklyRuleService.GrassItemId
+                        : offer.Item.ItemId != WeeklyRuleService.GrassItemId;
+                    pair.Key.gameObject.SetActive(purchaseVisible);
+                    if (!purchaseVisible) continue;
+                }
+
                 if (offer.Item.ItemId == AutoNetSettings.NetId && _service.Nets != null)
                 {
                     offer.Label.text = offer.NetUpgrade ? $"自動網の強化\nLv {_service.Nets.Level} / {AutoNetSettings.MaxLevel}"

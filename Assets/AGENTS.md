@@ -411,14 +411,20 @@ Assets/AGENTS.mdの0-1で境界と正本を確認する
 | STATE-01 | 確定 | 所持金・所持品・能力強化をシーン間で共通に扱い、同じ魚を売却・調合・納品へ二重利用しない |
 | STATE-02 | 部分確定 | 翌日にも所持品と永久強化を保持する　一時効果と掟の有効期間はTBD-02・TBD-04で確定する |
 | SAVE-01 | 部分確定 | 新しい進行データを既存の音量・会話履歴と共存させる　保存時点と再開位置はTBD-05で確定する |
+| SAVE-02 | 確定 | 既存セーブを先に削除せず、書き終えた作業ファイルから保存を確定する　一時的な共有・ロック・置換拒否は有限回だけ再試行し、通常の保存失敗では既存データを保持してfalseを返す　会話履歴の追加で所持金・魚・強化・音量を失わない　作業ファイルは保存ごとに所有し、正常終了または通常失敗後に片付ける |
 | TIME-01 | 条件付き | 現行の時間方式を変更しない作業では9-5aの換算と初期値を保つ　時間仕様の変更は別途明示する |
-| TIME-02 | 確定 | 日付・週は累積ゲーム時間から計算し、24時間循環後の時刻から計算しない |
+| TIME-02 | 確定 | チュートリアル中は0日目・0週目とし、完了後の朝を本編1日目・1週目とする　本編の日付・週は累積ゲーム時間と本編開始日の差から計算する |
 | TIME-03 | 確定 | 時刻・日付・週・時間帯は累積秒を正本とし、確認用ボタンも時計の時刻を変更する　指定時刻が同じ時間帯でも進め、完全な同時刻なら変更せず、過ぎた時刻は翌日とする　翌日を明示した場合は必ず翌日の指定時刻を選ぶ　経過時間指定と到達時刻指定を別APIにする |
-| TIME-04 | 確定 | タイトル・会話・買い物中は時計の自動進行を止める　チュートリアルは釣り・移動を含む全段階で自動進行を停止し、出来事に応じて時刻を進める　完了時にチュートリアルの停止要求を解除し、他の停止要求もすべて解除されたら再開する |
-| TIME-05 | 部分確定 | 日付は0時に更新し、朝の開始処理とは分ける　朝の開始時刻7:00は提案段階で未確定　今回のClockController追加に朝の通知・掟更新は含めない |
+| TIME-04 | 確定 | タイトル・会話・買い物中は時計の自動進行を止める　毎朝のラジオ確認後は、チュートリアル中も自然進行する　進行イベントの明示的な時刻更新は維持し、他の所有者の停止要求は解除しない |
+| TIME-05 | 部分確定 | 本編の日付は0時に更新する　チュートリアル完了後は本編開始処理で朝へ進める　朝7:00は既存の昼開始時刻に合わせた実装上の設定とする　毎朝の業務処理・掟更新は未接続 |
+| TIME-06 | 確定 | CampStageの焚火をJキーで調べ、次の朝7:00または次の夜19:00まで休憩できる　外観は薪を組んだモデルを使用する　message_window上で休憩先を選び、最終確認で肯定した場合だけ共有時計を進める　同時刻の場合は翌日とし、取り消しでは時刻を変更しない　既存の自然進行条件を維持し、焚火表示中は自分の停止要求を保持する |
+| TIME-07 | 確定 | 毎朝7:00から次の朝7:00までをラジオ確認の1区間とし、その朝のラジオ会話を正常終了するまで時計の自然進行を止める　未確認のままCampStageから釣り場へ出ようとした場合は「まずはラジオに話しかけないとかな」とDialogueを出し、シーンを移動しない　焚火による時間更新は許可し、翌朝には確認待ちを復活させる |
 
+2026-11-19 JSTのユーザー依頼に基づき、チュートリアル終了後の朝を本編1週目・1日目とするようTIME-02・TIME-05を更新した
 TIME-04・TIME-05の出所は2026-10-29 JSTの本チャットでの提案採用とClockController作成依頼である
 TIME-04のチュートリアル部分は、同日JSTの「自然進行を止め、出来事で時刻を進める」提案へのユーザーの採用回答で更新した
+2026-12-03 JSTのユーザー依頼により、CatchNightFishとReturnFromNightFishingはチュートリアル中でも自然進行するようTIME-04を更新した
+同日の追加依頼により、TIME-04を毎朝のラジオ確認後に自然進行する方式へ置き換え、TIME-07を追加した　0時の日付更新とチュートリアル中のDay 0は維持する
 時計停止は自動進行への制限とし、進行イベントによる明示的な時間更新を妨げない
 ポーズでは既存のTime.timeScale=0とTime.deltaTimeによる停止を維持する
 TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づく実装上の判断として採用した
@@ -427,20 +433,25 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 
 ### 8-3. チュートリアル
 
-【確定：TUT-01】島に到着 → ラジオの案内 → 昼に魚を釣る → 拠点へ帰還 → 初めての夜の海 → 上位存在に遭遇 → 釣らずに撤退 → ラジオへ報告 → ノルマ提示 → 今回だけ夜の掟選び → 交換所 → 強化・魚の調合 → 夜の釣り場へ再出発・再到着で区切る
+【確定：TUT-01】島に到着 → ラジオの案内 → 昼に魚を釣る → 拠点へ帰還 → 初めての夜釣り開始・ノルマ提示 → 上位存在に遭遇 → 釣らずに撤退 → ラジオへ報告 → 今回だけ夜の掟選び → 交換所 → 強化・魚の調合 → 夜の釣り場へ再出発・再到着で区切る
 
 【確定：TUT-02】初回撤退では夜の魚・夜釣り完了フラグを増やさず、昼の魚を保ったまま同じ夜へ帰還する
-【確定：TUT-03】帰還後に「そういえばノルマがあるからね」という内容を告げ、掟確定後に交換と強化へ案内する　完成台詞の表記は暫定とする
+【確定：TUT-03】2026-12-15 JSTの追加プレイ報告により、初回の夜釣り開始時、敵との遭遇より前にノルマの数量と期限を一度だけ伝える　遭遇後の帰還報告では重複して提示せず、同夜の再出発でも期限と進捗を保持する　告知時点を変更する前の帰還後提示の案は今回の実装対象から外す　完成台詞の表記は暫定とする
 【確定：TUT-04】購入・売却・強化・調合の全実行を必須にせず、最初の魚を売った場合や薬を作らない場合も再出発できる
 【確定：TUT-05】通常の日に初回専用の強制撤退を繰り返さない
-【確定：TUT-06】初回の案内と昼釣りは初期7:00を保ち、昼釣り完了時に17:00、キャンプ帰還時に19:00へ進める　以後も完了まで自然進行を停止する　現行の夜釣り帰還を明け方へ進める経路では、時計も現行の明け方境界である翌4:00へ進める　この時間制御の変更だけでTUT-01の未接続の流れを実装済みと扱わない
+【確定：TUT-06】初回ラジオ確認前は初期7:00を保ち、確認後は自然進行する　昼釣り完了時に17:00、キャンプ帰還時に19:00、夜釣り帰還時に翌4:00へ進める既存の明示的更新は維持する　この時間制御の変更だけでTUT-01の未接続の流れを実装済みと扱わない
+
+【暫定：TUT-07】2026-12-03 JSTのユーザー回答により、未接続のSeeUpperBeing待ちを一旦通さず夜釣りの釣果待ちへ進める　段階の列挙値は保持する　夜釣り帰還後のラジオを終了するとチュートリアル完了とし、朝7:00のDay 1・Week 1へ移る
+
+【確定：TUT-08】2026-12-15 JSTの追加プレイ報告により、初回昼は1匹で次の案内へ進む制限を維持し、初回夜はノルマの3匹を達成しても4匹目以降を釣れるようにする　ノルマ達成と釣り終了を分離する　実装案は達成後も釣りを続け、自分で帰還したときに既存のラジオ・翌朝の流れへ進む方式とし、詳細な帰還条件は次の実装で確認する　今回の依頼は計画更新であり製品コードへの反映は未実施
 
 ### 8-4. 通常の一日と掟
 
 【確定：LOOP-01】朝の掟選び → ラジオ → 昼の釣り → 夕方に帰還 → 夜のラジオ → 交換 → 強化・調合 → 夜の探索・釣り → 明け方に帰還 → 翌朝の順を基本とする
-【確定：RULE-01】毎朝3候補から1つ選び、チュートリアルの初回だけ夜に選ぶ
+【確定：RULE-01】本編では毎朝3候補から1つ選ぶ　初回夜は9-2afの2026-12-14 JSTのユーザー指示により掟選択を挟まず、ラジオ報告から同夜の再出発へ進む　初回夜に選択する過去の記述を現在の実装条件へ戻さない
 【確定：RULE-02】候補選択と確定を区別し、未選択では確定させず、確定済みの内容を確認画面で参照する
 【部分確定：RULE-03】日付更新・掟更新・期限切れを重複実行しない　更新条件と違反の詳細はTBD-02・TBD-04・TBD-09に従う
+【確定：RULE-04】2026-12-15 JSTのユーザー回答により、掟の定義は既存のRule_** ScriptableObjectを基準とし、今後のSO追加に対応する　現在の4件や個別のSO名へ候補数・UI・保存の処理を固定しない　同じ効果型の追加は共通の登録元から扱い、新しい効果型は対応する処理を登録して接続する
 
 ### 8-5. 交換・強化・魚の調合・ノルマ
 
@@ -449,10 +460,23 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 | ECON-01 | 確定 | お金と物の購入・売却を区別し、画面と処理が同じ残高・所持数を参照する |
 | ECON-02 | 確定 | 残高不足・材料不足・無効数量・連続決定で片側だけ更新しない |
 | UPG-01 | 確定 | 交換所で移動速度・釣りゲージ増加速度を各5回まで購入し即反映する　段階別の価格・追加割合をSOで定義する　数値は8-5aの仮値 |
+| CATCH-01 | 部分確定 | 2026-12-17 JSTのユーザー依頼により、未強化の通常釣果をGood1匹・Great2匹・Miss0匹にする　所持品・表示・ノルマ・匹数条件の掟へ実獲得数を反映する　初回昼の1匹制限を例外にするかは確認中で、製品コードへの反映は未実施 |
+| UPG-02 | 未確定 | 現行に釣果数を増やす強化がないため「釣果数アップ」を追加候補にする　採否、整数加算・倍率の方式、段階別の価格と増加量、上限を具体化して既存の購入・保存へ接続する |
 | ALC-01 | 確定 | 交換所でアジ1匹を直接消費し、気配消しのポーション1本を所持品へ追加する |
 | ALC-02 | 部分確定 | ポーション使用で敵に見つかりにくくなる　反映先・量・期間・重ねがけはTBD-04 |
 | QUOTA-01 | 部分確定 | TUT-03の時点でノルマを提示する　数量・期限・納品方法・未達成時の結果はTBD-01 |
-| QUOTA-02 | 暫定 | 売却・調合とノルマ納品は別操作とする　納品契約を確定するまでは売買成功通知でノルマを達成させない |
+| QUOTA-02 | 部分確定 | 売却・調合とノルマ納品は別操作とする　匹数・指定魚目標に売買成功を加算しない　金額目標はQUOTA-08に従い、売却成功時の売上だけを加算する　納品操作自体は未確定 |
+| QUOTA-03 | 確定 | ノルマ発表は中央の拡大表示でJキー入力を待ち、次の押下で中央表示を消して右上へ通常サイズで表示する　時間経過による自動縮小・移動は行わない　発表に使ったJキーの長押しでは確認済みにしない |
+| QUOTA-04 | 部分確定 | ノルマ期限の朝7:00だけ判定を固定して暗転し、QUOTA-05のラジオDialogueへ進む　練習ノルマは翌朝、本編は7日後の朝を期限とする　達成時は会話後に数量をmessage_window上へ表示し、Jまたは確認ボタンで閉じて次の設定済みノルマを発行する　再挑戦はQUOTA-06、タイトルへ戻る導線は未確定 |
+| QUOTA-05 | 確定 | 暗転完了後はラジオのDialogueだけを出し「ノルマの確認をしようネ」から開始する　達成なら「ノルマクリアだネ、おめでとう」→「本当によかった、よかった」→結果画面へ進む　未達成なら「..............」→「ノルマ失敗だヨ.....」→「.....本当に残念だ...」→「..............」→壊れた最後の台詞→GAME OVERへ進む　台詞は既存Dialogueと同じくJで送り、GAME OVERから再開するまでは時間とゲーム操作を止める |
+| QUOTA-06 | 確定 | ノルマ失敗のGAME OVER後は、チュートリアルで最初に夜釣りへ出発できるGoNightFishingに入った時点へ戻す　その時点の魚・所持金・強化・時計・フラグ・ラジオ確認・消耗品効果・設置記録を復元し、練習ノルマを発行し直してCampStageを読み込む　保存点は同じPlayセッション内で一度だけ記録し、再挑戦では上書きしない　GAME OVER表示は暫定2秒、復元の保存に失敗した場合は進行を変えず、読み込み失敗時も操作停止を維持して確認から再試行する |
+| QUOTA-07 | 確定 | 再挑戦の帰還先はCampStageとし、主人公が「.........」と話すDialogueを一度だけ表示する　Jで読み終えると、キャンプから自分で夜釣りへ再出発できる　帰還時の練習ノルマは右上に表示して中央確認を要求せず、帰還Dialogueと競合させない　上位存在に捕まった場合の既存の帰還会話は変更しない |
+| QUOTA-08 | 部分確定 | 本編1週目は魚50匹、2週目はその週の魚の売上10万円、3週目は魚100匹、4週目はEnemyFish1匹を目標にする　期限結果の確認後に次週を発表し進捗をリセットする　金額目標に既存残高・前週売上・購入・交換・失敗した売却を含めない　指定魚はFishDefinitionのItemIdが一致した釣果だけを加算し、参照未設定では加算しない　EnemyFishはQUOTA-09の仮設定を使用する　5週目以降は未確定 |
+| QUOTA-09 | 暫定 | EnemyFishはItemId 1013のFishDefinitionとし、生成した透過ドット画像を設定する　夜に抽選される異形魚として共通の釣り場25か所とItemCatalogへ登録し、4週目の指定魚へ割り当てる　回転・ゲージのミニゲームを使用し、ゲージは既存異形魚1010の設定を専用SOへ複製する　売値100・難易度・外見は仮設定とし、敵AIや専用3Dモデルは今回追加しない |
+
+2026-12-03 JSTの追加依頼によりQUOTA-05を採用した　最後の台詞は「本当二残念,ザンね.んダ」を字形・位置・色の乱れで表し、フォントにない結合文字による欠字を避ける
+同日の「夜釣りへ戻し、釣った魚や強化もそこまで戻す」という依頼によりQUOTA-06を追加した　音量設定と会話の表示履歴は現在値を維持し、セーブファイル全体を過去の内容へ置き換えない
+同日の追加依頼により帰還先をCampStageへ変更し、主人公の沈黙の後に再挑戦できるQUOTA-07を追加した
 
 #### 8-5a. 強化と調合の実装契約（2026-11-12 JST）
 
@@ -530,7 +554,7 @@ MCP導入完了をゲーム実装すべての前提にしない
 | AC | 対象 | 条件 |
 | --- | --- | --- |
 | AC-01 | TUT-01・TUT-02 | 初回遭遇から夜釣り成功を経ず撤退し、昼の魚を保持したまま同じ夜に帰還する |
-| AC-02 | TUT-01・TUT-03・TUT-04 | 報告 → ノルマ → 夜の掟 → 交換 → 強化 → 再到着と進み、売却済み・未調合でも区切れる |
+| AC-02 | TUT-01・TUT-03・TUT-04・TUT-08 | ノルマを夜釣り開始時・遭遇前に一度だけ伝える　帰還報告で再発表せず、再出発で期限と進捗を保つ　昼は1匹で案内が進み、夜は3匹達成後も追加で釣れ、帰還から先へ進める　売却済み・未調合でも進行できる |
 | AC-03 | LOOP-01・TUT-05 | 通常の朝から翌朝へ進め、初回の強制撤退を繰り返さない |
 | AC-04 | RULE-01・RULE-02・UI-01 | 朝・初回夜で同じ3択UIを使い、未選択では確定できず、確認画面と選択が一致する |
 | AC-05 | TIME-01・TIME-02・TIME-03 | 初期時刻、23:59→翌00:00、7日目→8日目、時間飛ばしで時計・日付・週・時間帯が契約どおり一致する |
@@ -565,7 +589,7 @@ SRC-008の厳密TDD・全ソース台帳・既存資料統合の原則は、こ�
 | ID | 状態 | 未確定の内容・確定手段 |
 | --- | --- | --- |
 | TBD-01 | 未確定 | ノルマの数・期限・納品・失敗結果　初回進行とともにユーザーへ確認する |
-| TBD-02 | 未確定 | 掟の内容、違反・罰、有効期間、蓄積、候補抽選　掟実装前に決める |
+| TBD-02 | 部分確定 | 掟の定義は既存のRule_** SOを基準とし今後の追加に対応する　SOと対応処理を確認し、不足する違反結果・有効期間・蓄積・候補抽選を実装前に具体化する |
 | TBD-03 | 未確定 | 通貨名、初期残高、売買価格、強化項目・費用・上限・実効果　調整担当と決める |
 | TBD-04 | 未確定 | 調合材料・必要数、薬の反映先・量・期間・重ねがけ・捕獲時解除　敵判定を確認して決める |
 | TBD-05 | 未確定 | 保存時点、復元範囲、中断・捕獲後の再開位置　セーブ拡張前に決める |
@@ -600,6 +624,22 @@ SRC-008の厳密TDD・全ソース台帳・既存資料統合の原則は、こ�
 
 旧本文のハッシュは9-2aに残す
 移せない旧見出しはなく、重複する説明は参照へ置き換え、古い状況は現物と照合して第9章へ分離した
+
+### 8-11. 2026-12-20完成版の範囲
+
+【確定：RELEASE-01】2026-12-14 JSTのユーザー回答により、締切は2026-12-20（日）JSTとする
+【確定：RELEASE-02】Windows・日本語版で既存の4週間を遊び、最終ノルマ達成後に簡潔なエンディングへ進める
+【確定：RELEASE-03】手動作業時間は12/14が2時間、12/15〜12/18が各5時間、12/19〜12/20が各10時間の合計42時間とする　Codexのみの夜間作業も許可されたが、別日の自動実行を予約した扱いにはしない
+【確定：RELEASE-04】同日の追加回答により、朝に進行を自動保存し、本編の失敗時はその週の開始時点へ復元する　通常再開と週初めの再挑戦で、進行・日付・ノルマ・所持品・残高・強化の時点をそろえる　保存確認を挟む過去の案は採用しない
+【確定：RELEASE-05】網の強化と新しい敵、既存UIの調整はメンバーが担当する　Codexは進行の統合・エンディングの接続・保存と復元を中心に進め、担当範囲の変更は作業計画へ反映する
+
+チーム向けの受け入れ条件REL-01〜REL-12と日別の作業順は [作業計画](../Docs/GameLoopMockup/WorkPlan.md) を参照する
+追加の必須内容はユーザーからの追記を反映し、既存の確定仕様・暫定経路を根拠なく置き換えない
+最終週の結末、進行の永続化、本編の再挑戦、掟の接続を優先し、素材やミニゲームの追加は完成条件の達成後に判断する
+
+【判断：END-01】最終週は本編4週目とし、その期限判定が成功した場合だけ、既存の結果画面に簡潔な契約終了を表示する　途中週・練習ノルマの成功や最終週の失敗をエンディングへ扱わない
+終了画面ではゲーム時間と探索入力を停止し、確認操作でアプリを終了する　Editor上の確認ではPlayを終了する
+船による脱出や物語上の正体の断定は追加せず、タイトル帰還と新規開始の状態初期化は別の作業で確認する
 
 ## 9. Minge2026Summer_Team3 現行の判断・分析台帳
 
@@ -1162,18 +1202,1564 @@ Play中に案内の開始・接近通知・終了を直接呼び、移動案内�
 2026-11-19 JST、両側の台帳を保持し、重複していたラジオ記録の節を9-2l・9-2mとした
 Addressables版TradeFontにmainの「接」「直」を追加し、両親の文字集合の和集合143文字と移行前後のGUID一致を照合した
 
+#### 9-2o. 夜の練習ノルマ発表と進捗表示
+
+2026-11-11 JST、開いているQuotaシーンと保存済みアセットにNorumaPannelが見つからなかったため、同名の発表パネルと常設進捗パネルをQuotaCanvasに追加した
+夜釣りへ出発する段階で魚1匹と今夜0:00を表示し、発表は4.5秒で閉じる
+RootのPresenterが釣果確定通知を購読し、所持品に追加された魚を集計する
+Unity Playで夜開始時の両パネル表示、昼の釣果の除外、夜の釣果で0/1から1/1へ更新、発表後のHUD維持とチュートリアル完了時の非表示を確認した
+確認は進行と釣果の公開メソッドを呼ぶ方法で行い、釣りの入力操作は未確認
+タイトル等の表示抑制を追加した後のコンパイルは合格、シーン切り替えの再確認はUnity接続のタイムアウトにより未確認
+期限判定・週ノルマの発行・セーブ・GameOverは後続の作業とする
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/Canvas/QuotaCanvas.prefab | e685a7a672c349ac353deffed4e55714250212659bf95cf71067afbb4fe48a59 | 2026-11-11 JST | ノルマ表示・接続・アセット参照 | 改修済 |
+| Assets/_Project/Prefab/Canvas/QuotaCanvas.prefab.meta | 03343fe0c2872539158dc068dc59e1019a5619abd3b5d46c6f0b0eda530d915d | 2026-11-11 JST | ノルマ表示・接続・アセット参照 | 改修済 |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | a041083b11e4edb6274e9986ec3b7c6378585aca28c176245a6aac264eb98c86 | 2026-11-11 JST | ノルマ表示・接続・アセット参照 | 改修済 |
+| Assets/_Project/Scenes/Develop/Quota.unity | 27e8ec52fb71d3c571e3d0e3848855c9db992d01724d07f918fe267c3540478c | 2026-11-11 JST | ノルマ表示・接続・アセット参照 | 改修済 |
+| Assets/_Project/Scenes/Develop/Quota.unity.meta | 03eeffd647b41d7e34effd43061de1952d139e9044a02242e2afa24196ed96cc | 2026-11-11 JST | ノルマ表示・接続・アセット参照 | 改修済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | a828dd4fbb3a53941c2b2d1d92adaf8d2dd6699237ae4e59730b89ddecb85351 | 2026-11-11 JST | ノルマ表示・接続・アセット参照 | 改修済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs | 05da80e79831944b03e3a19e900a34ce6635a7ebc81fdce61fb663f54ea3639b | 2026-11-11 JST | ノルマ表示・接続・アセット参照 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaPresenter.cs | da51d7c59382928b6b38045c5bde212bd51a8330089ae75d33d4de55078287d0 | 2026-11-11 JST | ノルマ表示・接続・アセット参照 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaPresenter.cs.meta | 54ae6cb3889f7bf3ec242bede0d233b5fd5ed758a2249d534393b2daeb9e87a1 | 2026-11-11 JST | ノルマ表示・接続・アセット参照 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaView.cs | 556fd48db19c2e1281984164661635e7ede5a31e22413b869b89eb6d535ee16d | 2026-11-11 JST | ノルマ表示・接続・アセット参照 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaView.cs.meta | fa5c5af80d1ffb94c251d1a374c9cd0d60335a282376c728f75734f3feccbc91 | 2026-11-11 JST | ノルマ表示・接続・アセット参照 | 改修済 |
+
+対象集合は上記11ファイル、SHA-256は a0ecd83491b14aa5da8e31bf53bb3ae99354fe8a6e50995fd99359d60694c087
+
+#### 9-2p. 現在のノルマ表示の共通化
+
+2026-11-17 JST、Quotaシーンで調整した背景・文字・進捗バーの見た目をQuotaCanvasへ反映し、大きい発表パネルを削除した
+夜釣り開始時の目標・期限・進捗は現在のノルマパネルだけに表示する
+UnityのEdit ModeでシーンとPrefabの見た目の設定およびGameLifetimeScopeの参照を照合し、Prefabの表示・進捗更新・非表示を直接確認した
+Play Modeでのチュートリアル通し確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/Canvas/QuotaCanvas.prefab | bada254fc1f1df0b85b55a6c78e30174fa5ebc4477b2a0ccf7d0696f6b7d5b75 | 2026-11-17 JST | 背景・配色を共通化し大きい発表パネルを削除 | 改修済 |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | 1d43099403c100649a365f33d2aa60bf2dd07ccda59ec6defc9e659600a43e84 | 2026-11-17 JST | ゲーム側が共通Prefabを参照することをUnityで確認 | 分析済 |
+| Assets/_Project/Scenes/Develop/Quota.unity | 0964b7ebd489714f337ae204468da8fd434de0686bdbb2a2f2715c43a6f3027c | 2026-11-17 JST | 見た目の上書きを共通Prefabへ移し、シーン内の配置を維持 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaPresenter.cs | 2785a415bbaae5971ac73339e42093f8edc6f6a7bb62196c7d183941e1dd4064 | 2026-11-17 JST | 表示処理のコメントを更新 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaView.cs | 46a9769d7d6f656204260788cf0b56a021bffe4414b2993c61403f8018f24649 | 2026-11-17 JST | 現在のノルマ表示へ集約 | 改修済 |
+
+対象集合は上記5ファイル、SHA-256は 18de43d485ba6e9846e0bb3d0eff2876e05ef270544963d1f9e8e6f00d997481
+
+#### 9-2q. ノルマ進捗のSlider接続
+
+2026-11-18 JST、QuotaViewのImage参照を既存Sliderへの参照に変更し、normalizedValueで進捗を反映するよう変更した
+UnityのEdit ModeでPrefabの参照と0%、40%、100%、目標超過時の表示値を直接確認した
+Play Modeの通し確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/Canvas/QuotaCanvas.prefab | 5eafd46f91afed36e6f6a9b1dd47ddcfb93bb8851151ab0af687201c19ec92af | 2026-11-18 JST | Slider接続と進捗更新を確認 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaView.cs | 43ee0cf9bf1122c4a9d8469298a26424e4c4f4ff4b80f0ae7cf6630f10681e6c | 2026-11-18 JST | Slider接続と進捗更新を確認 | 改修済 |
+
+対象集合は上記2ファイル、SHA-256は d2d9b549f6aa22b921ebf47b0f7b5e4c0d3f64aff8cc1745a212f00544ea26a7
+
+#### 9-2r. 新QuotaPresenterのRoot登録とSO接続
+
+2026-11-19 JST、GameLifetimeScopeのEntryPointをQuota.QuotaPresenterへ変更し、QuotaData配列を登録した
+0番へTutorialQuota（魚1匹）を設定し、1〜4番は本編用の未設定欄とした
+QuotaViewの名前空間変更にPrefabと旧Presenterの型参照を追従させた
+新PresenterのIDisposable実装と購読解除を公開し、初回の週通知によるチュートリアル表示の上書きと未設定週の配列外アクセスを防いだ
+【検証】Unity生成csprojに記載された全ソース・参照・定義を使うRoslyn直接コンパイルが成功（終了コード0、警告209件）し、登録先とPrefab・SOのGUID参照を静的に照合した
+【限界】dotnet buildはエラー詳細なしで失敗したため直接コンパイルで代替した Unity MCPはEditor接続なしのため、Unityコンパイル・PlayによるDI解決・夜開始時表示・破棄時の確認は未実施
+本編用SOの目標と釣果による進捗更新は未実装
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/Canvas/QuotaCanvas.prefab | 7e32a98a7196d39987a575b567e2c4913b0f44b1e06829ea2c8b57ca8ec77d44 | 2026-11-19 JST | 登録・設定・型参照と差分を照合 | 改修済 |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | c5c3c210537e4c43ead2715989f253d51182590afae4399574e37873e19dbcae | 2026-11-19 JST | 登録・設定・型参照と差分を照合 | 改修済 |
+| Assets/_Project/SO/Quota.meta | 9776b23e3215fe45819783bf8e7a33a17ffd208e455e822a50a1bb47ae813822 | 2026-11-19 JST | 登録・設定・型参照と差分を照合 | 改修済 |
+| Assets/_Project/SO/Quota/TutorialQuota.asset | 614fc308a3f20617c22e955b2c0d2ed777ffab1e681b5bf9f65b7bf62a1d3b87 | 2026-11-19 JST | 登録・設定・型参照と差分を照合 | 改修済 |
+| Assets/_Project/SO/Quota/TutorialQuota.asset.meta | f4eba7b17edb016b04306e4329dc1e00091d188af2d136f18ff154f04eab016c | 2026-11-19 JST | 登録・設定・型参照と差分を照合 | 改修済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs | 594c64823c7e9573f42475afc47f57e32377346aed54f2672979ca95c55defa7 | 2026-11-19 JST | 登録・設定・型参照と差分を照合 | 改修済 |
+| Assets/_Project/Scripts/Quota/QuotaPresenter.cs | 093cb742b152ee7ce8cbe417e2956fb3baa3bdc9a174c01203ebb55c5d1f0288 | 2026-11-19 JST | 登録・設定・型参照と差分を照合 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaPresenter.cs | 805ad81bc0cdbe4f719fbb75b0bce2fc1cbfdead29848f9e04f97772c0a5dc91 | 2026-11-19 JST | 登録・設定・型参照と差分を照合 | 改修済 |
+
+対象集合は上記8ファイル、SHA-256は 050ff8b3fa62be13c531ac840d7e4d5c8e7fc27e7ecad90df2d7ec6fd3802e89
+
+#### 9-2s. チュートリアル0週目と本編開始朝の接続
+
+2026-11-19 JST、チュートリアル中を0日目・0週目とし、最後のラジオ会話完了後の朝7時を本編1日目・1週目へ接続した
+GameProgress.BeginMainGameで累積秒を保持したまま朝へ進め、本編開始日の暦日を基準に0時で日付を更新する
+TutorialControllerはCompletedを設定した後、本編開始処理を呼び、停止の解除と完了通知へ進む
+朝7時は既存の昼開始時刻に合わせた実装上の判断 本編の7日目までが1週目で、8日目が2週目となる
+【検証】Unityコンパイル成功、GameTimeChecks.RunとClockControllerChecks.RunがEdit ModeおよびPlay Modeで合格
+0週目維持、チュートリアルの複数日経過を本編から除外、本編開始通知時の7時・1日目・1週目の整合、二重開始、0時の日付更新、7日目から8日目、破棄後の開始拒否、既存時計APIと停止所有権を確認した
+【限界】Play Modeでは独立した進行データで公開APIを直接検証した 初回frameCount=1であり、入力操作の通し確認や実フレームの自然進行の検証を示さない Consoleエラー0件を確認した
+ユーザーが次に修正するQuotaPresenterの_currentQuota関連処理と本編用SOの未設定は今回の編集対象に含めていない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Scripts/Controller/TutorialController.cs | 653002c2222e0cd99e630ab943df139ea06e04aae17e33ab7af0662142b6afdf | 2026-11-19 JST | 本編開始と時計境界・通知・回帰を確認 | 改修済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | 2c11e0ca2e459f09cd1af324451c8a4e6c881d0f17b1a131dc3a7ce291c65785 | 2026-11-19 JST | 本編開始と時計境界・通知・回帰を確認 | 改修済 |
+| Assets/_Project/Scripts/Editor/ClockControllerChecks.cs | 46b1d1e8952c0178bea72cce25269d6005aeb1b82cba659f3d98ab1ce58a8bf7 | 2026-11-19 JST | 本編開始と時計境界・通知・回帰を確認 | 改修済 |
+| Assets/_Project/Scripts/Editor/GameTimeChecks.cs | 595a930ee815704fbda49ce5078ca08293ead81f8a76a972e99c62bcf9d2e7b2 | 2026-11-19 JST | 本編開始と時計境界・通知・回帰を確認 | 改修済 |
+
+対象集合は上記4ファイル、SHA-256は 216a291712fac453950f515dbb593a04583fb2c7e2fc01a8e99a7fb75e34b8c5
+
+#### 9-2t. ノルマブランチへのmain取り込みの競合解消
+
+2026-11-19 JST、HEAD 0b158afと取り込み中のmain 3c415efの未解決2パスを確認した
+文書は同じ追記位置と節番号への並行追加が原因のため、両側の記録を保持して統合した
+mainの9-2g〜9-2nを維持し、ノルマ側の旧9-2g・9-2j〜9-2mは9-2o〜9-2sへ移した　共有のラジオ記録は9-2l・9-2mを採用した
+上記は競合した番号の識別のための変更であり、過去の検証ハッシュは当時の証拠として保持する
+TradeFontはmainのAddressables移行とHEADの動的文字キャッシュ更新がmodify/delete競合になった
+移行先は動的生成モード1で元フォント参照を保持しており、mainのキャッシュ未生成状態を採用し、旧Resources側の競合ファイルを削除した
+移行前後のmetaのGUID 098a83154fed1ad45ae1d17df567b56bと、元フォントのGUID参照一致を静的に照合した
+GameLifetimeScopeの自動マージはノルマ登録とAddressables経済データ登録を両方保持していることを確認した
+【検証】未解決index、競合マーカー、見出し番号重複、差分の空白エラー、GUIDと参照先の存在を検査する
+【限界】今回は文書統合と重複アセットの除去が対象で、Unityコンパイル・Play・ビルドは未実施　コミット・pushは未実施
+
+対象集合は上記4ファイル、SHA-256は 760c878e7098838f9401a1751575189d682327e670a30649ec6b816ce6471629
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/AddressableAssets/Economy/TradeFont.asset | 498db335a947ec840658e74b81ca599c2bd0f3cbece4891a91add942d806ee0b | 2026-11-19 JST | 移行先・GUID・ノルマ登録の静的照合 | 分析済 |
+| Assets/_Project/AddressableAssets/Economy/TradeFont.asset.meta | 90d617bf72c45470041caa54a56e9c6609611230faedc71a47d58ef3d5d63682 | 2026-11-19 JST | 移行先・GUID・ノルマ登録の静的照合 | 分析済 |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | 0af0c7ce46f37a9d8fee6cbd973249a43f33a4bd9901be7706530e553c81cd09 | 2026-11-19 JST | 移行先・GUID・ノルマ登録の静的照合 | 分析済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs | d7e7949ec71f7d10d9abd4e99cf244be83ca6db3d993193e397ab76ff76582b8 | 2026-11-19 JST | 移行先・GUID・ノルマ登録の静的照合 | 分析済 |
+
+#### 9-2u. 朝のノルマ期限とGameOverのログ判定
+
+2026-11-19 JST、ユーザー依頼により期限朝の達成／未達の判定をDebug.Logまで実装した
+朝は既存時計の昼開始に合わせて7時とし、練習ノルマは発行日の翌朝、本編ノルマは発行日の7日後の朝を期限にする
+QuotaPresenterは累積秒を購読し、期限到達時のQuotaService.Progressが目標未満ならGameOver、それ以外は継続可能と一度だけログへ出す
+発行前と判定後の釣果は加算せず、朝を飛び越える時間更新でも期限到達として判定する
+0時のCurrentWeek通知で次週のノルマへ置き換える購読を外し、判定前の進捗消失を防いだ
+既存の練習達成から本編開始への表示切替は維持し、練習未達の結果を本編表示で消さない
+期限判定後の次週ノルマ発行、画面遷移、時計停止、GameOver演出、セーブ、プレイヤー用時間スキップは今回の対象外
+本編用SOは既存Prefabで未設定のままとし、未設定時は期限判定を行わない
+
+【検証：合格】対象プロジェクトのUnity 6000.6.0f1で再コンパイル後、Edit ModeからQuotaDeadlineChecks.Run、GameTimeChecks.Run、ClockControllerChecks.Runを実行した
+未発行、翌朝7時の1秒前と到達時、目標数ちょうど・超過・未達、8日目0時の進捗保持と朝までの釣果、期限を飛び越える更新、重複判定防止、期限後の釣果、購読解除を確認した
+実際のQuotaCanvasの一時複製と保存しない検証用SOを使用し、終了時に購読と一時オブジェクトを破棄した
+Consoleエラー0件とgit diff --checkの成功を確認した
+【限界：未確認】Play Modeでの自然な時間経過と入力操作の通し確認は未実施 自動検証は独立した進行データに対する公開APIの呼び出しであり、実プレイの進行は変更していない
+MCPのrefresh_unityは応答待ちがタイムアウトしたため、接続先のApplication.dataPathを照合し、Editor上のAssetDatabase.Refresh後に新しい検証型の実行でコンパイルを確認した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Scripts/Quota/QuotaPresenter.cs | 5c79295f43b35a2a56825f6fc1cd078500453cc978bfb956bc6ccf4ed251ad61 | 2026-11-19 JST | 朝の期限・ログ判定・進捗保持・購読解除 | 改修済 |
+| Assets/_Project/Scripts/Quota/QuotaService.cs | 438a002162a39d99e698a7c45ca5a0956db088a4544ecdd2a579aed712c97beb | 2026-11-19 JST | 判定用の読み取り専用進捗 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs | f7698a43adeee64f1733334072928020a221477d9e3236ac6fdcb836a28a875c | 2026-11-19 JST | 朝と週の境界・失敗・重複・解除の自動検証 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs.meta | cef2c69b7cc46c86d64b6d7b169a200da2ab5203c84ca71630b9ac2434800173 | 2026-11-19 JST | Unity生成GUIDの保持 | 改修済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | 2c11e0ca2e459f09cd1af324451c8a4e6c881d0f17b1a131dc3a7ce291c65785 | 2026-11-19 JST | 時計の通知順と本編開始を照合、既存自動検証に合格 | 分析済 |
+| Assets/_Project/Scripts/Controller/TutorialController.cs | 653002c2222e0cd99e630ab943df139ea06e04aae17e33ab7af0662142b6afdf | 2026-11-19 JST | 完了時の朝への更新とノルマ判定順を照合 | 分析済 |
+
+#### 9-2v. Title・CampStage・FishingStageのPrefab化
+
+2026-11-23 JST、ユーザー依頼によりUnity Editor経由でTitle・CampStage・FishingStageを確認し、再利用できる自己完結したまとまりをPrefab化した
+Title Canvasは背景、タイトル、サブタイトル、開始・設定・終了ボタンとTitleUIViewを含むためCanvas単位でPrefab化した
+CampStageのClockCanvasはGameTimeViewと針・日・週表示がCanvas内で完結するためPrefab化した
+CampStageのCoastal Audioを共有Prefab化し、FishingStageでは同Prefabを使用しつつ海鳴りとカモメの距離設定をシーンごとのOverrideとして保持した
+FishingStageでは海鳴りを26/70、カモメを16/80、CoastalAudioの基準Prefabでは海鳴りを22/55、カモメを12/65に設定した
+FishingSpots、Stopper、jumpFish、各Canvasは既存Prefabがあるため重複作成していない
+TutorialGuideCanvasはRadioのInteractableColliderをシーン外参照として持つためPrefab化を避け、Weather SystemもPlayer・地形・Directional Lightへのシーン参照があるため対象外とした
+対象シーンを保存後、EditorのアクティブシーンをQuotaへ戻し、Quotaの未保存変更は保存せず保持した
+
+【確認】Prefabの作成・参照とFishingStageの音響距離OverrideをUnity Editor上で確認し、Title・CampStage・FishingStageの保存後に未保存状態がないことを確認した
+Unity ConsoleのErrorは確認されなかった　既存DOTweenのPluginImporterメタデータ警告と接続重複ログは今回の変更対象外
+自動テストとPlay Mode確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/Canvas/TitleCanvas.prefab | 8735798bfd542701fe1544c2cf15edc895d3f7ac9f9908fadfcaf713c523f631 | 2026-11-23 JST | Title画面のCanvas・ボタン・ViewをまとめたPrefab | 追加 |
+| Assets/_Project/Prefab/Canvas/TitleCanvas.prefab.meta | 86e4b80cff1769a16a693c842117e8b91ab3c568e5921123b0d7a3d000457648 | 2026-11-23 JST | Unity生成GUID | 追加 |
+| Assets/_Project/Prefab/Canvas/ClockCanvas.prefab | 85074f3a31e9a0f85ce88808e721f6f496ab447c8f3ab308418f1afe93684f72 | 2026-11-23 JST | 時計表示とGameTimeViewをまとめたPrefab | 追加 |
+| Assets/_Project/Prefab/Canvas/ClockCanvas.prefab.meta | 043f897a1c98266e85ce283a41a3c2d624f536bff1680faa1fa52d72a742b21d | 2026-11-23 JST | Unity生成GUID | 追加 |
+| Assets/_Project/Prefab/CoastalAudio.prefab | 04a913e20e1a88a1c945633ede5cde4de2f322d704a6537f2fab667e71b9bbe1 | 2026-11-23 JST | FMODの海鳴り・カモメを持ち2シーンで共有 | 追加 |
+| Assets/_Project/Prefab/CoastalAudio.prefab.meta | 3d23d4f0a834bf5923a678f0dbc57bfa9548175879926c6e5a898755d24240df | 2026-11-23 JST | Unity生成GUID | 追加 |
+| Assets/_Project/Scenes/Title.unity | df377688d1e6450a56244a6262c6ecfde49ec3c9dffc92dfb4a8477f11024b4f | 2026-11-23 JST | TitleCanvasのPrefabインスタンスを保存 | 更新 |
+| Assets/_Project/Scenes/CampStage.unity | 1157bf4e196c9ffec0a138e4bdffcb012a2c6766425a6947970cf9f2cc8bebd6 | 2026-11-23 JST | ClockCanvasとCoastalAudioのPrefabインスタンスを保存 | 更新 |
+| Assets/_Project/Scenes/FishingStage.unity | 7f0f7a5d4898abbd43dfa042072daad345abd1b7101982a8438bf56260e8bbfb | 2026-11-23 JST | CoastalAudioを共有Prefabへ置換し距離設定Overrideを保存 | 更新 |
+
+#### 9-2w. ノルマ発表のJキー確認と右上表示（QUOTA-03）
+
+2026-11-26 JST、ユーザー依頼により5秒後の自動移動を廃止し、発行ごとに中央で2倍表示してJキー確認後に右上へ等倍で切り替えるよう変更した
+右上は端から32 Canvas単位とし、上右のアンカーとピボットにより画面サイズに追従する
+Awakeでの未発行表示と二重演出を取り除き、Hide後に遅延処理が再表示する経路もなくした
+中央表示中は既存MenuInputServiceを利用し、確認・Hide・Canvas非表示・無効化・破棄時に自分の入力所有権を返す
+既存のQuotaDeadlineChecksはEdit ModeでもPresent前にAwakeを呼び、表示参照を初期化するよう追従させた
+
+基準HEADは `ee3a8e2d8595cc4b67844a76b59ea9e516b99070`、branchは `aya/feature/add-quotaSystem-131`
+作業前のQuotaView.cs SHA-256は `821ea6e4cc2f04e267e5a694f7192a2f0787c99cc440067c05a62ce6056c0c89`
+既存変更のTradeFont.assetとDevelop/Quota.unityは編集せず、stage・commit・pushも行っていない
+Unityは6000.6.0f1、uGUIは既存CanvasとPrefabを維持し、パッケージ・環境設定の変更は行っていない
+参照した同梱資料はuGUIのUIBasicLayout.md・class-RectTransform.md、Input SystemのKeyboard.cs・ButtonControl.cs
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| 静的確認 | 合格　Presentの呼び出し、RootのPrefab登録とMenuInputService、DialogueUIViewのJキー処理、PrefabのSerialized参照を照合した |
+| Unityコンパイル | 初回の制限外batch実行でスクリプトのコンパイルとAssembly Reloadまで完了　その後の入力検証は不合格であり、実行全体の成功を意味しない |
+| 入力検証 | 初回QuotaViewChecks.Runは右上切替のassertで不合格　検証用EventSystemのEdit Mode初期化不足と終了時のDestroyエラーを確認し、初期化・後始末と仮想J入力の診断を追加した　切替assertとの因果関係と修正後の結果は未確認 |
+| 再実行 | 未確認　再試行はUnityのライセンスエラーで終了コード198となり、検証メソッド実行前に停止した　初回の制限内起動もライセンスのシステム情報取得で失敗した |
+| C#単体コンパイル | 合格　同梱Unity参照DLLに対するRoslyn/C#9のコンパイルを実施した　SerializeFieldの未代入警告5件はPrefabから注入される既存フィールド　Unityの実動作確認とは区別する |
+| Play・見た目・期限回帰 | 未確認　有効なライセンスでTools/Quota/Validate Presentation InputとValidate Morning Deadlineを実行し、CampStageで会話終了のJ長押し→離す→J再押下、中央待機、右上表示と背後操作抑止を確認する　Play Modeの画面確認は残る |
+| 差分 | 対象ファイルのgit diff --checkを実施　シーンとPrefabは変更していない |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Scripts/View/QuotaView.cs | b4fec6316d11087ff5256aa6ddc414b7504f074882c932c59a7ae03b65a060de | 2026-11-26 JST | 中央待機、J確認、右上切替と入力所有権の解除 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaViewChecks.cs | cb5734649c4d97eff9e44381a9c6aa4ce0185670cd2b027ea2e02c16dfb24936 | 2026-11-26 JST | 実Prefabの入力・表示・所有権の検証　修正後実行は未確認 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaViewChecks.cs.meta | 457745a1781f0c8177ce9f8d6e7ed5905216213c5bd3dcf7f7517a3fb58f25cc | 2026-11-26 JST | Unityが生成したGUIDを保持 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs | 9e5139475860c8997ad6469ecbc4212d750536c645909e179fbc792387624390 | 2026-11-26 JST | Edit ModeでViewを初期化する検証準備に追従 | 改修済 |
+| Assets/_Project/Prefab/Canvas/QuotaCanvas.prefab | 3959dd142dd54989f20c92d9f1c6bdba851385c8ae212ab1bfe88d773134ccd6 | 2026-11-26 JST | 既存のPanelとTMPとSliderの参照を維持 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/DialogueUIView.cs | 9293a01fea1a8a9e95b0ed09d1b3efe4a8b44e1270bfbc4e94ef673bf40eac0b | 2026-11-26 JST | 発表時に押されていたJを次の確認に使わない既存方針 | 分析済 |
+| Assets/_Project/Scripts/Input/MenuInputService.cs | 5b7565b27fbdbf11bb86c7182b41f7d65762fcc92fd57bc7f2e4f9663ee707de | 2026-11-26 JST | 入力所有権の排他と解除フレームの既存契約 | 分析済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs | d7e7949ec71f7d10d9abd4e99cf244be83ca6db3d993193e397ab76ff76582b8 | 2026-11-26 JST | Rootの共有Viewとメニューサービス登録を確認 | 分析済 |
+
+#### 9-2x. 夜釣りチュートリアル中の時計の自然進行（TIME-04・TUT-06）
+
+2026-12-03 JST、ユーザー依頼により、夜釣り開始後と釣果確定後からキャンプ帰還まで時計が自然進行するよう変更した
+TutorialController.UpdateClockPauseの解除条件にCatchNightFishとReturnFromNightFishingを追加した
+自分の停止要求だけを解除するため、会話・買い物・ポーズによる既存の停止は維持する
+キャンプ帰還後の案内ではチュートリアルの停止を再取得する　夜釣り前の移動・初回遭遇、昼釣りは引き続き停止する
+現在の段階遷移と帰還時の明示的な4時への更新、時間倍率60、日付計算、ノルマ期限は変更していない
+
+基準HEADは `ee3a8e2d8595cc4b67844a76b59ea9e516b99070`、branchは `aya/feature/add-quotaSystem-131`
+作業前のTutorialController.cs SHA-256は `653002c2222e0cd99e630ab943df139ea06e04aae17e33ab7af0662142b6afdf`
+作業前のClockControllerChecks.cs SHA-256は `46b1d1e8952c0178bea72cce25269d6005aeb1b82cba659f3d98ab1ce58a8bf7`
+既存のノルマ表示関連の未コミット変更、TradeFont.asset、Develop/Quota.unityは保持し、stage・commit・pushは行っていない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| テスト先行 | ClockControllerChecksの期待値を先に変更し、旧実装で「夜釣り開始後もチュートリアルの停止が残る」を再現した |
+| Unityコンパイル | 6000.6.0f1の対象Editorで成功　製品コード変更後はエラー0、既存の非推奨API警告など26件　最終のEdit Modeコンパイルはup_to_date・エラー0 |
+| 時計所有権・段階 | ClockControllerChecks.Runが合格　夜釣り開始時の外部停止維持、解除後再開、釣果後の継続、重複釣果通知、帰還後停止と既存段階を確認 |
+| 実フレーム | ClockControllerChecks.StartPlayChecksのPlayResultが合格　夜釣り中と釣果後の各5フレームで時刻増加、会話側の停止と解除後再開、帰還後停止、昼釣り固定、完了後再開、timeScale=0停止を確認　独立した進行データでGameClock.Tickを呼んだ検証 |
+| 日付回帰 | GameTimeChecks.Runが合格　0週目、本編開始朝、指定時刻、翌日指定、日週境界、不正入力、通知順と破棄後更新を確認 |
+| Editor接続 | 制限内CLIはSTATUS_ALL_UNREACHABLE、対象を固定した制限外CLIでは接続成功　CLI更新とPipeline更新は行っていない |
+| Playセッション | 作業開始時はCampStageのPlay中　Play中の再コンパイルで既存のInteractableConnector・WeatherAtmosphere・RadioTalkingAnimationの未初期化例外が発生したため、Playを終了し、Edit Modeでコンパイルを完了して再起動した　再起動後も時計の段階検証と実フレーム検証が合格　最終はCampStageのPlay中・timeScale=1・コンパイル中ではないことを確認した　通し操作による夜釣りの再現は未実施 |
+| Console | 開始前からPipeline旧コマンド名editor statusのエラーが1件存在　Play再コンパイル後の例外増加を既存扱いにせず上行へ記録した　再起動後の最終サンプルではconsoleErrors=0・consoleWarnings=4　コンソールの消去操作は行っていない |
+| 差分 | 対象ファイルのgit diff --checkが合格　シーン・Prefab・設定・外部資産は変更していない |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Scripts/Controller/TutorialController.cs | 747c4665e3623d7c8b42818dd150a4b41e56e721c425ef0ee0ab25cdbbea0f90 | 2026-12-03 JST | 夜釣りと釣果後の停止解除条件を追加 | 改修済 |
+| Assets/_Project/Scripts/Editor/ClockControllerChecks.cs | 1efaa6b5f266eff119afbdf1d38101206464b84ac099a1bac0ab0b3733f1ad20 | 2026-12-03 JST | 所有権・段階・実フレームの回帰を更新 | 改修済 |
+| Assets/_Project/Scripts/Controller/ClockController.cs | 32522ff968434dc472812f2ee43b15cc881739e57354f4cc6ecb974b669e60fd | 2026-12-03 JST | 自分の停止要求だけ解除する既存契約 | 分析済 |
+| Assets/_Project/Scripts/Core/GameClock.cs | 77139a2fbbe2bb3f82969f4056414cc19d12cbde42fb24e9a8d82e0c1bf5c220 | 2026-12-03 JST | 停止解除後のdeltaTime×60とポーズ時の停止を確認 | 分析済 |
+| Assets/_Project/Scripts/Controller/TutorialStep.cs | 3e0a7fbf4a2102726ac56141cfc3394c81ab4a71fa3aa32c6702778820f08a96 | 2026-12-03 JST | 夜釣りと釣果後の段階と保存済みEnum値を維持 | 分析済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | 2c11e0ca2e459f09cd1af324451c8a4e6c881d0f17b1a131dc3a7ce291c65785 | 2026-12-03 JST | 累積秒と明示的な時刻更新の契約を維持 | 分析済 |
+
+#### 9-2y. 焚火の休憩先選択と時間早送り（TIME-06）
+
+2026-12-03 JST、ユーザー依頼によりCampStageへCubeの仮焚火と、message_windowを使った休憩先選択・最終確認を追加した
+自然進行の条件と上位存在の遭遇進行は変更せず、停止中も既存のGameProgress.AdvanceGameTimeHoursで明示的に時刻を進める
+焚火は座標(-3,0,-4)、小屋前のRadioと接近範囲が重ならない位置に配置した
+Radio用InteractionPromptの接近判定・Jマークを再利用し、複製先のDialogueTriggerを外して焚火専用Prefabとした
+CampfirePresenterはCampStageLifetimeScopeから共有時計・メニューと同じシーンのPlayerInputReaderへ接続する
+Jで開き、WASDまたは方向キーで選び、Jまたはボタンクリックで決定する　Escは確認から選択へ戻り、選択から閉じる
+確認は「いいえ、戻る」を初期選択とし、開いたJや選択したJの長押しを次の画面へ持ち越さない
+朝は既存の昼開始に合わせて7時、夜は19時とし、現在と同時刻なら必ず翌日の到来を選ぶ
+取り消し・非表示・対象の無効化・シーン破棄では入力所有権と自分の時計停止だけを解除する
+所持品や進行段階の更新、休憩コスト、セーブ形式・時間倍率・既存ノルマ判定は変更していない
+
+UIは既存uGUIとKleeOne-Regular SDFを使用し、1600×340の紙の窓に濃い茶色の文字と暖色の選択面を合わせた
+同梱uGUI資料のUIBasicLayout.md・class-RectTransform.md・script-Button.md・HOWTO-UIMultiResolution.md・script-CanvasScaler.md・script-VerticalLayoutGroup.mdを参照した
+シーンとPrefabの生成・保存はUnity EditorのAPIで行い、YAMLの手編集は行っていない
+生成・検証用スクリプトはTemp/CampfireBuilder.cs・Temp/CampfireChecks.cs・Temp/CampfireInputChecks.cs・Temp/CampfirePolish.csへ置き、製品側へ検証コードを混ぜていない
+既存のノルマ表示・時計修正・TradeFont・Develop/Quotaの未コミット変更を保持し、stage・commit・pushは行っていない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | Unity 6000.6.0f1の対象Editorで合格　新規View・PresenterとCampStageLifetimeScopeをEdit Modeでコンパイルし、最終もup_to_date・エラーなしを確認した |
+| 確認と境界 | 実CampfireCanvas.prefabと独立データを用いたPlay検証が合格　範囲外拒否、確認前は時刻不変、いいえ初期選択、取消、朝夜8境界、同時刻は翌日、二重確定拒否を確認 |
+| 所有権 | 他メニュー表示中の開始拒否、外部非表示・焚火無効化・Presenter破棄での解放、他所有者の時計停止維持が合格 |
+| 実シーン入力 | CampStageで接近を検出し、Input SystemへJ/W/Sの押下と解放を送ってメニューを操作　Jで開く、いいえで戻る、夜を選び19時へ進む、開き直して翌朝7時へ進むことを確認した |
+| 画面 | 1920×1080の実ゲーム背景で選択と確認を撮影　見出しの文字領域不足を48から64へ修正し、操作案内をWASDと方向キーへ統一した　最終の両画面でTMPのoverflowなし・EventSystemは1つを確認した |
+| 証拠 | 最終画面はTemp/UIReview/CampfireChoicesFinal.pngとCampfireConfirmationFinal.png　キャプチャコマンドが一時的にAssetsへ保存したPNGは確認後Tempへ移動し、製品アセットに含めていない |
+| 最終状態・Console | CampStageのPlay中、焚火の近くでCanStartGameplayAction=true・メニューは閉じた状態　最終サンプルのconsoleErrors=0・consoleWarnings=4・compilationFailed=false　Console消去操作は行っていない |
+| シーン差分 | 焚火とCanvasのPrefabインスタンス、および2つのScope参照を保存　保存時に混ざった追従カメラの一時姿勢はEditor経由で元へ戻した |
+| Playセッション | コード編集前にPlayを終了して初期化例外を避け、保存後にPlayで確認した　実シーンの時間操作テストでは共有時計を19時と翌7時へ更新した　検証のためPlayを再起動しており、それ以前の未保存の進行は維持していない |
+| 差分 | 製品C#と文書のgit diff --checkを確認　Unity生成Sceneの空m_Name行には既存と同形式の末尾空白があり、生成書式として手修正していない |
+| 限界 | 確認した画面解像度は1920×1080　実機ビルドと全チュートリアル通し操作、上位存在の遭遇通知の接続は今回の対象外 |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Scripts/View/CampfireView.cs | 3bc384a71b19a69df0059386eae0d28f8808dcbfe9558c2955c502d787d7acb6 | 2026-12-03 JST | 休憩先・確認の表示と入力持ち越しの防止 | 改修済 |
+| Assets/_Project/Scripts/View/CampfireView.cs.meta | e0c83de4afb88cd14203e0b1b8de510c620d43351f3963556a24aae01322c09a | 2026-12-03 JST | Unity生成GUIDを保持 | 改修済 |
+| Assets/_Project/Scripts/Controller/CampfirePresenter.cs | 181d7694fe296aedcce45f17c244b6658b13829a09848950065588825b8e9ec4 | 2026-12-03 JST | 接近・確認・共有時計の更新と所有権の解放 | 改修済 |
+| Assets/_Project/Scripts/Controller/CampfirePresenter.cs.meta | 1e64c18b8a075ccb2eec05f002f755a44ae33a3c182be484f992ab3930186af4 | 2026-12-03 JST | Unity生成GUIDを保持 | 改修済 |
+| Assets/_Project/Scripts/LifetimeScopes/CampStageLifetimeScope.cs | a1b19ebe6ca674fce7f6f2c69474e682c5938bb87513d720f22af2e70bb301f2 | 2026-12-03 JST | 焚火のView・Connector・Presenterをシーンへ登録 | 改修済 |
+| Assets/_Project/Scenes/CampStage.unity | 8e1b7a73563207652049499a7d5d4b5485d9e1c8d667ca2e79d622c4045ef3ec | 2026-12-03 JST | 小屋前の仮焚火とCanvasのPrefabを配置・保存 | 改修済 |
+| Assets/_Project/Prefab/Campfire.prefab | a0882c7851118e1ba8b56a9beff154e38b0a51283a399770c2180eb4c29900aa | 2026-12-03 JST | Cubeと既存の接近判定・Jマーク | 改修済 |
+| Assets/_Project/Prefab/Campfire.prefab.meta | f29ea5e44998ca73628f974b5f942a6a4e2672728a8c79af43a09d3722996b39 | 2026-12-03 JST | Unity生成GUIDを保持 | 改修済 |
+| Assets/_Project/Prefab/CampfirePlaceholder.mat | 250606413402b94b3ccb573de84ac45d8b6eca88c5b8b38a7fe077e39c12524c | 2026-12-03 JST | 仮焚火を識別できる暖色のCube用素材 | 改修済 |
+| Assets/_Project/Prefab/CampfirePlaceholder.mat.meta | 21438771ada19c16d05282283020505602ea0a8d38876c00671f077ab702aac3 | 2026-12-03 JST | Unity生成GUIDを保持 | 改修済 |
+| Assets/_Project/Prefab/Canvas/CampfireCanvas.prefab | d9b90beb58bd91e160a53c5918be157a49b1c816fd9f57bcb56d6ca2fb35878d | 2026-12-03 JST | message_windowの選択・確認と既存日本語フォント | 改修済 |
+| Assets/_Project/Prefab/Canvas/CampfireCanvas.prefab.meta | d9838812a383c763397f02bbdf2c6d2169a9a6ae98cbe4a9ed83649a235da61f | 2026-12-03 JST | Unity生成GUIDを保持 | 改修済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | 2c11e0ca2e459f09cd1af324451c8a4e6c881d0f17b1a131dc3a7ce291c65785 | 2026-12-03 JST | 既存の到達時刻指定APIを利用 | 分析済 |
+| Assets/_Project/Graphics/G_UI/message_window.png | af2a819732b4c7fb995f2b50c4379c421eda8c97bca09a8778e3b6f9381635aa | 2026-12-03 JST | ユーザー指定の既存背景画像を利用 | 分析済 |
+| Assets/_Project/Scripts/InteractableObject/InteractableConnector.cs | d3f0859d786159aa318c4d00b34105b1b92ac789de45011ca96f56fdffe59e9b | 2026-12-03 JST | Radioと同じ接近判定を利用 | 分析済 |
+| Assets/_Project/Scripts/Input/MenuInputService.cs | 5b7565b27fbdbf11bb86c7182b41f7d65762fcc92fd57bc7f2e4f9663ee707de | 2026-12-03 JST | 既存のメニュー排他と解除フレームを維持 | 分析済 |
+
+#### 9-2z. 毎朝のラジオ開始・暫定チュートリアル完了・期限朝のノルマ結果（TIME-07・TUT-07・QUOTA-04）
+
+【依頼と判断】2026-12-03 JSTのユーザー依頼と追加回答を反映した
+Day 0の原因はチュートリアル完了待ちであり、7時の日付更新へ変更しない
+SeeUpperBeingの未接続待ちを一旦通さず、夜の釣果から帰還後のラジオへ進む　列挙値と既存通知APIは保持する
+未接続だった夜釣り帰還後のラジオを追加し、正常終了で本編Day 1・Week 1の朝7時へ進む
+
+DayStartControllerをRootに追加し、朝7時単位のラジオ確認と自分の時計停止を所有する
+その朝のラジオ会話後は、チュートリアル中も他の停止要求がなければ自然進行する
+通常朝のラジオは繰り返し可能とし、開始時と終了時の朝が異なる会話では確認済みにしない
+CampStageの釣り場行き出口2つへ確認待ちの判定を接続し、未確認なら指定のDialogueだけを表示する
+
+QuotaPresenterは期限朝7時に判定と数量を固定して一度だけ通知し、確認前に次の目標で置き換えない
+新規QuotaResultCanvasは暗転とmessage_window、達成・未達成、数量、Jまたはボタンの確認を表示する
+表示中は時計停止とメニュー所有権を保持し、入力マップとtimeScaleを復元してから次のノルマ発行を許可する
+既存SO_Week1_Quotaの魚50匹をRootの1週目へ接続した　2週目以降の未設定枠はそのままとする
+未達成後の演出とゲーム終了導線、セーブ形式は今回追加していない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル・境界 | 対象Editorでコンパイル成功　ClockControllerChecks・GameTimeChecks・QuotaDeadlineChecksが合格　翌朝待ち、0時の確認維持、重複確認、他所有者の停止保持、期限前後、判定通知の一度性を含む |
+| 実フレーム | 独立データのClockControllerChecksのPlay確認が合格　ラジオ前の固定、確認後の昼夜の進行、会話停止、翌朝停止、timeScale停止を確認 |
+| 実シーン | 初日のラジオ前の時刻固定、未確認の出口Dialogueと移動拒否、Jの会話送り、初回と翌朝のラジオ開始、確認後のFishingStage移動が合格 |
+| チュートリアル | 実シーン往復で夜の到着がCatchNightFishとなり、釣果通知→帰還→最終ラジオ→Day 1・Week 1となることを確認　釣果と一部の途中段階はAPI通知を使い、ミニゲーム全操作は再検証していない |
+| 結果画面 | 練習ノルマ達成、確認後の本編50匹発行、期限以外の朝に非表示、7日後の期限朝の未達成表示が合格　Jで閉じた後の入力・timeScale・所有権の復元、外部無効化後の未確認結果再表示も合格 |
+| 画面 | 1920×1080で両結果を撮影し目視確認　TMPのoverflowなし・EventSystemは1つ　証拠はTemp/UIReview/MorningQuotaSuccess.pngとMorningQuotaUnmet.pngへ移し、製品アセットから除いた |
+| 途中の不合格 | 物理的な接近位置とEditorのフォーカス制限で自動キー入力が届かず初回不合格　実Colliderに接近可能な位置を使い、検証中だけ入力設定を変更して再実行した　通常設定へ復元済み |
+| 設定漏れ | 最初の本編発行検証でRootの1週目参照がnullと判明　既存50匹設定の接続後、通し検証と未達成検証は合格 |
+| Console | Pipeline要求でMain thread operation timed out after 5000msが発生し再試行で成功した　コンパイル失敗なし　Console消去は行っていない　既存Editor警告とツール要求エラーを製品動作の成功へ混同しない |
+| 作業境界 | TradeFont.assetとIDE設定の既存変更は保持し、stage・commit・pushは行っていない　Scene・Prefab・DialogueアセットはEditor APIで作成・保存した |
+| Play状態 | コード編集前にPlayを止め、確認後はCampStageで再起動した　検証前の未保存進行を維持する作業ではない |
+| 差分・限界 | 製品C#と文書のgit diff --checkが合格　Sceneの空m_Name行はUnity生成の末尾空白を保持　実機・他解像度・2週目以降の設定・完成版TUT-01の遭遇と撤退・未達成後のゲーム終了演出は未確認または今回対象外 |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/Canvas/QuotaResultCanvas.prefab | c2d8cfd8c74ca59ab2bd4b0578202985f05b2bb9e712b1325f354fe6a2fb77c6 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Prefab/Canvas/QuotaResultCanvas.prefab.meta | 442e5c4b5426c586cf0ff62f41276f3945504cd4be15c438049a9557a176e9c6 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | c1aa3da133f473f04e65a06d46b1127fff1e06a1b897b4ffde113e32b13aa709 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily.meta | aa3cbed08d843262cf3c68c8075f9c10957b513277285fd8c1199ab5d17550fc | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_MorningRadio.asset | 248b91ed06bfb97ee2cd7e60d1e18d530bca35070773cca67e9e31db07ab35e8 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_MorningRadio.asset.meta | 7dad94bb0f9e98eff4897e94f522da390a2b56fea3cbf1d439c39ab053f5c6c0 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_RadioBeforeFishingReminder.asset | bc789d5799949b34c8eb7893a3caab89319af283c48419eb0e756a8af37290f5 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_RadioBeforeFishingReminder.asset.meta | e8bb3403c6064bf8f89df914d9c07e43398db6b6855fbb39c2cf607a26c723d1 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterNightFishing.asset | b2743c4658fceb35549d421670d65993f9b66adfc941180a6ff68b6e55aa0c73 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterNightFishing.asset.meta | 9c2b1854ea933dbae79497d910d8efe57a21f51d611a31acd6e23f66247c87c1 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week1_Quota.asset | e8c32c837ccf9497152f0e3a5f7c31901851ba8712c0c60e0358fc6f5beb956b | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 分析済 |
+| Assets/_Project/Scenes/CampStage.unity | 37a4a2de77d5734fc9752d238076d9bb476a68e5e2b69798fd0c0a37b03ccd0b | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/DayStartController.cs | 7b3364037e744dd00f21823dff813cfbbdd32eb0a3e686763646f44f720d3dba | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/DayStartController.cs.meta | f5209c41312a8ac9c768bf63ae4760742488bf2d3dc1688947aff4f4c20f262b | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialController.cs | 00bdb9842f3afbde28d27a98897bac2aac96415187c8621612e23761df6ae081 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialStep.cs | f6f5640824a5310dfe28c35d13f7c830837e6a878aaedccefb3c4aec9cd63148 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | 2c11e0ca2e459f09cd1af324451c8a4e6c881d0f17b1a131dc3a7ce291c65785 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/DialogueTrigger.cs | fa1c5ca38d6e6efe3ab708af5832da15c6b70e0def0c8b324a1e99ebf450cded | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Editor/ClockControllerChecks.cs | 2bed20682751c92983763a8289f80123c1af866515d0bab50cb7b2ba36017770 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs | 864b0d6e5d9bbe044298ca24ea436e38ee1005bd84d922d2d72d30aae17d9e5b | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs | 15682082563b60733ca177ceb9a7e5fc942f54bff7c5edef38355017df68ef8a | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs | 1d41f81f56765cea5b1c44ebf72642764b086e5d66db675558d15f230f77c946 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/Quota/QuotaPresenter.cs | cffb64abf30de4e056300ac022fd453d1b0a9f2c73eb0a0a3d1bb514864900c7 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/SceneLoadServices/SceneTransitionTrigger.cs | 177aacfbd03dd957dccd6806e10443b33ed2be4826012ca2531a87eec9e2f944 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaResultView.cs | bfecca839148f01081d05aaca8b4c817674277a30cfc86c4ca8d3537a9d38d98 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaResultView.cs.meta | c9981060b412e3c7a4b4397de926ba5bbe3a31d34178ac5991fb19e946c89870 | 2026-12-03 JST | 毎朝の開始と期限朝の結果表示・既存参照の照合 | 改修済 |
+
+対象26ファイルの集合SHA-256: `cd4b0f9bfef62899cbef57f49341e76fe3b7ff8fa088b233da7ac74559f87e60`
+
+#### 9-2aa. ノルマ判定前のラジオ会話と未達成GAME OVER（QUOTA-05）
+
+【依頼と実装】2026-12-03 JSTのユーザー依頼により、期限朝の暗転後にラジオDialogueを挟む導線へ変更した
+成功時は指定の3台詞を読み終えてから既存の達成結果画面へ進み、確認後に通常操作へ戻る
+失敗時は共通の確認台詞と指定の5台詞を読み終えてから黒背景へGAME OVERを表示し、Jで閉じずに時間とゲーム入力を停止したままにする
+最後の台詞は「本当二残念,ザンね.んダ」を赤系の色・文字ごとの位置と字形の乱れで表す
+結合文字の欠字へ依存せず、Time.unscaledTimeで停止中も文字の乱れを更新する
+
+QuotaResultViewが専用のDialogueServiceと既存DialoguePresenterを所有し、既存DialogueCanvasのUIを結果Canvas内へ再利用した
+シーンのラジオカメラ・会話と分けているため、釣り場の期限到達やtimeScale=0でもJとクリックで進められる
+外部無効化や破棄時には会話を中断し、自分の時計停止とメニュー所有権、入力マップとtimeScaleを復元する
+期限判定・数量固定・毎朝のラジオ待ちと既存の敵による捕獲帰還は変更していない
+再挑戦・タイトルへ戻る操作は今回追加していない
+
+【作業境界】変更前のQuotaResultView・結果Prefab・本書はTemp/restore/QuotaRadioDialogueへ退避した
+TradeFont・CampStage・Root設定など前回の未コミット変更と、作業中に現れたCampHouse・SourceAssets・Artifactsの別作業ファイルは保持した
+stage・commit・pushは行っていない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | 対象Editorでup_to_date・failed=false・compilationFailed=falseを確認 |
+| 暗転・成功 | 実RootのQuotaPresenter.Resultsへ検証用の固定結果を通知し、実Prefabの暗転完了後にDialogueだけが表示されることを確認　指定3台詞のJ送り、会話後の達成結果、次のJで入力とtimeScaleとメニュー所有権の復元が合格 |
+| 失敗 | 指定6台詞の順序、会話中に結果画面を出さないこと、最後だけ文字を乱すこと、timeScale=0でも頂点位置が変化することが合格 |
+| GAME OVER | 最後の台詞をJで閉じた後にGAME OVERが表示され、追加のJでも閉じず、時間とゲーム入力の停止を保持することが合格 |
+| 中断・所有権 | 外部無効化で停止解除、再有効化で未確認結果の先頭台詞を再表示、会話中の無効化で中断、検証用入力設定の通常値への復元が合格 |
+| 画面 | 1920×1080の実Gameビューで導入・文字乱れ・GAME OVERを撮影し目視確認　本文とGAME OVERのTMP overflowなし・EventSystemは1つ　証拠はTemp/UIReview/QuotaRadioIntro.png・QuotaRadioGlitch.png・QuotaGameOverFinal.png |
+| 話者名修正 | 初回は話者名の高さ50に対してoverflow=trueだったため80へ修正　保存済みPrefabのEdit Mode測定で領域200×80、必要108.01×52.13、overflow=falseを確認 |
+| 検証途中の不合格 | 最初のPlayでは再読込の影響とみられる既存コンポーネントの未初期化例外が発生　再生を止めてコンパイル完了後に再開し、上記の操作検証に合格した　途中でPlay状態が切り替わった試行ではGAME OVER確認や再撮影に失敗し、その後の分岐検証は再実行して合格 |
+| ツール制約 | 前回は実行ツールの自動承認チェックが利用上限で失敗し中断　ユーザーの再開指示後に継続した　PipelineのMain thread operation timed out after 5000msは再試行で復帰　console消去は行っていない |
+| 最終Console | 最終操作検証後に増えたエラーはEdit Modeでの撮影要求失敗　対象コードのコンパイル失敗なし　既存・中断試行のConsole履歴は残している |
+| 限界 | 期限判定自体は変更せず、今回の画面検証は結果通知を直接与えた　実機ビルド・他解像度・音声台詞・再挑戦導線は未検証または対象外　話者名修正後の最終Gameビュー再撮影はPlay状態の切替で未完了とし、保存済みPrefabの文字領域測定で確認した |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/Canvas/QuotaResultCanvas.prefab | 601d7ce06563a3a78d0422ded87fb182e31d04e915b741fd07c9d2e145319803 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaResult_Failure.asset | e0daa76c2e6e7d522e4a9868b778be87e4f556f49c197971363d8c4186373424 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaResult_Failure.asset.meta | 051c47206d13a0675e882766ef303845d6994ec24b1f3a458a880e09c19e6114 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaResult_Success.asset | b172bd56dab428b252392c14e5372413ba28a62e38a2ecd467574de8690bc16b | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaResult_Success.asset.meta | ee49b0def4132ebf5ceacceb94c4eed5ecbefb5e6ec87405a067b393ccb5f755 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+| Assets/_Project/Scripts/Data/Dialogue/DialogueData.cs | 0e2df9b2b91333c1e6eb7e7a51a82e2ab2da6d933c2270a94e732fbbb0f5853c | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/DialoguePresenter.cs | bc2b1fbc25f216839ca39bdfe9536f50e4b90c97b067d3335ca9f7fa70ff4636 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/DialogueService.cs | a3af2369efafc539dd94cda358405878b4e211d93b3f6ab4981b858c509bedee | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/DialogueUIView.cs | 9293a01fea1a8a9e95b0ed09d1b3efe4a8b44e1270bfbc4e94ef673bf40eac0b | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 分析済 |
+| Assets/_Project/Scripts/View/QuotaResultView.cs | 2f5310351de8cad03a1cdc93cff1866353efe00e2346ef559166c74b2b7e6873 | 2026-12-03 JST | 暗転後のDialogueと成功・失敗分岐・ライフサイクルの照合 | 改修済 |
+
+対象10ファイルの集合SHA-256: `20135dbe62625411359e9e8e9363a32cc2d72d7aa7495f8949245345f79dffd9`
+
+#### 9-2ab. GAME OVERからチュートリアル夜釣りへの状態復元（QUOTA-06）
+
+【依頼と保存点】2026-12-03 JSTのユーザー依頼により、ノルマ失敗後に最初の夜釣りへ戻し、魚や強化もその時点まで戻す処理を追加した
+TutorialRetryControllerが初回のGoNightFishingを監視し、そのPlayセッションで一度だけ保存点をコピーする
+再挑戦では保存点を更新しないため、本編の失敗や繰り返しの失敗も同じ夜釣り開始時点へ戻る
+保存点以前の所持品と強化は維持し、それ以後の釣果・支出・購入・使用を巻き戻す
+
+【実装】Inventoryは所持数・残高・強化段階をコピーし、既存TryCommitでファイル保存が成功してからメモリへ復元する
+音量と会話表示履歴は最新値を維持し、実セーブ全体の削除や置換で初期化しない
+GameProgressは累積秒・本編開始日・事実フラグ・最後の魚・捕獲帰還予約を戻す　通常の時刻加算の負数拒否は維持し、巻き戻し専用APIを分けた
+DayStartControllerは確認済みの朝を、ConsumableEffectsは松明の残り秒と気配消し期限を、StagePlacementsは再読み込みで生成する設置記録を戻す
+TutorialControllerは夜釣り出発へ戻して通知し、QuotaPresenterは前回の未達成と確認待ちを解除して練習ノルマを再発行する
+
+QuotaResultViewはGAME OVERを約2秒間表示した後、停止を保持して保存点へ戻し、FishingStageを読み込む
+釣り場の生成後にPlayer入力・通常のtimeScale・自分の時計停止と所有権を復元する　失敗時のMiniGame入力を持ち越さない
+復元の保存失敗では進行を変更せず、読み込み失敗でも操作を再開せず確認ボタンかJで再試行する
+読み込み中の二重起動と、無効化済みの古い画面の継続処理も拒否する
+Root Prefabのシーン参照へ既存のFishingStage GUIDをEditor APIで保存した
+
+【検証】
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | 対象Editorでcompleted・failed=false・errorsなしを確認 |
+| 独立データ | TutorialRetryChecks.Runが合格　夜釣り前の拒否、魚・所持金・強化・Day 0・フラグ・ラジオ・薬の効果の復元、他所有者の停止保持、再復元、再挑戦後の達成と本編ノルマ発行、保存失敗時の状態維持、音量と会話履歴保持を確認 |
+| 非同期 | TutorialRetryChecks.RunAsyncが合格　読み込み中の二重起動拒否、読み込み失敗の通知、再試行成功を確認 |
+| 既存回帰 | GameTimeChecks・QuotaDeadlineChecks・ClockControllerChecksが合格　通常の時刻更新と期限判定・毎朝の停止の境界を維持 |
+| 実シーン | RootのSaveServiceをPlay開始前から検証用一時ファイルへ差し替えて実行　失敗Dialogue→GAME OVER約2秒→FishingStageの自動再読み込み→CatchNightFishを確認　Day 0の夜、魚・残高・強化・保存ファイル・薬・設置記録・フラグを保存点へ戻し、新しい主人公の能力・Player入力・通常速度・練習ノルマ・確認後の操作再開を確認　2回続けた再挑戦も合格 |
+| 実セーブ保護 | Play検証の最初にRootの保存サービスが検証専用インスタンスであることをassertし、普段の保存先へ書き込む前に拒否できるようにした　停止後は差し替えと一時ファイルを後始末し、入力設定も通常値へ復元した |
+| 初回不合格と修正 | 再開先をFishingStageという文字列で渡した初回検証は、Addressablesの登録名がFisshingStageのためInvalidKeyExceptionとなった　既存出口と同じGUID方式へ修正して実Rootの再挑戦検証を再実行し合格　登録名自体は変更していない |
+| ツール | 初回の長い要求はCLIの既定30秒でタイムアウトしたため、失敗時の即時検出とコマンドの待機設定を修正した　Prefab設定要求のMain thread operation timed out after 5000ms後は、保存済みGUIDを差分で照合した |
+| 最終Console | 修正後の実シーン検証で製品例外はなし　最終サンプルのcompilationFailed=false・consoleErrors=0・consoleWarnings=4　Console消去は行っていない |
+| 作業境界 | Temp/restore/TutorialNightRetryへ変更前の対象を退避　Sceneは保存変更せず、Root Prefabの再開先だけをEditorで保存した　stage・commit・pushなし　最終は通常のEdit Modeへ戻した |
+| 限界 | 保存点自体をアプリ終了後にも読み込める永続チェックポイントとして保存する機能は追加していない　変更前に記録がなかった過去状態の復元、実機ビルド、敵の捕獲帰還経路の変更は対象外　実シーン検証の釣果や強化購入は公開APIで操作し、ミニゲーム全入力は再検証していない |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | d13df5daec601244fbcff787c920907e11e06df8ca67aaa5a387d7133f121db5 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/DayStartController.cs | b8791dd14e5253070c0901ffc9443822ad3f1822c6497cd7aa201254480b4b0c | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialController.cs | 65ea30e305d338c6ec14432032959184df9179ee92de8efbc647e59135e58400 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialRetryController.cs | 14237527db838616af0c95f42670f8b21a252e0cfb9cf3ef111fe1639768afda | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialRetryController.cs.meta | 58dfab5fd12d9fa144b890433a628d77eabad4727a1d2a42485e57184c6d5be6 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | dab3affbd3f61c8fd90608ef044d4762f9ce9be75b25ae0cb7392ac1107cfeab | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Editor/TutorialRetryChecks.cs | 71dc604cf2a7fa3be2025592d69df204ea7a3cc731229c9e1865a95793e9cb4c | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Editor/TutorialRetryChecks.cs.meta | 1cb9e4f943c48812fe73be420f3a102ff8c8d4468c27ab99df374d4c7a374333 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs | 1c85093685ec3e531628b94451b1a9c5534bda67227b5fe1c2ba88e3039ccd0c | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 分析済 |
+| Assets/_Project/Scripts/Inventory/ConsumableEffects.cs | 72905cfcc3d07e718fced987111f4aac97d6e158115ea252efa7e7fbd67b34d5 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Inventory/Inventory.cs | 922e66b44784eca6d53b5aa8bfed95d287def5af2283bcd5c00ac2741fa2b8fa | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Inventory/StagePlacements.cs | f0335dbd04026c1ccb61509c39863b201312ead6aca1c9e932e00e1f987661e6 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs | 60be56de50429f221bb63e92c1246dcc1ebdad93d0fb473486dde56a95f75a11 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/Quota/QuotaPresenter.cs | 97879a15bf5084eb61bac126fa9a615f6a09f421b10a2bc0b5129476fdeb88e6 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+| Assets/_Project/Scripts/SceneLoadServices/SceneLoadService.cs | d1ac3b2cb78bb01d8a3a9b71e983ddaf44bcca39fe73aa83c31d932824b50d8d | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 分析済 |
+| Assets/_Project/Scripts/SceneLoadServices/SceneReference.cs | 2fba57262e459c8600294501ff5cb13f3ef2a6b0e8ed326a46b9c0d8f068a36e | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 分析済 |
+| Assets/_Project/Scripts/View/QuotaResultView.cs | 820857a7cda978c7786d5bd01fe8a9b2d0ef4ca68dcb954778710410da24efe1 | 2026-12-03 JST | 夜釣り保存点・状態復元・再開先と検証の照合 | 改修済 |
+
+対象17ファイルの集合SHA-256: `a0d59597b0bcc30fb36231ff36b29cfc30e7d2f7a5ba589b0d7c0b6514478393`
+
+#### 9-2ac. 再挑戦のCampStage帰還と主人公の沈黙（QUOTA-07）
+
+【依頼】2026-12-03 JSTのユーザー依頼により、GAME OVER後の居場所をCampStageへ変更し、上位存在からの帰還と同じ会話の仕組みで主人公の「.........」を表示する
+魚・所持金・強化などの保存点への復元と、GAME OVER表示時間は9-2abの実装を維持する
+
+【実装】Rootの再開先SceneReferenceをCampStageのGUIDへ変更した
+GameProgressにノルマ失敗の帰還予約を追加し、状態復元後に予約してからキャンプを読み込む　読み込み失敗時は予約を解除する
+GameplayDialogueStartupは捕獲帰還とは別の会話データを選び、GAME OVERが入力所有権を返すまで待つ
+帰還台詞は主人公の1行で、保存済み会話扱いにせず、再挑戦ごとに一度再生する　上位存在の既存会話アセットは変更していない
+帰還中のノルマはQuotaViewの中央確認を省略して右上へ表示し、主人公の会話を塞がないようにした
+会話中は既存GameplayDialogueControllerが移動とゲーム操作、時計の自然進行を止め、Jで読み終えるとキャンプから再出発できる
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | 最終のrecompile_statusはcompleted・failed=false・errorsなし |
+| 単体・回帰 | TutorialRetryChecksの同期・非同期検証が合格　帰還予約の一度だけの取り出しと読み込み失敗時の解除を追加　QuotaDeadlineChecks・ClockControllerChecksも合格 |
+| 実シーン | Play開始前からRootのSaveServiceを一時ファイルへ差し替えて検証　失敗Dialogue→GAME OVER→CampStage→主人公の「.........」を確認　会話中の入力停止と時計停止、中央ノルマとの非競合、Jでの会話終了後の操作再開、実際の出口からFishingStageへ移動してCatchNightFishへ進むことが合格 |
+| 復元・繰り返し | 魚・残高・強化・保存ファイル・薬の効果・設置記録・フラグの復元を維持　2回目の失敗でもCampStageへ戻り、主人公の台詞とJ操作を確認した |
+| 画面 | 実際の帰還会話をTemp/UIReview/CampRetryDialogue.pngへ保存して目視確認　夜のCampStage、主人公名「渚」と9つのピリオド、右上の練習ノルマを確認した |
+| 途中の不合格 | 最初の実シーン検証で一時ファイルの連続置換がIOExceptionとなり、薬の使用を正しく拒否した　検証の保存操作を複数フレーム空けて再実行し、通し検証は合格　所持品や効果が保存失敗のまま確定したとは扱わない |
+| Scene保存 | CampStageには帰還会話データ参照の1行だけを追加　保存時に混ざった追従カメラの一時姿勢はEditorで元へ戻し、差分で照合した　Root Prefabは再開先GUIDの変更だけ |
+| Console・後始末 | 再実行後の新規エラーなし　最終サンプルはcompilationFailed=false・consoleErrors=0・consoleWarnings=8　Console消去なし　一時セーブとDI差し替えを後始末し、入力設定を通常値へ戻してEdit Modeで終了した |
+| 作業境界 | 変更前の関連ファイルはTemp/restore/CampRetryReturnへ退避　TradeFont・CampHouseの素材など別作業の変更は保持し、stage・commit・pushは行っていない |
+| 限界 | 保存点は引き続きPlayセッション内のみ　実機ビルド、他解像度、ミニゲームの全入力、捕獲帰還の全演出は今回再検証していない　実シーン検証の釣果と購入は公開APIを使った |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | 26c4519e28159f2fa0d3ee7d47e35a371959e2ae8e8ac6ef0e7ab5a9841ca0f9 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaRetry_Return.asset | ef634c1fcca0ab499c6f9a0abe7aafea603ae9c375fba3cce17c8cf7db4fe95d | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/SO/Dialogue/Daily/SO_QuotaRetry_Return.asset.meta | 7d9d61e5688c8ecbb6fe333b2484d711050218d0bd740bfff2583978fc5217fe | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scenes/CampStage.unity | 40ef88e8a2b3a8d34818e08fcb27d85080d5cff07398e83865cc407f8bc0a917 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialRetryController.cs | c3b8c275dfad38d523aaddb1879f6d322b49d3d9fa5b07e29b69d0f74890ad7b | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/Core/GameProgress.cs | 5114fda1fe414ba10a09344709e75d1f6518e85a9c7accbe7ddade4e799a3931 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/Dialogue/GameplayDialogueController.cs | e93dd82a86585374219297f603b220f337cc5f925c683314bd960dd645388319 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/GameplayDialogueStartup.cs | 32e26a74a90fc2f718566bce770ca77701b8ca4abe6141aa3ed94d745243d1a1 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/Editor/TutorialRetryChecks.cs | a5ed5a58deda1e0549ade246a5494d857b39a8f87a71d319a849c39f40c23f94 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/GameOver/GameOverView.cs | d3dcc1ce75170c2d3a0b0941b8b3d6838c4916f3cef7543b1dc7f25458b00e7d | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 分析済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs | ecc70ee434bc8c48d5e61a7b47b2e30e5482b939df83f92e9d1b121b38219b39 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/Quota/QuotaPresenter.cs | 9fb9202c74918d9e04066395595d2ad704eecc08e40e0297d7f93867182780e3 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaResultView.cs | 5d8b6fb29d34af8586c19d1b48416c7050acec00ef341bb1c2db6b37c9b7ea0d | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+| Assets/_Project/Scripts/View/QuotaView.cs | b3cbac3aa9fd0a50045d1b5b22046c9b8706e73b5dfd8b425b51767aebef3f31 | 2026-12-03 JST | キャンプ帰還・会話予約・入力受け渡しと復元の照合 | 改修済 |
+
+対象14ファイルの集合SHA-256: `5bfdf2ed6e379c19f033901f269821004f6ebf727f646ad0c5c4a12c8e9b92ef`
+
+#### 9-2ad. 焚火の薪モデルと仮Cubeの差し替え（TIME-06）
+
+【依頼と制作】2026-12-03〜2026-12-04 JSTのユーザーの「焚火用のモデル、薪の」という依頼を反映した
+樹皮の付いた割り薪を交差させて組み、木口の年輪・割れ目・小さな焚き付けを持つモデルを新規作成した
+外部モデルや配布テクスチャを取り込まず、SourceAssets/Campfire/build_campfire.pyで形状と256pxの木材アトラスを生成した
+炎・煙・発光の演出は追加していない
+
+編集用データはSourceAssets/Campfire/Campfire.blend、Unity用はAssets/_Project/Graphics/3DModel/Campfire/CampfireWood.fbxと同フォルダーのPrefabへ保存した
+Blenderで370頂点・700三角形・非多様体エッジ0・正の体積・UV1層を確認　幅約1.14m・奥行約1.10m・高さ約0.57m、材質は1つ
+UnityではURP Lit・Pointフィルターの木材アトラスを明示設定し、軸・実寸・モデル原点の接地を検証した
+
+既存Campfire.prefabのCampfireCubeをFirewoodVisualへ交換し、2mの接近トリガー・LifetimeScope・DisplayAnchor・J表示を保持した
+CampStageの草タイル上面がRootより0.5m高いため、薪の表示子だけをY=0.5へ調整し、判定とRootの位置を動かさず地表へ接地させた
+CampStageのSceneファイルはこのモデル作業で変更保存していない　旧placeholder材質は削除していない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| Blender | インストール済みBlender 5.3のbackground・factory-startupで独立生成し、編集中のBlenderシーンや設定は変更していない　FBX・blend・PNG出力とmesh_validation.jsonが合格 |
+| 接続制約 | Blender MCPは未接続かつ古いアドオンと報告されたため、アドオンを更新せず既存Blenderの背景実行を使った　blend保存時の任意サムネイルのユーザーフォルダー書込みだけは失敗したが、モデルと元データの出力は成功 |
+| Unity取り込み | ImportCampfire.Buildで700三角形・1メッシュ・1 URP材質・実寸と原点を確認し、素材とPrefabをEditor APIで保存した　最初の補助スクリプトのObject型曖昧参照はエイリアス追加で修正した |
+| 見た目 | Blenderのスタジオ画像と、Unity取り込み後の2方向の画像を確認　実ゲームでは初回に地面へ一部埋まっていたため、草タイルのRaycast結果Y=0.5へ合わせた　修正後のGameビューで薪全体が地上に見えることを確認した |
+| 実シーン・入力 | RootのSaveServiceを検証専用一時ファイルへ差し替え、実CampStageで新モデル・URP材質・実地表への接地・2mの接近判定を確認　Jで休憩先メニュー表示、Esc取消、操作復帰、時刻不変と朝の停止維持が合格 |
+| プレビュー後始末 | Camera.targetTextureを外す前にRenderTextureを解放した初回の補助撮影エラーを修正し、再撮影は成功　プレビューScene・Texture・Cameraの後始末を行った |
+| 証拠 | Artifacts/CampfireにBlender画像・Unityの2方向・実ゲーム・メニュー画像と検証結果を保存した　SourceAssets/Campfireの取込・撮影・Play確認スクリプトで再実行可能 |
+| 最終状態 | Play検証後は一時セーブとDI差し替えを後始末し、入力設定を通常へ戻してEdit Modeで終了　普段のセーブへ検証を書き込んでいない　既存のTradeFont・CampHouse材質・再挑戦関連の差分は保持し、stage・commit・pushなし |
+| 限界 | 実機ビルド・他の描画品質設定・全時間帯の見た目・FPS計測は未実施　確認したのはモデル・既存の焚火操作との接続であり、炎の演出は対象外 |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Artifacts/Campfire/Campfire_InGame.png | d222e2fac5a39409ea84e6a0a9c4f0587a1745e3834eaaf8836e0286b3b88249 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/Campfire_Interact.png | e16ed026b21ef8ca2b5b56a52cccdab10f5e9b78c59dc5b4213d2418c561fefd | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/Campfire_Preview.png | 26288a52b90c148352ab38aebd0b8efc90836bb890da0388386e582822529d83 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/Campfire_Unity_0.png | 24be4427fe3871977526e6254cd2bff4c08603b55eab302fc8b1cc0cb7a6f0a0 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/Campfire_Unity_1.png | 6764ccac8bc5367f0240ae4072cc53244836df1a094c3a94952549e3d3e46687 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/UnityImportValidation.txt | 22b9fbb7772274ab2a70d508eacbe293e0b54d3e2bd9b94504bb8585a73f5fea | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Artifacts/Campfire/mesh_validation.json | 492cb370b764c1b1c888e70afb37875673daac78d0179f0e2a70fb24248f3c04 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire.meta | c050bbc11767fa0a316e373dbaa6295adabce648e75f43dc4b0cd5ecb2098d47 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/CampfireWood.fbx | f9a4a86f84f6312382156924ac65a8f749af910110ef34fa456f6d40b51ba251 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/CampfireWood.fbx.meta | 1ffc2d35926b1c8376fdd7e99883efec91cd884fdee20ea7fa98f4b491e26341 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/CampfireWood.prefab | 2cbb80a9fe3af5c2c89706ba49a43b8b6e7b2536738a9833c08f3b02d118c92a | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/CampfireWood.prefab.meta | b94320880bd342d0106f18a211fd0248404579aa2b61e5f6e0c029c45aa49071 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Materials.meta | cd3e80fa626f4a1d98149df6cf90d5a58a7e7e3bef84fc6a227a7853e4873333 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Materials/Campfire_Wood.mat | ebd6b00dd808d7d8a3ad4287295c9c999e0a44ec18a46b6cd7905f7402e98e63 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Materials/Campfire_Wood.mat.meta | 8cbed45fa7327a2816fbed3efeeedff3c7f9bb485c12d45f1b222d70a32f7a30 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Textures.meta | f22aba477601582c0eb51cacc42ba12ff0f13eb33b202f80197e05143f98e6d9 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Textures/CampfireWood.png | d2f946aa89640b5d731e2d84453dfd4d79f8c200f4d8f816c5a90acc699113ae | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Graphics/3DModel/Campfire/Textures/CampfireWood.png.meta | 0ca8380493416b346e8e5620ca6846185a48e9bb27b17b87b26eedfe65a55eeb | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| Assets/_Project/Prefab/Campfire.prefab | 791a0315eaa5cb99042f700889dc6d3daa2586721f20aaabc2e1ded41e668c24 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| SourceAssets/Campfire/Campfire.blend | fd796ad141da21ed18097f253f7da41af98baf10c3d9bf4ed0b9399868de72f1 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| SourceAssets/Campfire/CheckCampfire.cs | 7afb032266c4b1f0fc3dcecfc50860b14ad36dce6aa3d8726ba732ef6db3f833 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| SourceAssets/Campfire/ImportCampfire.cs | 7c30fb65e0053dc6b15020b8bfb4972b7f689676853e163d6f1180ad53c003fa | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+| SourceAssets/Campfire/build_campfire.py | bd01366a5902fb1a8b82b50c6b7d94e1d6ac971c45d4015c6c37815a2bb7c112 | 2026-12-04 JST | 薪モデル・元データ・取込設定・画面と検証結果 | 改修済 |
+
+対象23ファイルの集合SHA-256: `f71182b26be17bf80bf1a9e9dcea09e908ead80c7f4d069af7d6e4f6a3867e63`
+
+#### 9-2ae. 2〜4週目のノルマ発表と金額・指定魚の条件判定（QUOTA-08）
+
+【依頼・判断】2026-12-08 JST、「2週目以降のノルマも表示したい」との依頼から、既存の2週目10万円を接続した　追加回答により3週目は魚100匹、4週目は後日追加するEnemyFishを指定する構成を採用した　4週目は提示した1匹を仮数とし、魚本体と参照の設定は今回の対象外・追加待ちとする
+
+【実装】Rootの配列へ2〜4週目を登録し、3・4週目のQuotaDataを追加した　QuotaServiceは目標の種類に応じて釣果・売上・指定魚のItemIdを判定する　ExchangePointServiceは保存まで成功した売却の売上を一度だけ通知し、QuotaPresenterは判定前の発行中だけ購読して反映する　購入しても累計売上は減らさず、前週の売上は新しい発行時にリセットする　既存の期限会話・J確認・再挑戦・保存形式は維持した
+
+【未確定・限界】SO_Week4_QuotaのFishDefinitionは未設定で、EnemyFish本体が追加されるまで4週目を達成できない　後日この参照へ魚の定義を割り当てる　別の魚で代わりに達成させない　5週目以降の設定と全週達成後の終了演出は未確定
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| 変更前 | 既存QuotaDeadlineChecks.Runは合格　追加したRunWeeklyは「金額ノルマに魚の匹数を加算した」で不合格となり既存問題を再現した |
+| コンパイル | Unity 6000.6.0f1で合格　recompile_statusはcompleted・failed=false・errorsなし |
+| 週別条件 | QuotaDeadlineChecks.RunWeeklyが合格　1〜4週の発行、結果確認前の進捗保持、週ごとのリセット、売上10万円、購入・失敗・判定後の除外、魚100匹、指定魚の未設定・不一致・一致、金額目標中の購読解除を確認した |
+| 回帰 | QuotaDeadlineChecks.Run、TutorialRetryChecks.Runが合格　期限朝7時の境界、週変更時の保持、再挑戦後の本編再発行を含む |
+| Play | SourceAssets/Quota/CheckWeeklyQuotas.csを実CampStage・実Root DIで実行して合格　一時セーブの一致を確認し、練習→1→2→3→4週の期限会話と実J入力、中央→右上、売却APIからの金額進捗を確認した　釣りミニゲーム・販売UIの操作は公開APIで代替した |
+| 画面 | 1920×1080の実ゲーム画面4枚で2週目の中央・右上、3・4週目の中央を確認した　EnemyFishの文字欠け・進捗欄との重なりは認めない　試験では移動通知を省略したため初回移動ガイドが残る |
+| 一時的な失敗 | Unity再読み込み直後のsocket切断と5秒要求タイムアウトが発生し、待機後の実行で再現テスト結果を取得した　再挑戦回帰の初回は一時ファイルのFile.Replaceが失敗したが、Play後の再実行は合格した　SaveServiceの実装は今回変更していない |
+| Console・作業境界 | 初期cursor=19、既存のCLI互換エラー1件を確認した　タイムアウト・一時保存失敗後のcursor=113以降は新規errorなし、最終cursor=171・compilationFailed=false・Console error=0　既存TradeFont.assetと.ideaの差分を保持し、実セーブ・シーン・依存・Git設定は変更しない　Play停止と一時保存先の片付けを確認した |
+| 未実施 | EnemyFish実物による釣果、実機ビルド、全期間の難易度調整、独立担当者レビューは未実施 |
+
+対象集合は20ファイル、SHA-256は `c3fae1c20551af12b3bad3d8ac5dbdfb8b0a7720dc8801f343979f5a035639e9`　ハッシュは生バイトから取得し、序数順manifestで集合を計算した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Artifacts/WeeklyQuota/PlayValidation.txt | e4954dc31e8dbcecdcd8e8e7b4265d8bf6a862f165453a8e0c84d60b936dfcac | 2026-12-08 23:14:35 JST | 実CampStageのPlay確認証拠 | 改修済 |
+| Artifacts/WeeklyQuota/Week2_Center.png | 1ed448dc91e9acca6c31cafa568c5058723fe662b639d92858a10eeccc144127 | 2026-12-08 23:14:35 JST | 実CampStageのPlay確認証拠 | 改修済 |
+| Artifacts/WeeklyQuota/Week2_Compact.png | ac155b76be8108f4757cc495cc8771b98192cb5231179c19d5ad55a5c61cff45 | 2026-12-08 23:14:35 JST | 実CampStageのPlay確認証拠 | 改修済 |
+| Artifacts/WeeklyQuota/Week3_Center.png | 29d1d93f85366bcbc504813319d542681a57b99c936474a154b241a155766da0 | 2026-12-08 23:14:35 JST | 実CampStageのPlay確認証拠 | 改修済 |
+| Artifacts/WeeklyQuota/Week4_Center.png | 11ed352f1d8324d4f655bb004c8f7bbe6de4a4535f238d1a04312d5de75a5ad8 | 2026-12-08 23:14:35 JST | 実CampStageのPlay確認証拠 | 改修済 |
+| Assets/_Project/Prefab/GameLifetimeScope.prefab | c0503c2ad2ce017c16c7dfd2ccd37f5d7cfe123271a5ef89e50d072e8c77336b | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week2_Quota.asset | 9b9c11b3f4ae554ca6bc24d30cb208de5659ccd4162b457d0d4038f572890574 | 2026-12-08 23:14:35 JST | 既存設定・登録・保存成功の契約を確認 | 分析済 |
+| Assets/_Project/SO/Quota/SO_Week3_Quota.asset | d57f95caddf5c921fff0f812dc2272cbf581acf7729492f4e1bbbf9a63d15964 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week3_Quota.asset.meta | 808d1b90dd475a45b0d9b6aee831d49a97dbfc12d90809db56855bef82aed9b1 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week4_Quota.asset | e5a3cbcbf947dbb22b023a0aafa68d5ab06c5336213dbd0905121f8db6025c63 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week4_Quota.asset.meta | 03f401879fd1fcfe8677249826a0931097064188bfd93778030235d6fae3fc42 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/Data/Quota/QuotaData.cs | c4b5c45f518f57f98807ac52a9a25af802f1e3b57ad27fcf1838b3061bf21ba1 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs | f71c7beff5beae58a1615e77c635d01b58a4cc75517a10dc42a1f576edaeb625 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/Editor/TutorialRetryChecks.cs | 871519fe40161c34470f2a0c8eabda797dcbf690d8de77172899c9e5a3cf024b | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/ExchangePoint/ExchangePointService.cs | d85d7d918bf9014e5b68d078acb708f99ad3133eb77c995dd44ec26d27b15a82 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/Inventory/Inventory.cs | 922e66b44784eca6d53b5aa8bfed95d287def5af2283bcd5c00ac2741fa2b8fa | 2026-12-08 23:14:35 JST | 既存設定・登録・保存成功の契約を確認 | 分析済 |
+| Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs | 60be56de50429f221bb63e92c1246dcc1ebdad93d0fb473486dde56a95f75a11 | 2026-12-08 23:14:35 JST | 既存設定・登録・保存成功の契約を確認 | 分析済 |
+| Assets/_Project/Scripts/Quota/QuotaPresenter.cs | c71d6a5a07000e23c29e70c6b8a3c4b5b401d279f55f74a512a08992100cdc2f | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| Assets/_Project/Scripts/Quota/QuotaService.cs | 5ca14e6a93e9dcf98b41d0d9950a2cbbd8f06702446d03d18fca9c62fac391d3 | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+| SourceAssets/Quota/CheckWeeklyQuotas.cs | e68d7d012b0ff3c402127155367e5d02857ac49a2b047712724c122ead37a5da | 2026-12-08 23:14:35 JST | 週別ノルマと条件判定の実装・検証 | 改修済 |
+
+#### 9-2af. EnemyFishの仮SO・生成画像・夜釣りと4週目の接続（QUOTA-09）
+
+【依頼・採用】2026-12-09 JST、「EnemyFishのSOを追加して　仮でEnemyFishを用意して画像もSOに入れておいて」という依頼に対応した　4週目の目標は引き続き1匹とし、後日待ちだった魚の定義と参照を今回接続した　価格・難易度・見た目は暫定である
+
+【作成】内蔵image_gen.imagegenで赤い目・鋭い牙・青黒い体の透過ドット画像を生成した　元PNG1448×1086を画像編集せずプロジェクトへコピーし、Sprite/Single・Point・Clamp・MipMapなし・無圧縮・最大256で取り込んだ　生成方法と最終プロンプトは画像と同じ場所のEnemyFish.Source.txtへ保存した
+
+【登録】未使用のItemId 1013でSO_Fish_1013_EnemyFishを作成し、名前・説明・画像・異形魚フラグを設定した　1010の回転設定を共用し、ゲージ設定はSO_Gauge_Fish_1013へ複製した　既存ItemCatalogとFishingSpotsの全25候補へ1回ずつ登録し、SO_Week4_QuotaのFishDefinitionへ割り当てた　夜だけ異形魚を抽選する既存仕様を利用し、製品C#・保存形式・シーンは変更していない
+
+【差分の補足】FishingSpotsのUnity保存により、もともとコードの初期値で使われていた_turnSpeed=240も25か所に明示保存された　値と動作は同じである　前回のSourceAssets/Quota/CheckWeeklyQuotas.csはEnemyFish未設定を前提にしていたため、新しいSO参照の検証へ更新した　前回のArtifacts/WeeklyQuotaは残し、新しい証拠はArtifacts/EnemyFishへ保存する
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| Edit・参照 | CheckEnemyFish.RunEditが合格　魚のID・名前・異形魚、画像Sprite、カタログ重複なし、4週目の対象と必要数1、釣り場25か所の重複なし、生成PNGの透明背景と不透明な本体を確認した |
+| ミニゲーム・ノルマ回帰 | FishingMiniGameChecks.RunとQuotaDeadlineChecks.RunWeeklyが合格　EnemyFishを含む全魚の回転・ゲージ設定を解決できる　後付けの検証でありテスト先行とは扱わない |
+| CampStageのPlay | 一時セーブへDIで隔離し、CheckWeeklyQuotas.Runで練習→1→2→3→4週の期限会話と実J入力、目標の中央→右上、4週目のEnemyFish参照と通常魚の除外を確認し合格した |
+| FishingStageのPlay | CheckEnemyFish.RunPlayが合格　実Addressablesシーンを読み込み、昼の異形魚除外、夜のEnemyFish抽選、実ミニゲーム設定解決、成功結果からの魚の追加とノルマ1加算、釣果画像・名前・説明、Fで開いた魚タブのアイコン、4週目の期限達成とJ確認を確認した　投げ入れとミニゲーム操作は成功通知からの経路で代替した |
+| 画像・UI | 1920×1080の釣果表示・所持品一覧・4週目達成画面を保存し、生成画像の透過、欠けない全身と名前・説明、ノルマ1/1を目視確認した　移動ガイドを含む前段の確認画像も保存した |
+| 検証補助の修正 | 最初の検証スクリプトは同名QuotaPresenterの曖昧参照でコンパイル不合格となり、完全修飾して修正した　次のPlayでは、既存InventoryUIに未接続の詳細欄を前提にした検証がNullReferenceで不合格となり、実際に使う魚タブのアイコンへ検証を修正して新しい一時セーブで再実行した　製品のInventoryUIは変更していない　最終run_scriptはdiagnosticsなし |
+| 既存の一時保存エラー | 再実行時のCampStage起動で、会話履歴の一時セーブに既存SaveServiceのFile.Replace失敗が発生した　最終Console errorは2件で、compilationFailed=false、cursor=201　魚の保存・画像・期限達成の確認は通過したが、この会話履歴保存の原因調査と修正は今回未実施である　実セーブには触れていない |
+| 後片付け・範囲 | Play停止、一時セーブの削除、CampStageへ復帰してisDirty=falseを確認した　入力設定・乱数状態・独自の時間停止を解放し、前回からの未コミット差分とTradeFont・.ideaを保持した　コミット・push・依存更新は行っていない |
+| 未確認 | 実機ビルド、投げ入れからの一連のミニゲーム操作、価格・難易度の全期間調整、独立担当者レビューは未実施　EnemyFishの専用3Dモデル・攻撃AIは追加していない |
+
+対象集合は31ファイル、SHA-256は `a5b4567dae9924c56e378d90514250320a8962b5df5b59dc31cb58cd71a03a06`　生バイトのハッシュを序数順manifestで集計した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Artifacts/EnemyFish/CaughtEnemyFish.png | b266fdc72cf94e03b29924181f8923187bc97d3964bb4958126da6addd8ba387 | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/EditValidation.txt | 0e22430fdd0774ba0478d30b46ff7fba1abd208fd39e3008ab4e30b191831a09 | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/InventoryEnemyFish.png | a1f762ee213e4a638912cfd40bd19b85a4c731c49a0fbcc16b6826487b8e15ed | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/PlayValidation.txt | 514f5baaf6dc9ec1b099e5b09f0497fca78bc5ba00a0e8ea9f65c763ef3a863d | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/Week4_Result.png | ce9491b215a11576e93ea7aa16991cc7147d3be14ea8ab57fa43861280704be1 | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/WeeklyQuota/PlayValidation.txt | 31d2d2608824f5d151d67682acbe85053fa7ec1d3b2b81b98778e3e3835953b2 | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/WeeklyQuota/Week2_Center.png | ee4f42646c2c18818653f0ddcbf58338f31c77afd7745f4cf1d0e348b067217f | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/WeeklyQuota/Week2_Compact.png | b980461ef358cfa26e18a475d95076770fb3a4ff3ad87f1955dc0b09a2d4ff5b | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/WeeklyQuota/Week3_Center.png | 725565cccd488aeec186a99966fc327509ca9b30e30067bd53de04d802d6250c | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Artifacts/EnemyFish/WeeklyQuota/Week4_Center.png | 5d8a6a0d9b66af47e96dcea54f92945e2f2165b60dafadf3538b4ebbbfd804c0 | 2026-12-09 02:22:37 JST | EnemyFishの実データ・Play確認証拠 | 改修済 |
+| Assets/_Project/Graphics/G_Fish/G_FishStrange/EnemyFish.Source.txt | ec3fecd2b2da12c7079e622e3ae562eae8c08ac1c6c89352c47b942115d05641 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/Graphics/G_Fish/G_FishStrange/EnemyFish.Source.txt.meta | 37968cb37af60332d94aa3ee90c1bf0f64dc4182f10854ee544931140c4491cf | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/Graphics/G_Fish/G_FishStrange/EnemyFish.png | 08a1d366f7e083f69d88ea60cf93e777a12623af43089b7dc41b59279e499c5a | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/Graphics/G_Fish/G_FishStrange/EnemyFish.png.meta | 4884d03c59dc95a45d2f7b55af43ee81484bdc116d6b080db37e57dbb89f63b9 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/Prefab/Fishing/FishingSpots.prefab | 0da06b0edb65a7a878a695b8dcd13f65f62aca7e51541e9a8e2c8ca9c442682a | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1010.asset | 0fc089ca12e0933ba574fc81907eadcea4865a168ad57966c8544143853715b7 | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1013_EnemyFish.asset | faf4684adbf1b2d4f9ed21a37f0d2096c4c7d87c39d575b8b3f81d9ed212560b | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1013_EnemyFish.asset.meta | 7275e7eb3d0f8bd886f7072bcb1f20b53bfe5e44651a59f1cf868822c8ecaf84 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/Item/ItemCatalog.asset | d8d9d92c2727148ca836011cc8c22634414cf2da0452a0105033fe21eb4f10e4 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/MiniGame/Gauge/SO_Gauge_Fish_1010.asset | ceef22e875b9526f2c8c54aa65f6e29f7ccfd3d9edbfce25db1618354c718b74 | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/SO/MiniGame/Gauge/SO_Gauge_Fish_1013.asset | 11513965a1c130809bac14d6579554b729fdb3ec92a6392784a6e1edce150f90 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/MiniGame/Gauge/SO_Gauge_Fish_1013.asset.meta | 337073948e4002f8e5fa31ca34d94c17fdcf856932380d726dbe33e55f4dc966 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/SO/Quota/SO_Week4_Quota.asset | 6016b289eb52a0c10a4627c32e09179aecf2aaa2d6e8f7d54e0401e7532b7e08 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| Assets/_Project/Scripts/Data/Item/Fish/FishDefinition.cs | f2c64609d4489b6599171cc0fea4f79c5a9de46dc410e0351c6ceb26850ad41e | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs | e2fd5fcb1a23c17ccc53346aafb51abbe89f2f74e810e18dbcea8c189bcb328f | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/Scripts/Inventory/InventoryView.cs | 8f72c9c64a03ecad1aa81583902229cad35daa4b51c039da007527c0eba6c863 | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/Scripts/MiniGame/MiniGameResultPresenter.cs | 35becccf9e65987c5ca805c27de55873355e6721dd94edbdc22cf336fda252a5 | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| Assets/_Project/Scripts/Quota/QuotaService.cs | 5ca14e6a93e9dcf98b41d0d9950a2cbbd8f06702446d03d18fca9c62fac391d3 | 2026-12-09 02:22:37 JST | 既存の魚定義・抽選・獲得・表示契約を確認 | 分析済 |
+| SourceAssets/EnemyFish/BuildEnemyFish.cs | 07c359d55e67be03f5cb500ae4939837a94b27224b3d6dc34239fabe69e03332 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| SourceAssets/EnemyFish/CheckEnemyFish.cs | a16194537ceea3b9f3be5bf3df14a65338dbd5608d9bc48e10e136f7793942e3 | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+| SourceAssets/Quota/CheckWeeklyQuotas.cs | 54b4a8eee12679b62bbeda2ae486d153ea375e6712661bfbea164e46fb83dace | 2026-12-09 02:22:37 JST | 仮EnemyFish・画像・登録と4週目の接続 | 改修済 |
+
+#### 9-2ag. 会話履歴保存時の一時的なファイル置換失敗への対応（SAVE-02）
+
+【依頼】2026-12-09 JST、EnemyFishの確認中に発生した会話表示履歴の保存エラーについて、内容の説明と修正を求められた　9-2afで未修正としていたSaveServiceの置き換え失敗を今回の対象とする
+
+【調査・再現】従来のWriteSaveDataはGameDataを作業ファイルへ書き、File.Replaceを1回だけ実行していた　20msで解放する読み取りロックを与えるとMarkDialogueShownがfalseとなり、会話履歴を保存できず、元の所持金は保持された　再現時の共有違反はHResult=0x80070020・code=32だった　ロックを明示しない高速なFile.Replaceでも、以前と同じcode=1175が200回中10回発生した　実際にどのプロセスが拒否を起こしたかまでは特定していない
+
+【参照】[Microsoft ReplaceFileのエラー契約](https://learn.microsoft.com/en-us/windows/desktop/api/winbase/nf-winbase-replacefilea)では、1175は両ファイルの名前が保持される削除拒否である一方、1176・1177では置換途中でファイル名や存在状態が変わる場合があると説明されている　この区別に従い再試行と作業ファイルの清掃範囲を分けた
+
+【修正】共有違反32・ロック違反33・置換元削除拒否1175だけを最大4回、間隔10msで再試行する　明示的な待機の合計は30msまでで、ファイルIOやOSスケジュールの時間は別である　元のセーブを先に削除する方式へは変更しない　作業ファイル名を保存ごとのGUID付きにし、自分が作ったファイルだけを正常終了・通常失敗後に清掃する　1176・1177の途中失敗は再試行せず、復旧に使える作業ファイルを残して失敗を報告する　GameData形式・戻り値・会話の履歴保存タイミングは維持した
+
+【検証の更新】新規SaveServiceChecksで短時間ロックの回復・通常失敗時の保持を追加した　既存UpgradeChecksは固定の「保存先.tmp」という内部名をディレクトリで塞ぐ前提だったため、新しい作業ファイル名では保存失敗にならなかった　テスト条件をセーブ本体の継続読み取りロックへ置き換え、強化・残高・材料・完成品・元ファイルを保持する既存assertを維持した
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| 修正前 | ProbeSaveReplacement.Runで共有違反・履歴未保存・1175を実測した　SaveServiceChecks.RunTransientLockは「短時間の読み取りで会話履歴の保存に失敗した」で不合格となり問題を固定した |
+| コンパイル | Unity 6000.6.0f1のrecompile_statusはcompleted・failed=false・errorsなし　検証補助のrun_scriptも最終diagnosticsなし |
+| 保存単体 | SaveServiceChecks.Runが合格　20msの読み取りロック後の回復、300回連続保存、履歴の再読込と重複防止、既存の所持金・魚・強化・音量・履歴の保持、解放しないロックでのfalseと元ファイル保持、売却拒否と解放後の再保存、読み取り専用・破損JSONの保護、作業ファイル清掃を確認した |
+| 関連回帰 | DialogueValidation.Run、EconomyChecks.Run、UpgradeChecks.Run、TutorialRetryChecks.Run、TutorialRetryChecks.RunAsyncがすべて合格　会話スキップ、売買・調合・強化と保存失敗時の原子性、再挑戦時の復元、シーン読み込み失敗と再試行を確認した |
+| Play | 一時セーブへ隔離した実CampStageでCheckSaveHistoryInPlay.Runが合格　実際の起動会話が履歴へ記録され、50件の追記とファイル再読込後も所持金・魚・強化・既定音量設定を保持し、CampStage再読み込み後は同じ会話をSkippedと判定することを確認した |
+| Console | 開始cursor=202　再現・継続ロック・読み取り専用・破損JSONの試験では失敗ログを意図的に発生させた　回帰終了後のcursor=438から実Play確認の終了cursor=441まではerrorなし、compilationFailed=false、最終Console error=0　Consoleは削除していない |
+| 一時的な検証失敗 | 最初のテスト呼び出しは再コンパイル中で型を解決できず、完了後に再実行した　長い検証のeval要求が既定5秒でタイムアウトしたため処理終了を確認し、長い待機を指定できる同一Editorのrun_scriptで結果を取得した　UpgradeChecksの内部作業名に依存した前提を上記のとおり更新後、全回帰が合格した |
+| 後片付け・作業境界 | Play停止と検証用セーブの削除、CampStageのisDirty=falseを確認した　実プレイヤーの保存先へ書き込まず、前回のノルマ・EnemyFish・TradeFont・.ideaの差分を保持した　依存更新・コミット・pushは行わない |
+| 未確認 | 外部の拒否元プロセスの特定、1176・1177の実OSエラー注入、Windows以外の実機、ビルドと独立担当者レビューは未実施　永続的なアクセス拒否を保存成功にするものではない |
+
+対象集合は18ファイル、SHA-256は `6b2a02bc6fed601ee671a3ef9085ac8a9bb8d397ca1e5a65e08ee82f45770bb7`　生バイトのハッシュを序数順manifestで集計した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Artifacts/SaveReplacement/PlayValidation.txt | bd2ffa044724399eb33249f39748d85c8b7c5e6def1240c9878fddcdad3509fe | 2026-12-09 02:37:14 JST | 修正前の再現・修正後の回帰またはPlay確認証拠 | 改修済 |
+| Artifacts/SaveReplacement/Probe/Probe.txt | 8cfdf3ac2e756ed54129828037429d544e58340dfdcf25da84824b380ceab63e | 2026-12-09 02:37:14 JST | 修正前の再現・修正後の回帰またはPlay確認証拠 | 改修済 |
+| Artifacts/SaveReplacement/UnitValidation.txt | 192663028362423b9f42d79087c440117b523af88e756ca4681b8fe74188b731 | 2026-12-09 02:37:14 JST | 修正前の再現・修正後の回帰またはPlay確認証拠 | 改修済 |
+| Assets/_Project/Scripts/Controller/TutorialRetryController.cs | c3b8c275dfad38d523aaddb1879f6d322b49d3d9fa5b07e29b69d0f74890ad7b | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Dialogue/GameplayDialogueController.cs | e93dd82a86585374219297f603b220f337cc5f925c683314bd960dd645388319 | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Editor/DialogueValidation.cs | 07cdf5522b537f9e2f31305e2c6cb0264752c317c3ca13b2e944355d25e46e88 | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Editor/EconomyChecks.cs | 509a99dd4e023e7f8eb0a9995454d79cb86831463ba253f9d0ca277c99edd8ea | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Editor/SaveServiceChecks.cs | 43360a06d031fbc28e1667e7936be6279ff228f23e4feeff463fb3aa036ecad9 | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| Assets/_Project/Scripts/Editor/SaveServiceChecks.cs.meta | 8ccb9033ea7dd137ec671c85c5f5d90510644a0fdd8ce1321cbc817acaac65f1 | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| Assets/_Project/Scripts/Editor/TutorialRetryChecks.cs | 871519fe40161c34470f2a0c8eabda797dcbf690d8de77172899c9e5a3cf024b | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Editor/UpgradeChecks.cs | 51b8bf27c222e27827b3be752870fbfa3a45105e588487c22a4d37739faca793 | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs | 1c85093685ec3e531628b94451b1a9c5534bda67227b5fe1c2ba88e3039ccd0c | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/Inventory/Inventory.cs | 922e66b44784eca6d53b5aa8bfed95d287def5af2283bcd5c00ac2741fa2b8fa | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/SaveSettings/GameData.cs | 60264f42d8baa07289f2d02ff1b174cdb977e9a1d69f688e48d84c8518813d81 | 2026-12-09 02:37:14 JST | 会話履歴・所持データ・再挑戦の保存契約を照合 | 分析済 |
+| Assets/_Project/Scripts/SaveSettings/SaveService.cs | b7de4697b91238d1ad0d3f155eff3fe9b899b03627acba92809e2982e63c3a7a | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| SourceAssets/Save/CheckSaveHistoryInPlay.cs | fac0c8e5b298b0225793d3fa09e31319aeb7fd4a7225ff4ccf73d4a599512d7a | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| SourceAssets/Save/CheckSaveService.cs | 502c6be11de06e5f00d8c4331d7035650b559616372b54466e24f2f2335a4875 | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+| SourceAssets/Save/ProbeSaveReplacement.cs | 368e008d8667fe9c018f921174e67bf84712210b27ee3f7ef6e659887bf3ac68 | 2026-12-09 02:37:14 JST | 保存再試行とデータ保持・失敗経路の検証 | 改修済 |
+#### 9-2ah. 潮路の釣りの見た目をB案「月下の潮見」へ刷新
+
+【出所】2026-12-03 JST、本チャットで3案のうちB案（ドット絵＋なめらかな光のHD-2D寄り）の採用と、仕組みを変えない条件をユーザーが明示した
+【範囲】RouteRound・RouteMiniGameController・RouteMiniGameSettingsのコードと経路・障害物の配置は変更していない
+SO_TidalRouteの7スプライト参照だけを新規の `Assets/_Project/Graphics/G_MiniGame/Moonlit/` へ切り替え、旧素材は削除・上書きしていない　Typefaceは現行のまま
+【実装】素材は270×172ドットの海図と各スプライトを1倍で描き、Point・非圧縮で取り込み、表示は4倍にそろえた
+Viewは海図1080×688、各sizeDeltaを4の倍数へ変更し、題字・波紋・ウキと月と魚の光・ミス時の揺れ・わかめの揺れ・残り3割からの水底の目を追加した
+光と波紋のテクスチャはView内で生成し、OnDestroyで解放する　Canvasの `pixelPerfect` を有効にした
+【前提の限界】作業前のRouteMiniGameView.csは未追跡ファイルで、Gitに変更前の版がない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | Unity 6000.6.0f1、Unity CLI 1.0.1のPipeline接続でrecompile合格　エラー0 |
+| 素材の取込 | SOの7参照が新規素材を指し、各寸法とFilterMode Pointを確認　IsPlayable合格 |
+| 既存回帰 | FishingMiniGameChecks.Run合格 |
+| 画面 | 空の未保存シーンのPlay Modeで実Viewを開き、1920×1080で開始直後・中盤・残り1秒をcaptureして目視確認　題字・手数・時間・水底の目の表示を調整後に再確認 |
+| Console | Play中のerrorはCLIの旧コマンド名照会のみで、ミニゲーム由来のerrorは0件 |
+| 未確認 | 実際の釣り場からの起動、キー入力での通し操作、逃走時の魚の移動、1920×1080以外の解像度、ドット用フォントへの変更 |
+
+確認日時: 2026-12-03 15:33:38 JST
+対象集合: 17ファイル、SHA-256 `7265b1e91eb9503b822722c59a79a3f436f6cec18a91cbd5b70f49990193127e`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit.meta` | 2702337819a36185a5c83cb56241524d9f80d9982cadf5f0f1783fbbf177c5d7 | 2026-12-03 15:33:38 JST | 新規フォルダのGUID | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteArrow.png` | 1e5b3f2f708f222426bd8a55001db126a821b924c8d0b86c790cab22a918a073 | 2026-12-03 15:33:38 JST | B案の矢印16×16 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteArrow.png.meta` | 67689d6eb7e78a2936362943a9c0a1a435643a7f6ccc63ab7a2e4614a4c040b8 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteBoot.png` | 8a0a31a483130af4bb0e7efbfc65592f9bd3316870d8514310a087f81f266084 | 2026-12-03 15:33:38 JST | B案の長靴23×23 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteBoot.png.meta` | fae5fe0e336baf38525271cdb61d0b051ea2bc24bca6f520799e38e81a29bb92 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png` | b1b0d66ccaa1262345bbf68d7bdb1007aa494db33243f2e0349ebb849622da9e | 2026-12-03 15:33:38 JST | B案の海図270×172 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png.meta` | 931eb40735a9873891509407812f22ea25e106a386d353b2f55c7a542fcb4b06 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteFocus.png` | 14ff751237d2b1d923d4f7ccdf30bb5aeb57551332c84f011f107e46dfb21ff9 | 2026-12-03 15:33:38 JST | B案の角飾りカーソル48×28 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteFocus.png.meta` | bfbd68e362db8554c850d179ee6380ce115fe1b331846c891e4c3838bc6bbf23 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteHook.png` | 204edaa1ccd60623705cc1d8c87e9058c522623bb8d8e8a8e2748cb5ded6b06d | 2026-12-03 15:33:38 JST | B案のウキ22×22 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteHook.png.meta` | 4ad634a89f1d3d13b5d41a05706f9d43aa7fadbf29196d8f6cdfecf23226d1c3 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteKelp.png` | 3fb12934aa0023400a8852faba4a428d3f7e3ea0e74bd4e782ed777070c21ed4 | 2026-12-03 15:33:38 JST | B案のわかめ25×25 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteKelp.png.meta` | e21107a21f231f768f42221363c6a9b4052d73dbf485c357fccba5de9bdb0e73 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteMoon.png` | a1f9c182b6bdf765e2f16f24c93c768983ea921529781a7474ea3884588298a5 | 2026-12-03 15:33:38 JST | B案の月15×15 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteMoon.png.meta` | 710e6d9358d23e98710ab3ffc8e3b43d4f59d96d22f8d730c4fa1eadfbdd7900 | 2026-12-03 15:33:38 JST | Point・非圧縮のSprite設定 | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | 3a373833cfb2f536c8184c74629c16b1d325a29c84c201e7fbad118851e53e21 | 2026-12-03 15:33:38 JST | 7スプライトの参照先だけを変更 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | ed2763b49f0b6a4140d00d8f1785818687ca2aea9d8577e5b32c8eaeb6578c3e | 2026-12-03 15:33:38 JST | 色・寸法・演出のみ変更、公開APIは維持 | 改修済 |
+
+#### 9-2ai. 波紋合わせの見た目を釣り場の水面へ刷新
+
+【出所】2026-12-03 JST、本チャットで円形のミニゲームを釣りに関連したデザインにする依頼を受け、9-2ahと同じ月下の潮見の画風で作った
+【範囲】RippleMiniGameController・RippleMiniGameSettings・SO_Ripple、判定半径・時間・入力は変更していない　View の公開API（Open・Draw・Feedback・Radius）も維持した
+【実装】上から見た水面、帯の内側を回る魚影、金の縁と飾り、アタリの帯、赤白のウキ、操作説明の羊皮紙と決定キーの札を、Viewが実行時に4倍表示のドット絵として生成する
+大当たりの範囲は境目を付けて明るい金で示し、寄ってくる波紋だけは滑らかな光の輪として描き、表示と判定半径を一致させた
+説明文は「赤い輪」から「波紋が金の帯に重なったら J」へ変更した　生成した素材はViewのOnDestroyで解放する
+【前提の限界】作業前のRippleMiniGameView.csは未追跡ファイルで、Gitに変更前の版がない
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | Unity 6000.6.0f1、Unity CLI 1.0.1のPipeline接続でrecompile合格　エラー0 |
+| 既存回帰 | FishingMiniGameChecks.Run合格 |
+| 画面 | 空の未保存シーンのPlay Modeで実Viewを開き、半径0.9・0.86・0.71とGreatのしぶきを1920×1080でcaptureして目視確認　帯の明度差、魚影、札の幅を調整後に再確認 |
+| Console | ミニゲーム由来のerrorは0件　CLIの要求がメインスレッドで4秒を超えた記録が1件あり、ゲームの処理とは別 |
+| 未確認 | 実際の釣り場からの起動、Jキーでの通し操作、1920×1080以外の解像度 |
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | ab79ef644c2195036465d54449c8646973814ed4470ed8ddbb9170f528ea8dba | 2026-12-03 15:40:09 JST | 見た目と素材生成のみ変更、公開APIと判定は維持 | 改修済 |
+
+#### 9-2aj. 潮路の釣りの背景を外す
+
+【出所】2026-12-03 JST、本チャットで矢印キーのミニゲームの背景は不要かもしれないという指摘を受けた
+【変更】海図の金枠の外側（夜空・星・月の後光）を透明にし、Viewの画面全体を暗くする「夜の幕」を削除した　盤面・金枠・題字の飾り線・下欄の羊皮紙・月時計・水底の目は残す
+9-2ahのRouteChart.pngとRouteMiniGameView.csのハッシュは変更前の固定記録として保持する　他の6素材は再生成後もハッシュが一致した
+【検証】recompileでエラー0　空のシーンに単色の背景を置いたPlay Modeで実Viewを開き、1920×1080で盤面の外側から背後が見えること、題字と残り時間が読めることを目視確認した　ミニゲーム由来のConsoleのerrorは0件
+【未確認】実際の釣り場の明るい場面・暗い場面での題字と残り時間の読みやすさ
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png` | 8d12eda54a1e334da710ce4e1bb4baf12b54358a85b220d5ab33ced53c967283 | 2026-12-03 17:00:21 JST | 金枠の外側を透明化 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | 3c96a5d89b460532d1146dd40d823376e92a99d2f4a34e7f98a037abe099d286 | 2026-12-03 17:00:21 JST | 夜の幕を削除、公開APIは維持 | 改修済 |
+
+#### 9-2ak. 潮路の時間帯別の盤面と、波紋合わせの難易度・予兆
+
+【出所】2026-12-03 JST、本チャットで次の4点を依頼された
+- 潮路の釣りの題字を外す
+- 盤面の海を朝・夕方・夜の3種類にする
+- 波紋合わせの難易度を魚と釣り道具の強さで変える
+- 光の輪が来る時機を分かりやすくする
+
+【潮路】題字と飾り線を削除した　盤面はRouteChart（夜）に加えてRouteChartMorning・RouteChartEveningを同じ配置で描き、RouteMiniGameSettings.ChartAtで選ぶ
+明け方と昼は朝、夕方は夕方、夜は夜の盤面とし、未設定の盤面は夜で代用する　時間帯は開始時のGameProgress.CurrentTimeOfDayで決め、月時計と光も日・夕日の色に染める
+RouteMiniGameControllerのコンストラクタにGameProgressを追加した　DIはRootの既存登録で解決する
+
+【波紋の難易度】RippleRoundを追加し、SO_RippleをNormal・未強化の基準とした　難易度0〜3に応じて時間は1.3倍〜約0.68倍、帯の幅は1.15倍〜0.7倍にする
+釣り道具の強さは潮路と同じFishingGainMultiplierを使い、倍率1を超えた分の半分だけ時間と幅を広げる　最大強化の1.7倍で1.35倍になる
+帯は中心を保ち、外周0.95・内周0.2で抑える　SO_Rippleの値とRippleMiniGameSettings.Judgeは変更していない
+【判断】現在の通常魚8件はEasy、怪魚4件はNormalのため、通常魚は以前より遅く太い帯になり、怪魚は以前と同じになる
+
+【波紋の予兆】波紋が動き出す前の1.2秒に、ウキが一定の間隔で3回沈み、ウキから小さな波紋が出て、縁の輪が浮かび上がる　この間の押下は判定せず捨てる
+動いている輪が帯に入っている間は帯を光らせ、輪の周りを金（大当たりはさらに明るい色）にする　輪の芯は白のまま、帯を通り過ぎた輪は暗くする
+【原因の判断】基準の2秒では、縁から帯に入るまで約0.36秒しかなく、輪が現れた直後に判定が始まっていた　予兆はこの開始の時機を事前に示す
+
+| 検証 | 結果・限界 |
+| --- | --- |
+| コンパイル | recompileでエラー0 |
+| 自動検証 | FishingMiniGameChecks.Runに波紋の難易度の検証を追加して合格　Normal・未強化と設定の一致、魚の強さと強化の向き、倍率1未満、全難易度×倍率1・1.7・3での帯の順序と境界判定 |
+| 画面 | Play Modeで実Viewを開き、潮路を昼・夕方・夜で、波紋を予兆・接近・大当たり・当たり・通過後とExpertの細い帯でcaptureして目視確認 |
+| Console | ミニゲーム由来のerrorは0件　CLIの旧コマンド名照会、要求のタイムアウト、開いていたシーンのCinemachine設定の案内は別 |
+| 未確認 | 予兆と判定をつないだコントローラーをJキーで通して遊ぶ確認、実際の釣り場と時間帯からの起動、難易度の手触りの調整 |
+
+確認日時: 2026-12-03 17:13:21 JST
+対象集合: 14ファイル、SHA-256 `012b565259664fb39fa2ac39f3d6ea4a978d6bc47861de9b140fdff2c4bd5ed9`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChart.png` | 5dfaba774fc0802f911d2944993db3b377ec7583fd8b8370d6396b6ba828508e | 2026-12-03 17:13:21 JST | 題字の飾り線を削除した夜の盤面 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartMorning.png` | 1f6cd4cb74baeb8c152357baaa1c69c8ada70a15cc06aec7a2767dfc5931d63f | 2026-12-03 17:13:21 JST | 朝の盤面 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartMorning.png.meta` | 6088563ab681e8232b289aa03ae3faef9d3e297dca9b4a0d9b4eedffa6c86a54 | 2026-12-03 17:13:21 JST | Point・非圧縮のSprite設定、新規GUID | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartEvening.png` | fcac146387827eda6a289c1af2d055b72a2bc0945c8deee1ca298dcfba7fc139 | 2026-12-03 17:13:21 JST | 夕方の盤面 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteChartEvening.png.meta` | 33fa1ea043da2f833e9db0778a31f3e642682bb8f50e73c40458f13914ee4216 | 2026-12-03 17:13:21 JST | Point・非圧縮のSprite設定、新規GUID | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | e00287e97a457e98077371aa90cec7dbf2c16d5c8ac7c90bc6a3583bab1c7deb | 2026-12-03 17:13:21 JST | 朝・夕方の盤面の参照を追加 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameSettings.cs` | 7c08fef6c27f21695ba0dcbbf6f67a56e6a9a6bdf38e72d3e7d9457a517a31b5 | 2026-12-03 17:13:21 JST | 盤面の追加とChartAt | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | 1740f072abcea8f2b59b6315b61c3a3123b7cbae91a7d83903bdb1a0156e49e0 | 2026-12-03 17:13:21 JST | 題字の削除と時間帯の色 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameController.cs` | 656fa7bd7d456771ea32f0eef4d294565c2a6db043fe3a2640422c0260a9f28b | 2026-12-03 17:13:21 JST | 開始時の時間帯を渡す | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs` | 4beaf8dfee20680e885ed7e9e3f8a80a5277af41eeefcddbe4e74abd6bf7e12d | 2026-12-03 17:13:21 JST | 魚と道具による速さと帯の幅 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs.meta` | 903d5c9c12318c296d868d813cdf3b72b16a1452bbb0fb6be5720dcc9ffca5a8 | 2026-12-03 17:13:21 JST | 新規スクリプトのGUID | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameController.cs` | ed8bb95891d9f0f1bef54b6d6da7bb1688ac1c35583f16b01a3e0472bf2b36eb | 2026-12-03 17:13:21 JST | 強化の受け取り、予兆、RippleRoundでの判定 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | 0f02d8295fe4da2749897bf3681389a411d2341fc283859ca5fbbdffe3ec733f | 2026-12-03 17:13:21 JST | 今回の帯、予兆、帯の中の光 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | e4ef3eb0e441119636b5775d39a02e2d0e843e97d4fb19290fb90e4011656a04 | 2026-12-03 17:13:21 JST | 新しいコンストラクタと波紋の難易度の検証 | 改修済 |
+
+#### 9-2al. 潮路の残り時間を日中は太陽の時計にする
+
+【出所】2026-12-03 JST、本チャットで太陽が出ている時間は対応する時計にしてほしいという依頼を受けた
+【変更】15×15ドットの太陽RouteSun.pngを追加し、RouteMiniGameSettings.ClockAtで明け方・昼・夕方は太陽、夜は月を選ぶ　Sunが未設定なら月で代用する
+太陽も右から欠け、欠けた部分は茶色の影で示す　夕方の太陽だけ夕日の色に寄せる　9-2akで月に付けた日中の色付けは太陽に置き換えた
+【検証】recompileでエラー0、FishingMiniGameChecks.Run合格　Play Modeで残り6割の時計を昼・夕方・夜でcaptureし、太陽2種と月の欠け方を目視確認した
+【未確認】実際の釣り場と時間帯からの起動
+
+対象集合: 5ファイル、SHA-256 `b350a1de5481cc1571ae62ec1e863b77b28719f43cd986a266df5ec48262a2c7`
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteSun.png` | 63647f38f35c6e7e44589b3df2fa1500d3796c39a031c1fdbeebf6bcadb91b68 | 2026-12-03 17:20:47 JST | 太陽の時計 | 改修済 |
+| `Assets/_Project/Graphics/G_MiniGame/Moonlit/RouteSun.png.meta` | d4be7c2254d06c91cf9bb4489f39598122f7ec52365a6101c4d4bf2ed495ed94 | 2026-12-03 17:20:47 JST | Point・非圧縮のSprite設定、新規GUID | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | 2a1af9e6cb587a0c1b5207d92353bbd27ed183be1ed0b7a3d4659edf9d228269 | 2026-12-03 17:20:47 JST | Sunの参照を追加 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameSettings.cs` | 9162bfc09f476592b9f864446f4bbd05d7992613a3cd7ad850d3f44175128ee9 | 2026-12-03 17:20:47 JST | SunとClockAt | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | 38aa60210b9eb335098218af04a7301040b6bba9a75dac78244aeaada804476d | 2026-12-03 17:20:47 JST | 時間帯で太陽と月の時計を切り替え | 改修済 |
+
+#### 9-2am. 潮路の経路と障害物を毎回抽選する
+
+【変更】釣りの開始時に逃走先まで連続する経路を生成し、残るマスに長靴とわかめを配置する　基準配置の手数・個数と制限時間の計算は維持する
+
+【検証】Unityのコンパイラとプロジェクトの応答ファイルで本体・Editorのコンパイルに合格　独立したMonoプロセスで固定1000シード×4難易度×2強化倍率を検査し、8000ラウンドすべてで盤面内の配置・非重複・隣接移動・捕獲に合格　UnityのPlay画面での操作と描画は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | `2a1af9e6cb587a0c1b5207d92353bbd27ed183be1ed0b7a3d4659edf9d228269` | 2026-12-03 JST | 基準配置と個数を確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `2eb7552b99ecae7c2f7d724452931fcd0c38c30166faabd4ced8aee849b5149a` | 2026-12-03 JST | 128シードの検証を追加 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameController.cs` | `656fa7bd7d456771ea32f0eef4d294565c2a6db043fe3a2640422c0260a9f28b` | 2026-12-03 JST | 開始ごとのラウンド生成を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameSettings.cs` | `dc519cf5acbd50b5e863f40db38d6127e318cd4a619d74ea76375345e72e6c24` | 2026-12-03 JST | 基準配置の用途を明記 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | `d6df6838f5d688dda4cb0a4338354fc71b048ace5812725fd43790429427dbd3` | 2026-12-03 JST | 今回の障害物を描画 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteRound.cs` | `cc649fa6628c2b4037eca6e69a5626628f7d0ea65f47b727a631668f6c19bc9c` | 2026-12-03 JST | 逃走先を含む経路と障害物を生成 | 改修済 |
+
+対象集合のSHA-256 `1436bbc441fa802a2e10b25ad7e23273be014d3fed6892eca9dac4d224c6b33e`
+
+#### 9-2an. 波紋合わせで白い輪を押せる時間を難易度別に調整
+
+未強化の成功受付はEasyから順に約0.86秒、0.44秒、0.29秒、0.20秒　アジと魚ID1009で抽選できる　魚の難易度自体は維持した
+
+【検証】本体とEditorのコンパイルに合格　Monoで4難易度×3強化倍率の成功・大当たりの受付時間と判定境界を確認　両魚の設定参照を照合　Unityでの通しプレイは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1009.asset` | `5a10ed2b8cb6e3e7c157b906dacd1e038597651bfef01b3645280274e591cc46` | 2026-12-03 JST | Normalの抽選候補を追加 | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_Ripple.asset` | `db06dd0d3c1271ed5fd39fd5c2b55a2692195d885b3e6029d37a2e4b9c83a5c6` | 2026-12-03 JST | 基準時間と半径を確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `da7a5089f5d55b7a7414bb3025d79ded6deaf803a7bb5ab07e6011cd51e3ff1c` | 2026-12-03 JST | 受付時間の段階差と魚別抽選を検査 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameSetup.cs` | `2b1d9ac864fa4e88e095ecadd49718743065e5b6ac66523474ae31c44ff64fb1` | 2026-12-03 JST | Normalの魚にも波紋を登録 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameController.cs` | `ed8bb95891d9f0f1bef54b6d6da7bb1688ac1c35583f16b01a3e0472bf2b36eb` | 2026-12-03 JST | 魚の難易度と表示半径での判定を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | `0f02d8295fe4da2749897bf3681389a411d2341fc283859ca5fbbdffe3ec733f` | 2026-12-03 JST | 描画半径と帯を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs` | `e974bb6d9d8f9c9c65c544dd0c34d9c8380a887a1c5cd9b1426b52f02220e9be` | 2026-12-03 JST | 帯の難易度倍率を調整 | 改修済 |
+
+対象集合のSHA-256 `b281bcdbbc1eca7a6d8e8de4959aeb8b3bd7fd0cada35ee205587e890e3cf4a9`
+
+#### 9-2ao. 波紋合わせの難易度を白い円の個数に切り替える
+
+9-2anの難易度別の受付時間を置き換える　Easyから順に1〜4個の円を一つずつ押す　全難易度で帯までの時間を円ごとに抽選し、同じ釣具なら帯を通る時間は一定とする
+
+【検証】Unityのコンパイラで本体とEditorがコンパイルに合格　独立Monoで100シード×4難易度×3強化倍率×3釣果を120Hz相当で検査し、3600ラウンドすべてで受付時間・回数・終了結果に合格　固定シードを注入したためUnityのシード取得と画面での通し操作は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `22966d1f786ea72079d9cf226c9da25064d0c9f63b5264ecac76fd11e144954c` | 2026-12-03 JST | 個数・タイミング・釣果の検査 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameController.cs` | `f2c9a5c128fcf32d995d914dfa3db6f2a01699be0f889411148800a5289d7dbe` | 2026-12-03 JST | 各円に新しい押下を要求 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | `2f206cac0b08c548af00092963f86305ee4a81f33be2b7d767a7d47e1e8414d6` | 2026-12-03 JST | 現在の円の番号と総数を表示 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleRound.cs` | `3f3cc56cd5042177141b26702afdf9b12d91bd67684105e5689147591fca561b` | 2026-12-03 JST | 個数・時間と釣果の管理 | 改修済 |
+
+対象集合のSHA-256 `60e5a0726708206df1f415bdeb536ee1a4ea99b693843cd9af8b4afbdf53acda`
+
+#### 9-2w. 初回夜の遭遇・撤退・同夜帰還
+
+【出所】2026-12-10 JST、ユーザーの実装依頼とTUT-01・TUT-02・AC-01
+【実装】初回夜釣り中にVisionEnemyDetectSensorが発見したら撤退段階へ移し、FishingSpotとFishingFlowPresenterの両方で釣り操作を止める　NavigationArrowPresenterは既存のCampStage行き出口を案内する
+出口からの通常帰還とGameOverPresenterによる捕獲帰還の両方をTutorialCollectionReturnEntryPointで受け、FirstNightEncounterReturnedを記録して同じ夜を維持する　初回撤退では魚・FirstNightFishingCompletedを追加せず、時刻を進めない
+新しいTutorialStepは既存のInspector値を保つため13・14を割り当て、StoryFlagは既存値の後ろへ追加した　再出発や後続段階への遷移は今回の対象外
+
+【範囲】帰還後の報告会話、ノルマ、夜の掟、交換・強化、再出発までの進行は今回の実装対象外　AC-01全体とAC-02は未確認
+未追跡の `SO_Tutorial_AfterFirstContactEnemy` とmetaは既存会話本文を確認後も変更せず保持した　今回の帰還処理では参照しない
+
+【静的検査】依存登録、敵検知購読の破棄、釣り操作と魚影Colliderの制限、帰還用矢印の条件、帰還時に時間を進めない分岐を読解　`git diff --check` は合格
+【未確認】Unityコンパイル、Play Modeでの入力操作、NavMesh上の経路、出口からのシーン往復、捕獲演出からのシーン往復は実行していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+$15b76fc2748113c84426beb3c3f4a58d69888c8934a0260dbe242adc2b56d613e` | 2026-12-10 14:04:49 JST | 遭遇・帰還状態、釣り開始条件、時刻維持 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialStep.cs` | `fbe02e380f6e4ec62bf5451e02ff23520174886ef36d4d3d67e5ae8d3dffcf36` | 2026-12-10 14:04:49 JST | 既存値を保った撤退・帰還段階の追加 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `2a630c6a6e0066388f5806a9a5e35fa4399ee0ca6d656516fa0406b772055eab` | 2026-12-10 14:04:49 JST | 敵検知購読とDispose | 改修済 |
+| `Assets/_Project/Scripts/Core/StoryFlag.cs` | `ccd707433c228714d9e29705f7fdae617671fcda7d984d16542404433b0b54c5` | 2026-12-10 14:04:49 JST | 初回遭遇からの帰還フラグを末尾へ追加 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `ba8a910b24aabf15808a4aad159e8ba6f8b1a134c7d2c53804e5d00005c6213f` | 2026-12-10 14:04:49 JST | 釣り開始の進行条件 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | `2b9b08802ce7a133c23a731e1591ebda0e5e55e09ecd878ab4fda3d1a1f3a017` | 2026-12-10 14:04:49 JST | 魚影の接近判定と購読寿命 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `64e34706ba6ce68851c784457b298db1f43091042c41466bcc3195840bb95bf7` | 2026-12-10 14:04:49 JST | 敵遭遇EntryPointの登録 | 改修済 |
+| `Assets/_Project/Scripts/NavigationArrowService/NavigationArrowPresenter.cs` | `a8d38f4cb3ea667d73f3c149b9f0792bb9beeb1ee59999ad6f7e745a34348d0a` | 2026-12-10 14:04:49 JST | 初回撤退中のCampStage出口案内 | 改修済 |
+| `Assets/_Project/Scripts/Core/GameProgress.cs` | `48d3506bb808c33a90160002a7548200132946a5823c1901a068bc5c856ed346` | 2026-12-10 14:04:49 JST | 時間帯・事実フラグの共有先 | 分析済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyDetectSensor.cs` | `6ff93af4f88f0ed3f7bcc79fff76df4952481783e3ce6a80aec0a7a52ff975f4` | 2026-12-10 14:04:49 JST | 発見イベントとPlayer判定 | 分析済 |
+| `Assets/_Project/Scripts/GameOver/GameOverPresenter.cs` | `bd4656a994d48bb0a3ed69632c91c2760bb4a25e025574971b05762c4da7dcb2` | 2026-12-10 14:04:49 JST | 捕獲時のCampStage帰還経路 | 分析済 |
+| `Assets/_Project/Scripts/Editor/FirstCatchReturnNavigationSetup.cs` | `1f38668a2c0423ba86025074ace2b9f8052e5032ba94efd3f6a383b0cce144fd` | 2026-12-10 14:04:49 JST | 既存帰還先がCampStage出口内にあることを確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/ClockControllerChecks.cs` | `aee747bb3825e5a3444f713fbbeacb7df77f25ac213e14e3238954349ad3f8dc` | 2026-12-10 14:04:49 JST | 既存時間検証との呼出し互換を確認　今回は未実行 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingInteractPresenter.cs` | `b4c894bd03f299723e7e99e882b92598681bbc3efcc35a563c53e3488951322f` | 2026-12-10 14:04:49 JST | FishingSpotの操作条件を呼ぶことを確認 | 分析済 |
+| `Assets/_Project/Scripts/LifetimeScopes/CampStageLifetimeScope.cs` | `d43ac40d7d337b498fb1d40f8f90bd559db59f3ae93e5b14372135e9fe1d7ce7` | 2026-12-10 14:04:49 JST | 帰還EntryPointの登録を確認 | 分析済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `63d36f2b146bd115795b83580742f3a2844ab041f90a95eeb21adaea5b9a006b` | 2026-12-10 14:04:49 JST | 釣り場と帰還案内の既存参照 | 分析済 |
+| `Docs/GameLoopMockup/TutorialFlow.md` | `986bbeaf4916510e78966e80748d222c4f640bf2b9b5c352c855cba1cb848a8b` | 2026-12-10 14:04:49 JST | 初回遭遇前の釣り禁止・同夜撤退の設計根拠 | 分析済 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstContactEnemy.asset` | `bc3f8995e414bdf4ef1a5a70e71c3c1e49d12818551babc77250f79c36d2cee6` | 2026-12-10 14:04:49 JST | 未追跡のため未編集・未接続で保持 | 保留 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstContactEnemy.asset.meta` | `ca31bd9c7a74eedb00733a90414b64eafaa86dea4ef6fb0c4976507aa5a8a74b` | 2026-12-10 14:04:49 JST | 未追跡のため未編集・未接続で保持 | 保留 |
+
+#### 9-2x. 初回遭遇時の敵注視カメラ
+
+【出所】2026-12-10 JST、ユーザーの追加依頼と初回遭遇演出の計画
+【実装】FishingStageに既存のTargetEnemyCameraを初回遭遇用として登録し、敵検知段階が初回撤退へ進む場合だけ通常のFollowPlayerCameraから切り替える　Priority 15で通常カメラ10より高く、捕獲用GameOverCameraの20より低くする
+CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブレンドを一時設定し、敵検知後は敵カメラの優先度をFollowカメラより下げてFollowPlayerCameraでプレイヤーを2秒映してから敵カメラへ切り替える　敵を0.7秒注視して通常カメラへ戻す　既定の全体ブレンドは変更しない　約3.8秒だけPlayerInputReaderのゲーム入力を止め、終了・中断・破棄でカメラ優先度、ブレンド、入力を復元する
+検知範囲内でFishingStageが開始した場合もPlayerInsideを確認し、発見イベントを取りこぼさないようにした
+
+【静的検査】Cinemachine 6.6.0のPrioritySettings・CinemachineBrain・CinemachineBlenderSettingsのパッケージソース、既存の検知・入力停止・捕獲カメラ処理を読解　対象C#差分の `git diff --check` は合格
+【差分上の注意】FishingStage.unityの既存TargetEnemyCamera・Target Group追加行に空の `m_Name` の末尾空白が4件あり、全体の `git diff --check` はこの行で警告するため保持した
+【追加調整・検証】2026-12-10 18:47 JST、初回検知後に敵カメラの優先度をFollowPlayerCameraより下げて2秒表示してから敵カメラへ移す処理を追加　Unity Editorのscripts refresh後にコンパイル完了を確認し、ConsoleのErrorは0件　Play Modeは未実行のため敵の画面内構図、実際のブレンド、捕獲演出との遷移は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `56DDABA33579F8104F8E17ACFBFF4E1A54CDB72102DC7F0568A0C26AA1D56A3D` | 2026-12-10 18:47:07 JST | 初回検知後2秒プレイヤーを映し、敵注視後に通常カメラへ復帰・状態復元 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `d568a3fcbe38d3334266de7c8829441be677ce7ed639225e97a8d078d99e3405` | 2026-12-10 18:13:42 JST | EncounterCameraとCinemachineBrainの登録 | 改修済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `66e41c02a60f3011b112bf04a13be4175bb647ece1618ea0066d2e8867478883` | 2026-12-10 18:13:42 JST | 既存TargetEnemyCameraの注入参照 | 改修済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyDetectSensor.cs` | `6ff93af4f88f0ed3f7bcc79fff76df4952481783e3ce6a80aec0a7a52ff975f4` | 2026-12-10 18:13:42 JST | 初回発見イベントとPlayerInsideの挙動 | 分析済 |
+| `Assets/_Project/Scripts/Input/PlayerInputReader.cs` | `af03a970c35f16fc812162bd93a274100276b33f93086901e430bb6842ae8035` | 2026-12-10 18:13:42 JST | ゲーム入力停止の所有・解除方法 | 分析済 |
+| `Assets/_Project/Scripts/GameOver/GameOverCameraView.cs` | `50041d00ef51d3491789360ba3d39765830a45169fc4e8e11d9057d985186da1` | 2026-12-10 18:13:42 JST | 捕獲カメラ優先度と復元処理 | 分析済 |
+| `Assets/_Project/Scripts/GameOver/GameOverPresenter.cs` | `bd4656a994d48bb0a3ed69632c91c2760bb4a25e025574971b05762c4da7dcb2` | 2026-12-10 18:13:42 JST | 捕獲時の入力制限とGameOverCamera起動 | 分析済 |
+
+#### 9-2y. VisionEnemy初回恐怖遭遇5パターンの比較
+
+【出所】2026-12-11 JST、ユーザーの依頼「VisionEnemyとの最初の恐怖の遭遇の演出パターンを５つ考えて実装して、比較できるようにして」
+【設計】VisionEnemyの初回検知・チュートリアル進行条件は維持し、遭遇カメラの待ち時間・ブレンド・画角・Impulseを5案に分けた　FishingStageLifetimeScopeの既定は「なんとなく不気味」とし、Inspectorのドロップダウンで本編採用案を選べる　FishingStageのLifetimeScope InspectorにはPlay中に5案を個別再生する比較カードを表示し、プレビューでは初回遭遇の進行状態を消費しない
+
+| パターン | 演出 | 狙い |
+| --- | --- | --- |
+| 1. 突然の恐怖 | 短い間の後に敵カメラへカットし、Impulseで揺らす | 即時の驚き |
+| 2. なんとなく不気味 | 静止を挟み、広い画角からゆっくり敵へ視線を移す | 予兆の薄い不安 |
+| 3. 見間違い | 敵を一瞬見せて戻し、間を空けて再び映す | 見たかどうかを迷わせる |
+| 4. 安心しかけて再注視 | 敵カメラから一度戻し、短い間の後に再表示する | 安心が崩れる感覚 |
+| 5. 遠くから見られている | 長く静止し、広い画角で距離を保って見せる | 環境に潜む視線 |
+
+【実装】FirstNightEncounterPresentationが入力停止とカメラ優先度・画角・一時ブレンド・IgnoreTimeScaleを管理し、正常終了・キャンセル時に元の値を復元する　突然の恐怖ではFishingStageにあるCameraShakerを利用する　比較Inspectorの再生ボタンはTutorialControllerへ通知しない
+【検証】2026-12-11 00:42 JST、`git diff --check` 合格　Unity EditorログでTundra build successを確認し、コンソールのgroundTruthはcompilationFailed=false・compiling=false・consoleErrors=0　既存の34件の警告は対象ファイルに由来しない
+【未確認】Play Modeは未実行　5案それぞれの画面構図、Impulseの見え方、実操作停止と復帰、プレイ中プレビューの操作性は未確認　自動テストは追加・実行していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterPresentation.cs` | `ae47be92f187691569b748446ca9ea6d856fc26b31ba24aa2f446ec11e4c04ba` | 2026-12-11 00:42 JST | 5案のタイミング・画角・ブレンド・入力と状態復元 | 改修済 |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterPresentation.cs.meta` | `dc217f8509ec26e65200e9544210dff4ac435a193771e6b1577c5e74d912e1a0` | 2026-12-11 00:42 JST | 新規演出サービスのUnity識別情報 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `e37d0bc4bcf6cf13f6fa32fe28db75dab7aa4afad740830d66b9322fbdedba1c` | 2026-12-11 00:42 JST | 初回遭遇時にScopeの選択案を一度再生 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingSceneLifetimeScopeEditor.cs` | `6ffd8301d0428fe0377d2f1e2b97b692173a99a77f805641f12913ea3ec11aec` | 2026-12-11 00:42 JST | Play中の5案比較カードと状態を消費しないプレビュー | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `14b80f641d9b9d2fac5ed57bcffa849fe770aa8ef869a1597bdc5a8c4e70283c` | 2026-12-11 00:42 JST | 既定パターンと演出サービスのDI登録 | 改修済 |
+
+対象集合: 5ファイル、SHA-256 `936932a2b6f2c70e8859ce606e85db19413fdac73d116ea24076697ab618077a`
+
+#### 9-2z. VisionEnemy初回遭遇後の強制帰還と同夜の再出発
+
+【出所】2026-12-11 JST、ユーザーが初回遭遇後のキャンプ帰還を必須にし、報告・準備の後に同じ夜へ再出発する進行を希望
+【設計】初回遭遇演出後は入力を止めたままCampStageを読み込み、既存の帰還処理で時刻と昼の魚を保つ　帰還後はプレイヤーがラジオで遭遇を報告し、数を定めないノルマ案内と今回だけの掟選択を行う　交換・強化・調合は任意のまま、ラジオの励ましの後に再出発する
+【実装】報告と再出発の会話をRadioDialogueEntryへ段階条件付きで接続し、初回帰還時だけ通常の自動開始会話を抑止する　掟はW/Sで選びJで確定し、TutorialControllerへ保存してFishingStageのルール帳から確認できる　帰還後と掟確定後は矢印をラジオへ案内する
+【検証】2026-12-11 01:36 JST、Unity `unity recompile --project-path C:\Unity_project\Minge2026Summer_Team3 --format json` はcompleted・compilationFailed=false・エラー0　`console get --since 379 --level error` の新規エラー0　警告は未変更のGameOver系コードとDOTweenのメタデータ　`git diff --check` 合格　Play Modeと一連の手動操作は未実行
+【限界】掟の選択と表示は初回夜のTutorialController内で保持する　3つの掟に対応するRuleManagerの違反・効果処理は既存契約と実装が未確定のため追加していない　ノルマの数量・期限・納品処理は確定せず、会話にはノルマの存在だけを案内する
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstContactEnemy.asset` | `dcf0c320797b415c483fab7182adda9b5834ce2f50841cf1eb9a01dc30b29f8b` | 2026-12-11 01:37 JST | 帰還報告にノルマの存在と掟選択を追加 | 改修済 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_NightDeparture.asset` | `d8e262979c03f0abf7a1796a4e29bb4bf7ffa06d4b75aaa4606cc634c76999c6` | 2026-12-11 01:37 JST | 準備後に同じ夜へ再出発するラジオ会話 | 改修済 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_NightDeparture.asset.meta` | `a83cee50fbaee2808b1465744d25d8344a7a9058a3fee1d5ce72d64ad6102331` | 2026-12-11 01:37 JST | 新規会話アセットのUnity識別情報 | 改修済 |
+| `Assets/_Project/Scenes/CampStage.unity` | `a2ec37b30011344ff8831577c297f2c95443557ee79ae60b6714187c1588e6d6` | 2026-12-11 01:37 JST | ラジオ報告・再出発会話のアセット参照 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `4cfd433f66bd23a6f9456c1a07436b055c4db472cbbce3db15d17c7ae9fc49d5` | 2026-12-11 01:37 JST | 帰還・掟選択・準備後のラジオから再出発への段階遷移 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialNightRuleSelectionPresenter.cs` | `f5ccfa687cd4e1b4d6d4b38f28e35977294e3e25a59bee44b1f5444ab1f16ef5` | 2026-12-11 01:37 JST | 選択入力、歩行停止、同一入力の誤配信防止、掟表示 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialNightRuleSelectionPresenter.cs.meta` | `697b1c48081ac6119cd0d54906277a8e775c59cd162bfc65067ac49e30042e89` | 2026-12-11 01:37 JST | 新規PresenterのUnity識別情報 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `d85181871cb98ef03ff95f8f37a43a61eea4abf3a3f620b6b25f0ad779c5ea92` | 2026-12-11 01:37 JST | 初回遭遇後の強制帰還と失敗時の再試行 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialStep.cs` | `01e563b661279dc8475ea7eb0ee1bca6791ac2d633e3ee11d74d80caf419784b` | 2026-12-11 01:37 JST | 既存値を保ったまま初回夜の掟・準備段階を追加 | 改修済 |
+| `Assets/_Project/Scripts/Dialogue/DialogueTrigger.cs` | `8d2d5756faa8cc2272891b8202626a560416ba8d6cbd004ea738ef45b287ccde` | 2026-12-11 01:37 JST | 条件付きラジオ会話の実行時登録 | 改修済 |
+| `Assets/_Project/Scripts/Dialogue/GameplayDialogueStartup.cs` | `baf1adb237af3e9626a3766f43f78ae821cd64f080845fc1aaf0ad85aeeeebbf` | 2026-12-11 01:37 JST | 帰還報告と自動開始会話の競合防止 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `8b8f8fd23fd03a6928fd986d044c2c3be388dff7a041099469ae8bb04104ead4` | 2026-12-11 01:37 JST | 再到着後の掟帳画面とPresenter登録 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs` | `deb3bde70cb63a700c2d5fe36079de8b7c92d17dd1f6478e3c81886db8b09858` | 2026-12-11 01:37 JST | キャンプの掟帳・会話イベント接続 | 改修済 |
+| `Assets/_Project/Scripts/NavigationArrowService/NavigationArrowPresenter.cs` | `4a86897e25bde9972f71f856d266dacf44ec0710c0d26556d98c69a1d9f917ad` | 2026-12-11 01:37 JST | 帰還報告と準備後のラジオへ案内 | 改修済 |
+| `Assets/_Project/Scripts/Rule/RuleListPanel.cs` | `fba9c0a3a2d9ff46b1087fb4acc6ba8aef351efb7e061a96747fb7b009448ef7` | 2026-12-11 01:37 JST | 初回の3択と確定済み掟の表示 | 改修済 |
+
+対象集合: 15ファイル、SHA-256 `db53c1d657b67be413d8f637fcd9bc3993f6c72c7a7f2df3eeb411d51b922cea`
+
+#### 9-2aa. 初回夜の掟選択をRuleManagerへ接続
+
+【出所】2026-12-11 JST、ユーザーが独自の掟選択状態ではなく既存のRuleManagerなどを活用するよう指定
+【設計】既存RuleTypeの値0〜3を維持し、初回夜の3つを値4のTutorialNarrative RuleDataとして分離　RuleManagerが候補・確定中の掟を持ち、TutorialControllerはシーンをまたぐ初回進行用に同じRuleData参照を保持する　通常日の候補は変更しない
+【実装】掟3件をRuleDataアセット化し、CampStage・FishingStageのRuleManagerに同じ候補を登録　既存RuleListPanelは候補とCurrentRuleをRuleManagerから表示し、両シーンのLifetimeScopeが既存Managerと画面を接続　選択確定後はFishingStage側ManagerへRuleDataを復元する
+【制限】既存の効果型は匹数・売却・ミニゲーム条件で、魚を海へ戻さない・夜に走らない・呼び声へ応える、という3件の違反処理とは一致しない　TutorialNarrativeは選択・保持・表示だけで、違反の検出やペナルティは実装していない
+【検証】2026-12-11 JST、旧TutorialNightRule enumの参照が残っていないこと、3候補のGUIDが各アセットmetaと両シーンにあること、選択と復元がRuleManager.SelectRuleを呼ぶことを静的に照合　git diff --checkは合格
+【未確認】Unity CLIのrecompileはdc.services.visualstudio.comへの通信がサンドボックスで遮断されて完了せず、Unity Editor状態は古い取得値でcompiling=trueのためコンパイル結果を確認できない　UnityMCP read_consoleも応答待ちで終了　Play Modeで選択UI、画面表示、CampStageからFishingStageへの復元、帰還後の同夜再出発を実操作していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/CampStage.unity` | `f35b1f42c821e84fee3722714fb834ed715d4fc4631c70a1cf837768a9c0c2aa` | 2026-12-11 08:53 JST | 初回夜RuleData候補をManagerへ登録 | 改修済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `a7318238a7b51d671a20f336b45fe7675084f6b61444c93a14e87920be69b60c` | 2026-12-11 08:53 JST | 同じ初回夜RuleData候補をManagerへ登録 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `cdb60c3a0bd7a9091b1eb46379e612982e44b4ae3b9898583f8a26036eefc652` | 2026-12-11 08:53 JST | 選択済RuleDataを初回進行状態として保持 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialStep.cs` | `17513e6a06a24c78706e6a4f22c381b9b8b06a07797eabc5559e54239b1bca5b` | 2026-12-11 08:53 JST | 未使用になった独自掟enumを削除 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialNightRuleSelectionPresenter.cs` | `bd73ef3b734469ef5636f85b07536df4d5642437a45e8bdc3f57eec766eaece9` | 2026-12-11 08:53 JST | Managerでの確定とFishingStageでの復元 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `c0f6cf74b8da7f0d7836349e65df3d919a4e3662d2a7a3e4ce2ef2c8999f2c7a` | 2026-12-11 08:53 JST | シーン既存Managerと掟画面のDI接続 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs` | `303224d9778c1efd21a7f5d8fc9493ca2aadf3b801206958d020ec037f1dd536` | 2026-12-11 08:53 JST | キャンプの既存Managerと掟画面のDI接続 | 改修済 |
+| `Assets/_Project/Scripts/Rule/RuleListPanel.cs` | `36aeff07411b53a650fd5caaba5e3973f21fb0705570f1c135e6ce1a46041c06` | 2026-12-11 08:53 JST | 候補・確定掟の表示元をRuleManagerへ統一 | 改修済 |
+| `Assets/_Project/Scripts/Rule/RuleManager.cs` | `4acbe863706f472af591216c0d4d71711337bfe337a12d601e182f4728b6df4c` | 2026-12-11 08:53 JST | 初回夜候補・確定・Narrative掟の選択を管理 | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_ReturnFish.asset` | `5041ebf75026c67a7df3da3fb59ee188dfa142f6d88d584df0bf58b7df70655b` | 2026-12-11 08:53 JST | 「釣った魚を、海へ返すな」のRuleData | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_ReturnFish.asset.meta` | `bd8868362c286de6e59a131e727a65fa0987494ffd7803379a24a119db8e8ee7` | 2026-12-11 08:53 JST | RuleDataアセットのUnity識別情報 | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_NoRunning.asset` | `d575ad023b3997c6ae319e2b78a40fb905a414e4623313307a84377cb96d5217` | 2026-12-11 08:53 JST | 「夜の海では、走るな」のRuleData | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_NoRunning.asset.meta` | `8a6d18c7807fdf7c688bb4980ac2e38e1017a7888084759858755ef83669dfe9` | 2026-12-11 08:53 JST | RuleDataアセットのUnity識別情報 | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_AnswerCall.asset` | `2eb69297c0cfdebbc4ec5c191c156f2a0f4f1d261bf3a1cb8d964d21e9d89152` | 2026-12-11 08:53 JST | 「呼び声には、必ず応えよ」のRuleData | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_FirstNight_AnswerCall.asset.meta` | `549772e76544e6b9d906f6c8d4d14fc89eb6aeefc70a1392fff805e2ee1dba81` | 2026-12-11 08:53 JST | RuleDataアセットのUnity識別情報 | 改修済 |
+
+対象集合: 15ファイル、SHA-256 `c1131f86dead831a12216f09bc173c9aa6df427ab839a55f124919b0adf0a63f`
+
+#### 9-2ab. 掟選択UIとルール表示パネルの分離
+
+【出所】2026-12-11 JST、ユーザーがRuleManagerへの最小追加と、RuleListPanelは選択用ではなく掟の表示用であることを指定
+【設計】RuleListPanelは既存の日次掟表示を残し、Manager.CurrentRuleにある初回夜の選択済み掟を表示する　3択UIはRuleCanvas内の別パネルとTutorialRuleSelectionPanelへ分離する　RuleManagerは初回夜候補リストと選択確定口だけを追加し、既存ActivateRuleのAPIを維持する
+【実装】TutorialNightRuleSelectionPresenterがRuleCanvas内の別パネルを操作し、Manager.SelectTutorialRuleで確定する　確定イベントから表示専用RuleListPanelを更新し、FishingStageへ移るとTutorialControllerが保持するRuleDataをシーン側Managerへ反映する　既存ActivateRuleのAPIと日次候補表示を維持する
+【制限】3つのRuleDataは選択・保持・表示のみで、既存効果型にない違反検出・ペナルティは未実装
+【検証】2026-12-11 10:06 JST、旧RuleListPanelの選択API参照なし、RuleCanvas prefabの別選択パネルとスクリプト参照、RuleManager.SelectTutorialRuleの接続、git diff --checkを確認
+【中断状態】ユーザー指示でここで作業を停止　コードとPrefabの編集は済んだがUnity Editorのコンパイル、パネルの表示・レイアウト、Play Modeでの一連の操作は未確認　再コンパイル要求はテレメトリー通信がサンドボックスに遮断され、UnityMCPのConsole読み出しもタイムアウト
+【再開時】UnityでRuleCanvas prefabを開いて選択パネルを表示確認 → スクリプト再コンパイル → CampStageでW/S・Jの選択、RuleListPanelの確定済み掟表示、FishingStageでのRuleData復元を確認する
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Prefab/Canvas/RuleCanvas.prefab` | `b77fc122626ab7643529e13ba897f9e6fabcb5dac7029a63a3798bb9be010053` | 2026-12-11 10:06 JST | RuleListPanelと別の初回夜選択パネルを追加 | 改修中 |
+| `Assets/_Project/Scripts/Controller/TutorialNightRuleSelectionPresenter.cs` | `7b434e68ec3dc0e3a1ea715f1bea047301da580703878d612a2d9b6957d45be0` | 2026-12-11 10:06 JST | 選択入力とRuleManager確定を専用パネルへ接続 | 改修中 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `30e5062218e6b291c7b80faca08315a98211585a959f34fedba5c86945183f53` | 2026-12-11 10:06 JST | FishingStageのManager・専用パネルをDIへ登録 | 改修中 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs` | `f39ac4c8ecdf0a7359f894ffd38317b968f513a306c64f4868b724764ffee7dd` | 2026-12-11 10:06 JST | CampStageのManager・専用パネルをDIへ登録 | 改修中 |
+| `Assets/_Project/Scripts/Rule/RuleData.cs` | `a27fe6fe0d4502242bd5a9676c05333d98a8e338a37d416b7409544518b92460` | 2026-12-11 10:06 JST | 初回夜のNarrative型を追加 | 改修中 |
+| `Assets/_Project/Scripts/Rule/RuleListPanel.cs` | `393d642cf79d6bd240df70187777cf5550a4f6a8aff924669b0fee4ef046a866` | 2026-12-11 10:06 JST | 日次一覧を維持し、選択済み掟の表示に限定 | 改修中 |
+| `Assets/_Project/Scripts/Rule/RuleManager.cs` | `72f80b0420635636c3494b117a2f2da221bea66dd061d4b28c8b4abd104bdb62` | 2026-12-11 10:06 JST | 候補リストとSelectTutorialRuleを追加 | 改修中 |
+| `Assets/_Project/Scripts/Rule/TutorialRuleSelectionPanel.cs` | `fa98e62fe0c0cf0bbe3c3a9296dcc1e7853bd4eaf580b5d325091bfb50694e5c` | 2026-12-11 10:06 JST | 選択専用UIの表示と確認結果 | 改修中 |
+| `Assets/_Project/Scripts/Rule/TutorialRuleSelectionPanel.cs.meta` | `a2a5e2628b6fd65bed19c8fe3131a0404d692fbbc5697db9ece4eeebe32195b9` | 2026-12-11 10:06 JST | 新規パネルスクリプトのUnity識別情報 | 改修中 |
+
+対象集合: 9ファイル、SHA-256 `370575e8d48ba062c276caffff95936e1f0d3ab3a51556956f5af68d1f929814`
+
+#### 9-2ac. 初回夜のキャストから一人称の遭遇へ
+
+【出所】2026-12-12 JST、ユーザー承認の[VisionEnemy初回遭遇の一人称演出](https://chatgpt.com/space/page_2ccfe5b6f02481918927dee7c1fb96c6)
+【設計】通常の釣り操作で竿を振った瞬間に主人公の一人称へ切り替え、背後に演出用のVisionEnemyを置く　着水直後にFMODの波音だけを止めて自動で振り向き、暗がりの顔を一拍見せる　既存の触手メッシュを一本だけカメラへ伸ばして、暗転したままCampStageへ帰還する
+【実装】初回夜だけ着水から襲撃へ進み、通常の敵による追跡と捕獲を抑止する　帰還時刻を変えず、同夜の報告と準備につなげる　帰還の読み込みが失敗した場合は最大3回まで試み、失敗時は釣り直せる段階へ戻す　既存5案の比較プレビューは維持する
+【検証】Unity 6000.6.0f1付属Roslynを既存のEditor向けBeeレスポンスファイルで実行し、対象ソースを含むAssembly-CSharpを一時出力先へコンパイル　C#エラー0、既存の非推奨API警告5件　シーンの波音エミッター参照とgit diff --checkを照合
+【実装時の未確認】起動中のEditorへの再コンパイル要求はテレメトリー通信の遮断で完了を取得できず、Editorのメインスレッド確認とフォーカス要求もタイムアウト
+【Play確認】2026-12-13 18:44 JST、ディスクからFishingStageを開き直して波音の参照を確認し、昼の前提段階を省略して初回夜へ進めた　魚影の接近判定を経たJ入力で、1日目19:00のキャストから暗転・CampStage帰還まで実行した
+- 着水判定と同時にFMODのSeaWavesが一時停止し、再生位置を保って約0.88秒後に再開した　聴感による評価は未実施
+- カメラの位置を保って約165度振り向き、顔が先に見え、約0.49秒後に右から腕が伸び始めることを各時点のフレーム番号とGame Viewのキャプチャで確認した　暗がりの顔は識別できるが、外縁が四角い板状に見える
+- 暗転状態でCampStageに到着し、明転後も1日目19:00で初回遭遇の帰還報告待ちになった　Unity Consoleのエラー0件　報告操作以降と他の釣り位置は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/FishingStage.unity` | `c5f5de55acf72bce2a5c39f56472e2efcfb92fdd5d8c344cd2fc2d7a6b0b2b11` | 2026-12-12 10:39 JST | 海岸の波音エミッターを初回遭遇へ割り当て | 改修済 |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterSequence.cs` | `abcdf02ca1b5fb1d25f487aa2a85e586cf69a7557f47ac5b3f5644591912a87d` | 2026-12-12 10:39 JST | キャスト、主観の振り向き、暗転と帰還を接続 | 改修済 |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterSequence.cs.meta` | `67de3d086c32847205a591c0592c716fe9d0d35ec7e76e07c7aef70719f59e2e` | 2026-12-12 10:39 JST | 初回遭遇の新規スクリプト識別子 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `4ff801938d75f422e06de91290e5a6bf53ffe309bb878c7f663b81f96643e118` | 2026-12-12 10:39 JST | 初回夜だけキャスト許可、帰還失敗時の再試行 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialSceneEntryPoints.cs` | `4e64bc714c0b9f3d55148bbe80f7093bba3edfa3cdf634fec71b9b35208f445c` | 2026-12-12 10:39 JST | 旧検知イベントを起点とする帰還を削除 | 改修済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyController.cs` | `44b275f805e60fc68e275568224b3fe4024724ad01d6b4412cccf7f8c0e2219a` | 2026-12-12 10:39 JST | 初回遭遇中の通常追跡と捕獲判定を抑止 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `3b467e78067ddf21a1f289e7f8e655833d5cbcab46807e304026e6cc851b6c31` | 2026-12-12 10:39 JST | 着水から初回遭遇へ分岐し食いつき前で終了 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | `af29e4b99b0ae42c684ed620041ea6ce4efda2dac40fc3012fd975653f3a07b2` | 2026-12-12 10:39 JST | 初回夜に魚影からキャストできるようにする | 改修済 |
+| `Assets/_Project/Scripts/GameOver/GameOverCameraView.cs` | `f655de8b5de8be9002890786f7e009250cc81f3d508aa88489c3a3fcf21d96bd` | 2026-12-12 10:39 JST | 既存の一人称位置、顔、着水音の参照を再利用 | 改修済 |
+| `Assets/_Project/Scripts/GameOver/GameOverPresenter.cs` | `3e168936f16f4b37c6161b0dcc0b9c2bb80986c22c76af929b41571d709da124` | 2026-12-12 10:39 JST | 初回遭遇中に通常の捕獲が競合しないようにする | 改修済 |
+| `Assets/_Project/Scripts/GameOver/GameOverView.cs` | `7d53c5aee9e3d1dd0c1ecc5a14980176f132f55ad38e661344cf187e1ad2c1d3` | 2026-12-12 10:39 JST | 釣り場のHUDを隠し共有Canvasで暗転を維持 | 改修済 |
+| `Assets/_Project/Scripts/GameOver/OceanCaptureCreature.cs` | `3a647b42f0ff2aa54b496233cb88aff8eed557d4445797bd519ad0a6c6eeab88` | 2026-12-12 10:39 JST | 顔の描画と触手メッシュを地上の襲撃へ再利用 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `2b4b5d896db9f251715f5af69477dbc7647b5f5b7e8ad2b48d180729b7ab7bae` | 2026-12-12 10:39 JST | 初回遭遇と波音の依存関係をシーンに登録 | 改修済 |
+| `Assets/_Project/Scripts/NavigationArrowService/NavigationArrowPresenter.cs` | `5b74ff79e4bbb8a09af18814432f92c6a79b97c4c5ac61931778ad097474a593` | 2026-12-12 10:39 JST | 強制帰還演出中に手動撤退の矢印を出さない | 改修済 |
+| `Assets/_Project/Shaders/OceanCaptureCreature.shader` | `c27ba20d8df7a30801f40654b9234ed5693282ead36ae3aa0b97cfd8b0ce46cb` | 2026-12-12 10:39 JST | 初回遭遇の顔に暗がりの明るさを設定 | 改修済 |
+
+対象集合: 15ファイル、SHA-256 `4ab9e78ee11efabdcec84bd4ef6b9b9c4aa9d80fb30a58248cba79b1cb709707`
+
+#### 9-2ad. 初回遭遇の顔の外縁を暗がりに溶かす
+
+【出所】2026-12-13 JST、9-2acのPlay確認で板状に見えた顔の輪郭だけを調整する依頼
+【実装】初回夜の顔マテリアルにだけ輪郭用の設定を加え、目の中央の明るさと不透明度を保ちながら、その外側を楕円に沿って減衰させる　外縁では顔画像の暗い部分から先に背景へ溶かす
+【検証】2026-12-13 20:58 JST、Unity EditorでFishingStageの初回夜を再生　修正前後のGame Viewを比較し、黄色い目とまぶたが見えた状態で四角い外枠が消えたことを確認　腕が伸びて暗転し、1日目19:00のCampStageへ帰還した　シェーダーとUnity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/GameOver/OceanCaptureCreature.cs` | `2feef68dd75355d1f08c07e98f2d4d35d929ee5e477517a1a4a070652d1073c3` | 2026-12-13 20:58 JST | 初回夜の顔に輪郭用の設定を適用 | 改修済 |
+| `Assets/_Project/Shaders/OceanCaptureCreature.shader` | `7f7dd643d5dfb5aa8d2fa2ac1edb5bd40f9ea49411948a04398da1a8ed051f96` | 2026-12-13 20:58 JST | 目を残し、外縁の明るさと不透明度を減衰 | 改修済 |
+
+対象集合: 2ファイル、SHA-256 `6675d5b42f101ed669aad900449466ec2a7634dff29998beaf3c1b5ab56f8fc1`
+
+#### 9-2ae. 初回遭遇の顔をゆっくり見せ、帰還直後に会話を表示
+
+【出所】2026-12-14 JST、顔が現れる間を伸ばし、Camp帰還後に「！....」を表示する依頼
+【実装】自動で振り向く終盤に顔の不透明度を30%まで上げ、振り向いたあと0.48秒かけて100%にする　顔を見せる間を取ってから腕を伸ばす　既存の捕獲帰還フラグを使って暗転をCampに渡し、明転後に渚の「！....」を1度表示する　セリフを閉じたらラジオでの報告はプレイヤー操作で始められる
+【検証】2026-12-14 JST、Unity Play Modeで初回夜の釣り場からJキーでキャスト　着水時の波音停止、顔の不透明度30%→61%→100%、腕の伸びと暗転を確認　帰還後も1日目19:00で、明転後に「！....」が表示された　Jキーで閉じると操作が戻り、ラジオ報告待ちの進行状態を確認　Unity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_FirstNightReturn.asset.meta` | `e2ec96563493b8f69b978e4d2cc5029242f334fb3c7f78bf73ae260f352fa321` | 2026-12-14 JST | 会話アセットのGUIDを定義 | 追加済 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_FirstNightReturn.asset` | `914c81ed93597978e65ede717dd94cf1388123f3fad7308b4a0e9bcd643e1dee` | 2026-12-14 JST | 渚のセリフ「！....」を設定 | 追加済 |
+| `Assets/_Project/Scenes/CampStage.unity` | `bc0d217d98ed0d861d1e07ec826b1006004c7841ae7edf36eeeab9413060b0bf` | 2026-12-14 JST | 帰還時の会話アセットをCampの開始処理に設定 | 改修済 |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterSequence.cs` | `947dcc21e888293f88b4a4a4ebbe08ce45996f7f2df8eaa77cb1a491217b7e55` | 2026-12-14 JST | 顔の段階表示と暗転から到着会話への引き継ぎ | 改修済 |
+| `Assets/_Project/Scripts/Dialogue/GameplayDialogueStartup.cs` | `7ff815d9ab1c20789f0b8dc43229c0f157a0a2a951d43d87dbca3d4a64e11785` | 2026-12-14 JST | 初回遭遇から帰還したときだけ明転後の独り言を再生 | 改修済 |
+| `Assets/_Project/Scripts/GameOver/OceanCaptureCreature.cs` | `2fd4adb87d70bbe1d52e52e92f0bf0f4f58a1be92449a363c622bd3d4ee7e9a4` | 2026-12-14 JST | 初回遭遇の顔を透明にして生成し、表示濃度を変更できるようにする | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs` | `7923b992ccc866d17e589f414d8cf77476f2a0af318e9da6ad816b5c42bfbe65` | 2026-12-14 JST | 帰還用の会話アセットを開始処理に渡す | 改修済 |
+
+対象集合: 7ファイル、SHA-256 `39abc2c7bf682df547feece29c9377c1d01cb3546a804b97c6422e243ba9d280`
+
+#### 9-2af. 初回夜は掟を選ばずラジオ報告から再出発へ進む
+
+【出所】2026-12-14 JST、初回の夜は掟選択を行わず、初回遭遇の帰還後にラジオ報告と再出発を通しで確認する依頼
+【実装】初回遭遇後のラジオ報告が完了すると掟選択へ進んでいた遷移を夜釣りの出発段階へつなぐ　報告の最後を再出発を促すセリフに差し替える
+【検証】2026-12-14 JST、初回夜の釣り場を開始状態に設定し、Unity Play Modeのキー入力でキャスト　Camp帰還後に「！....」を閉じてラジオへ歩き、報告の全8行を進めた　掟選択パネルが開かず未選択のままCampの出口に入って、1日目19:00のFishingStageで通常の夜釣りが可能な進行段階を確認　Unity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstContactEnemy.asset` | `02e7afa12ba3163a1d1bb763609d0b1b1df06a5f923275522849a70c328234a6` | 2026-12-14 JST | 報告会話の最後を同じ夜の再出発を促すセリフに差し替え | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `3efde08e1853f3064f8cbfcbc608b0b00537c7933270debdecbebccba8b2319a` | 2026-12-14 JST | 初回遭遇後のラジオ報告を終えたら夜釣りの出発段階へ進む | 改修済 |
+
+対象集合: 2ファイル、SHA-256 `394d0419d043d7ed9239a73de399d0d647956f393b5f10a9dd3d3e199518fb81`
+
+#### 9-2ag. Inspectorから初回の夜釣り直前へ移動する
+
+【出所】2026-12-14 JST、時刻変更ボタンを初回の夜釣り直前まで進める確認用ボタンに変更する依頼
+【実装】CampStageとFishingStageのInspectorにある夜の時刻変更ボタンを「初回の夜釣り直前へ（遭遇確認）」に差し替えた　Play中に釣り場をロードし、進行を初回キャスト待ちに切り替え、既存の岸辺の案内位置に移動する　夜の途中で押した場合は同じ夜を使い、初回遭遇で帰還したあとも繰り返せる
+【検証】2026-12-14 JST、Unity Play ModeでInspectorの確認ボタンに接続された処理を昼のFishingStageと遭遇帰還後のCampStageから実行　どちらも岸辺の初回キャスト待ちに移動し、Jキーで着水後の一人称遭遇が始まった　初回は顔の表示からCamp帰還時の「！....」まで、再確認は顔の表示まで確認　Unity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `e4a8e0d0a1daeed940a6ae7d60aff4d1f2247f6771b8613354c811a1fa8eae05` | 2026-12-14 JST | 確認用に初回夜のキャスト待ちへ進行を切り替える | 改修済 |
+| `Assets/_Project/Scripts/Core/GameProgress.cs` | `3867419d7c467e303ef95bce2228cf470754eeed294b5499df42cb8de70bf748` | 2026-12-14 JST | 確認用に夜釣り前のフラグと時間帯を整える | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingSceneLifetimeScopeEditor.cs` | `ef60cb90cbe51de973a295336a4f1147ae765bcc2e8fa7233af9525da6b56724` | 2026-12-14 JST | Inspectorに釣り場への移動と岸辺への配置を行う確認ボタンを設置 | 改修済 |
+
+対象集合: 3ファイル、SHA-256 `ac49d19ca9634f24397b6b7b8df309c3c3579a41598cc1a012b2917fee932f52`
+
+#### 9-2ah. 初回遭遇の着水後と振り向きの秒数を調整する
+
+【出所】2026-12-14 JST、初回遭遇でウキを投げてから振り向くまでの間と振り向きの時間を伸ばし、Inspectorで調整する依頼
+【実装】FishingSceneLifetimeScopeの「初回遭遇の振り向き時間」に、着水後の待ち時間と振り向きにかける時間を設けた　初期値は順に0.55秒と1.0秒　着水時に両方の値を読み、待ち時間と一人称カメラの回転に使う
+【検証】2026-12-14 JST、Unity Play Modeでシーンの初期値と、Inspector経由で0.85秒と1.35秒に編集した値が実行中の演出へ届くことを確認　初回夜にキャストし、着水と波音停止からカメラが動き出すまで、振り向きの始まりから波音再開までを計測　顔が見えてから腕が伸び、同じ夜のCampで「！....」を表示　Unity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/FishingStage.unity` | `c4fc032b405e32bff7877926c917107588b4757efeed15429b2a8dfa1e7c22ca` | 2026-12-14 JST | 既存の釣り場に着水後0.55秒と振り向き1.0秒を設定 | 改修済 |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterSequence.cs` | `acb92ab93f25b8f6ac69b5f9fee9b524f5b1d03e64d52bb4efa604d1d51fae26` | 2026-12-14 JST | 着水時にInspectorの秒数を読み、待機と振り向きに使う | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `4165361e3a458616d41237e654a2629ab4568dbf135c8e8994d64d3cc7b93822` | 2026-12-14 JST | 初回の振り向き時間をInspectorと遭遇処理に接続 | 改修済 |
+
+対象集合: 3ファイル、SHA-256 `513efe37f614dde308ccfc503567c7e552873a2ba68b22d1c9acb091ca81d711`
+
+#### 9-2ai. 初回の売却後はラジオ報告まで釣り場への出口を閉じる
+
+【出所】2026-12-14 JST、魚を売ったあとにラジオへ話しかけず釣り場に出ようとした場合、通行を止めてDialogueを表示する依頼
+【実装】初回の取引完了から取引後のラジオ会話が終わるまで、Campの両方の釣り場行き出口を閉じる　接触したら通常の会話UIで「釣り場に行く前に、ラジオで報告しないと。」と表示する　会話を閉じたあとも物理的に通行を止め、出口から離れるまで同じ案内を繰り返さない　ラジオ会話が完了したら両方の出口を開く
+【検証】2026-12-14 JST、Unity Play Modeで売却完了時と同じチュートリアル通知から開始し、両方の出口に歩いて接触　案内が表示され、閉じたあとに進み続けても出口を通れないことを確認　実際にJキーでラジオを操作して売却後の会話を最後まで再生すると両方の出口が開き、釣り場へ移動できた　Unity Consoleのエラー0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_FishingExitBlockedAfterSale.asset.meta` | `462ddff54fe7966f21dce97059b9e1fa118d81b22240eceee4932b5e961aa013` | 2026-12-14 JST | 案内会話のGUIDを登録 | 追加済 |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_FishingExitBlockedAfterSale.asset` | `2cf03146716cc3ca83538ae7e1d50a0c32bfc82e17b92b844bd07cfc5ff3c632` | 2026-12-14 JST | 釣り場へ出る前にラジオで報告するよう案内 | 追加済 |
+| `Assets/_Project/Scenes/CampStage.unity` | `0d2927040e2602ed986f48865a72590336c6fe9e5d953c1a6f29098b588ef7a2` | 2026-12-14 JST | Campの両出口と案内会話を会話Scopeに設定 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameplayDialogueLifetimeScope.cs` | `14036bea8a27ff783ea60c30daead32c687432000d50535e3d413fac68d85214` | 2026-12-14 JST | 売却後のラジオ待ち段階と出口の通行制限を接続 | 改修済 |
+| `Assets/_Project/Scripts/SceneLoadServices/SceneTransitionTrigger.cs` | `5197731950192c86405a9ae6c5157b29d37d9abaf71372b473143338b338e5d1` | 2026-12-14 JST | 任意の通行制限で移動を止め、接触時の案内を呼ぶ | 改修済 |
+
+対象集合: 5ファイル、SHA-256 `01e07e730affc7c4c39a27498a1a84baa501a9d00ca0b7e29f3b221a5afc75f7`
+
+#### 9-2ap. 初回チュートリアルのノルマ重複・連続釣り・遭遇背景の修正
+
+【出所】2026-12-14 JST、初回夜にノルマが釣り開始時と帰還報告後に重複表示され、必要数3匹のうち1匹を釣った後に釣りが止まり、敵との遭遇時に背景の端が見えるというプレイ報告
+【実装】初遭遇前の夜釣り台詞からノルマ説明を外し、帰還報告後に週0の練習ノルマを1回だけ発行する　同夜の再出発では進捗と期限を保持する　初回夜の釣獲判定を必要数と接続し、1/3・2/3の後も釣りを継続できるようにする　FishingStageのキューブ背景を削除し、URP 2D Sprite-Unlitの森林Quadを正面7枚・側面6枚に配置する
+【検証】2026-12-14 JST、QuotaDeadlineChecks.RunTutorialQuotaで遭遇前は未発行、報告後は1回だけ発行、1/3と2/3で釣り継続、3/3で帰還、進捗と期限の保持を確認　Run・RunWeekly・ClockControllerChecks.Run・TutorialRetryChecks.Runも合格　Unity Editorの固定カメラ画像で遭遇途中243°と終了325°を確認し、キューブ側面の単色表示が消えたことを目視　タイトルからのPlay Mode再確認は未実施　海向き180°では左右の森林端が画面内に残り、243°では左上に空との境界が少し残るため実プレイで再確認する　Unity Consoleのerrorは0件
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstExchange.asset` | `48816cfc673c6091c0f7d724fc4b0aa487829822bffd21280f09a600ba9378a3` | 2026-12-14 JST | 初遭遇前の台詞からノルマ説明を外して二重提示を防ぐ | 改修済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `30cac3283f7f5a0ad064c6f201f6836bc08170de905ca0a0a1cd2262ef3a760a` | 2026-12-14 JST | 背景キューブを森林Quadへ置換し、正面と側面を拡張 | 改修済 |
+| `Assets/_Project/Graphics/G_Texture/Materials/Tree_Background_Unlit.mat` | `3787f0b400ec6aa61388b0304f22aca68fbd0fd246c5788f9c88bf8c38b02881` | 2026-12-14 JST | 背景Textureを照明の影響を受けず表示する専用Material | 追加済 |
+| `Assets/_Project/Graphics/G_Texture/Materials/Tree_Background_Unlit.mat.meta` | `ad6922810a2c72aa4e931f394e1bf18d7dc1420b23d72911acdf24da7fc8cfdb` | 2026-12-14 JST | 専用MaterialのUnity GUID | 追加済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `fcc95853646f6ee3eb54bda53cad06f2a5b89b69b21fad570e24c930cd26c42f` | 2026-12-14 JST | 初回夜の釣果を必要数に達するまで記録する | 改修済 |
+| `Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs` | `8ceadd9ea44537ce3e0fecf743043aa206a73f0da6283339765710a2e648e732` | 2026-12-14 JST | 初回練習ノルマの発行・進捗・期限回帰を追加 | 改修済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `363f3e33fa216469fe3bb14f036516e131815464e22329e528be88cd3337a79f` | 2026-12-14 JST | 帰還報告後の1回発行と、同夜再出発時の状態保持 | 改修済 |
+
+対象集合: 7ファイル、SHA-256 `26d6182e33677b20bfb1a2d3b4404c712d923ab8c171d18da478f1bb190db469`
+
+#### 9-2aq. 進行セーブ・週末ノルマ失敗時の週初め復帰・タイトル再開
+
+【出所】2026-12-15 JST、ポーズ中の保存ボタン、毎夜の自動保存、週末の達成時は次週へ進み未達時は週の初めへ戻す仕様の実装依頼　朝のラジオ確認後の保存も既存の作業計画に合わせて追加
+【実装】GameDataへ進行スナップショットと週初めチェックポイントを追加し、明示フラグで旧形式・空データを区別する　GameSaveCoordinatorが手動保存、夜への切替時と朝のラジオ確認後の自動保存、新規開始時の初期化、ロードと週初め復元を扱う　Inventoryの取引確定後に所持品・残高を進行データと同じ保存へ反映する　週ノルマ達成時は次週を発行し、未達時は週初めの状態を復元してCampStageへ戻す　タイトルには進行セーブがある場合だけ「つづきから」を表示する
+【検証】GameSaveCycleChecks.Runで手動保存・読込、夜と朝の保存、週成功・週初めへの失敗復帰、新規開始時の効果解除を確認　既存のSaveServiceChecks.Run、QuotaDeadlineChecks.RunTutorialQuota・Run・RunWeekly、GameTimeChecks.Run、TutorialRetryChecks.Run・RunAsyncも合格　SaveServiceChecksがロック・読み取り専用・破損データを作る箇所のエラーログはテストの期待結果　Unity 6000.6.0f1 Play Modeでタイトル新規開始、CampStageのポーズ保存、タイトルの「つづきから」、19時の夜自動保存を実ランタイムで確認した　検証には一時保存先を使用し、実ボタンのonClickを呼び出したがポーズを開く操作は検証コードから行った　アプリプロセス終了後の再起動、Windows配布ビルド、チュートリアルから4週間の通し操作は未確認
+
+| 相対パス | SHA-256 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- |
+| `Assets/_Project/Prefab/Canvas/PauseMenuCanvas.prefab` | `58acd7773a5565b8306c4100d341934a6f8512d7dbc818c6aa46482bde3764b8` | ポーズ画面へセーブボタンと結果ラベルを追加 | 改修済 |
+| `Assets/_Project/Prefab/Canvas/TitleCanvas.prefab` | `3e14717a71e24200248630565f892b38f9e7e74819949e19ab567f4806fc9427` | 進行セーブがある場合の「つづきから」ボタンを追加 | 改修済 |
+| `Assets/_Project/Scripts/Controller/DayStartController.cs` | `6c7379ff19eca7e3691e1a2569622d24f0cbb72ed9b2bf086a580d15c77462eb` | 朝のラジオ確認後に自動保存 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `98b87d404d7753cdadab07a81bb1467ba51af15ab6156160541a66601a75948c` | 新規チュートリアル開始時の進行初期化 | 改修済 |
+| `Assets/_Project/Scripts/Controller/WeeklyRetryController.cs` | `6e9730dfbd11bd34d13f43731e1d2a3d80c313c38bdfb17c96a12dacf5dfe49d` | 未達時に週初めを復元してキャンプへ戻す | 追加済 |
+| `Assets/_Project/Scripts/Controller/WeeklyRetryController.cs.meta` | `50129e5f2fb96377b79a1702a8eb00e408143f99bd2382de1d8a2e39bb25b385` | UnityスクリプトのGUID | 追加済 |
+| `Assets/_Project/Scripts/Core/GameProgress.cs` | `a2bdaf11783bc7ae814b0d8949444288c52a6f10263d45c4aba0b86e63678bf8` | ロードした経過時間を進行状態へ復元 | 改修済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | `221f7de21ca814f3a8aa4a35073f3e299b711cc0c7120e7f6faaff6b002185e3` | 保存・週成功失敗・新規開始のEditorチェック | 追加済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs.meta` | `9f1952bf095da63b6ec1dc3d9f44ef58f53041e12aeed86fe0d9f761e90bcb9b` | Unity検証スクリプトのGUID | 追加済 |
+| `Assets/_Project/Scripts/Inventory/ConsumableEffects.cs` | `133455969003620d61020b1d2e6a72486e75558b45e7b9842dc552a52adfac29` | 新規開始で松明・気配消しの効果をリセット | 改修済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `926b1ba025ad76eadb23a615115e70d52d0f20e45204a2652202ac73dd18d328` | 取引確定後の所持品・残高を進行セーブへ反映 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs` | `5049766424c44a91c01017d7dc6c8706c2690e25bea190f1d9459c240ca60452` | セーブ調整役を共有スコープへ登録 | 改修済 |
+| `Assets/_Project/Scripts/Presentation/PauseMenuPresenter.cs` | `2a84d03895bd2d560bd46cfbfacc15447283766f33b36cd0e1b1290dfa735a36` | ポーズ画面の手動保存を接続 | 改修済 |
+| `Assets/_Project/Scripts/Presentation/TitleUIPresenter.cs` | `45cf9ad8a5276e503d75134b25fd78289c0496b2fc02056c77a41e1f0db3e791` | 新規開始と続きからを保存状態に接続 | 改修済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `1df41e2029cc1d73c00721c3b8395eb94ce48de99734de4312bb40b94cbbcea4` | ノルマ状態を保存し、達成で次週発行・週初めを記録 | 改修済 |
+| `Assets/_Project/Scripts/Quota/QuotaService.cs` | `ed60547171951d749cccb3cf023fbf80dd10b7b886adc7bcd256867458ff3eed` | 現在週とノルマ状態の更新 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `3b55984752b5e335293c681d433da64a4c7ca537e2fd12ca0356db109013890b` | 進行スナップショット・週初めチェックポイント・存在フラグを追加 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `b1ff9ae5c5f15d210785ed5995c51005fc3f7c5764ba048814b5f4d0e2d7ca1e` | 手動・自動保存、読込、新規開始、週初め復元を集約 | 追加済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs.meta` | `d1242a31dc2c1ab4c99235786d964739f9ad382f73ee5d089bc309b669ca1847` | UnityスクリプトのGUID | 追加済 |
+| `Assets/_Project/Scripts/View/PauseMenuView.cs` | `c6ca4b28e06cb3dd8d93d7b886c4cbc3b04a646462d5bd2b7373850c868fed09` | セーブボタンと結果表示を設定 | 改修済 |
+| `Assets/_Project/Scripts/View/QuotaResultView.cs` | `9d59297189037d9009c3cb9f3fd455eed94a24b05a6f5a992c288acaba493a7c` | 本編週ノルマ未達時の再挑戦へ接続 | 改修済 |
+| `Assets/_Project/Scripts/View/TitleUIView.cs` | `f1d52b1f9383e07d021a49cdaf8cbb7f99194da46e75a12953c65b62e2c97548` | 続きからボタンの表示・入力を接続 | 改修済 |
+
+対象集合: 22ファイル、SHA-256 `5d7528206a405d37d1d7d918bc6d1ec33302ba035af9dea6ab1b4127400da06f`
+
+#### 9-2ar. セーブ実装ブランチの区切りと12月20日までの作業計画
+
+【出所】2026-12-15 JST、ユーザーがこのブランチの実装をセーブ機能までで区切り、次に行う作業の計画を求めた
+【静的確認】QuotaResultViewに4週目成功時の簡潔な契約終了・入力停止・アプリ終了の処理があり、QuotaPresenterに最終週判定と5週目の発行を止める処理がある　RuleManagerには候補・選択・違反通知の入口があるが、今回のGameplaySaveDataとCaptureSnapshotには当日のRuleManager状態が含まれない　これらを新たなUnity実行確認の結果とは扱わない
+【計画】次ブランチの候補はcodex/game-loop-integrationとし、タイトルからチュートリアルを終えて通常の一日を遊ぶ確認と、そこで再現した進行停止の修正を行う　続いてWindowsの起動・保存後のアプリ再起動・週末と結末の確認、仕様を決めた掟の接続と保存対応、メンバー制作物の統合、4週間の通し確認と配布物の完成へ進む　初回遭遇背景の実プレイ確認、通常入力でのポーズ操作も次ブランチへ引き継ぐ
+【実施範囲】今回更新したのは作業計画と本記録のみ　既存のセーブ実装差分を保持し、新たな製品コード変更・ブランチ切替・コミット・テスト追加・Unity実行は行っていない　受け入れ条件の合格チェックは増やさず、日別の目標を12/15時点の実装状況へ合わせた
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/DayStartController.cs` | `6c7379ff19eca7e3691e1a2569622d24f0cbb72ed9b2bf086a580d15c77462eb` | 2026-12-15 JST | 朝のラジオ待ちと確認イベントを読解 | 分析済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `1df41e2029cc1d73c00721c3b8395eb94ce48de99734de4312bb40b94cbbcea4` | 2026-12-15 JST | 期限判定・最終週成功・次週発行の箇所を読解 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleManager.cs` | `9295c71460cb32ec38fdee126b442ee20a5bcfd2a7da60759c07e6f9a062f5d7` | 2026-12-15 JST | 選択状態と違反通知の入口を読解 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `3b55984752b5e335293c681d433da64a4c7ca537e2fd12ca0356db109013890b` | 2026-12-15 JST | 進行保存の対象項目と掟の未追加を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `b1ff9ae5c5f15d210785ed5995c51005fc3f7c5764ba048814b5f4d0e2d7ca1e` | 2026-12-15 JST | CaptureSnapshotの保存対象を読解 | 分析済 |
+| `Assets/_Project/Scripts/View/QuotaResultView.cs` | `9d59297189037d9009c3cb9f3fd455eed94a24b05a6f5a992c288acaba493a7c` | 2026-12-15 JST | 既存の結末・入力停止・終了処理を読解 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `9c2678c90d81d729aabfb1ece9c69ac96cbc36ddd68ffde3a16df19798bf1b7f` | 2026-12-15 JST | 次ブランチの範囲・完了条件・日別計画・担当を更新 | 改修済 |
+
+対象集合: 7ファイル、SHA-256 `feebc52f37ecaf913031ce4dbd9760b6eeba2ba5e2c23dba5ecbad00ebc09cc3`
+
+#### 9-2as. 初回夜の釣り継続と遭遇前のノルマ告知を次の計画へ反映
+
+【出所】2026-12-15 JST、追加プレイ報告で昼の初回は1匹制限を維持し、夜は3匹を超えて釣れるようにし、ノルマを敵に遭遇する前の夜釣り開始時に伝える方針へ変更する依頼
+【静的確認】現行のNotifyFishCaughtは初回夜の目標数に達するとReturnFromNightFishingへ進み、CanStartFishingがfalseになる　現行QuotaPresenterとRunTutorialQuotaは遭遇報告後の発行を前提にしているため、9-2apの旧仕様向けの合格は新仕様の合格と扱わない
+【計画】次ブランチの先頭に告知・発行の前倒しと帰還報告の重複除去、3匹達成と釣り終了の分離、4匹目以降の釣果と所持品更新を追加する　昼1匹の制限、同夜再出発時の期限と進捗維持、3匹以上の保存からの再開、未達期限と再挑戦を自動検証とUnityの通常入力で確認してから、本編の一日・Windows確認へ進む　帰還時に次の案内へ移る方法は実装案として記録し、達成前の帰還・期限到達も確認対象にする
+【実施範囲】TUT-01・TUT-03・TUT-08とAC-02、作業計画、旧モック説明の冒頭注記を更新した　製品コード・アセット・既存テストは変更せず、ブランチ切替・Unity実行・新たなテスト実行は行っていない　シーン・会話・UIなどに追加されていた既存の未コミット変更は保持した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Dialogue/Tutorial/SO_Tutorial_AfterFirstExchange.asset` | `48816cfc673c6091c0f7d724fc4b0aa487829822bffd21280f09a600ba9378a3` | 2026-12-15 JST | 現行の遭遇前案内を確認 | 分析済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `98b87d404d7753cdadab07a81bb1467ba51af15ab6156160541a66601a75948c` | 2026-12-15 JST | 夜3匹で帰還段階となり釣りを制限する箇所を確認 | 分析済 |
+| `Assets/_Project/Scripts/Controller/TutorialRetryController.cs` | `1ecb552450560050104d5fb94eb4ef1ade443f49a420bc6a441160974d9db9e0` | 2026-12-15 JST | 夜釣り開始の保存点と段階復元を確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs` | `8ceadd9ea44537ce3e0fecf743043aa206a73f0da6283339765710a2e648e732` | 2026-12-15 JST | 遭遇後発行・3匹で帰還という旧仕様の検証を確認 | 分析済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `1df41e2029cc1d73c00721c3b8395eb94ce48de99734de4312bb40b94cbbcea4` | 2026-12-15 JST | 遭遇報告後の発行条件と期限・進捗の更新を確認 | 分析済 |
+| `Docs/GameLoopMockup/TutorialFlow.md` | `ccd72706339d0273b168bbad30f4d62add29545814d705266120a0eaaa59dd06` | 2026-12-15 JST | 新方針への注記と最新計画への参照を追加 | 改修済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `e806ebdf5128b8264611cfcfea6a04664340bf29876ae73cb42e415c75453970` | 2026-12-15 JST | 追加報告を最優先の実装・検証項目とし日別計画へ反映 | 改修済 |
+
+対象集合: 7ファイル、SHA-256 `560c22c29a6bced8fa313b39b992187b54b4051363b55c24af5378f39400b682`
+
+#### 9-2at. 新セッション向けの実装指示と終了条件
+
+【出所】2026-12-15 JST、ユーザーが新セッションのGPT-6 Luna・超高へ実装を引き継ぐための計画を求めた
+【計画】作業計画に専用の引き継ぎ節を追加し、遭遇前の1回告知、夜3匹達成後の継続、帰還と翌朝、途中・達成後の保存再開、再挑戦、Unityの実入力による確認を実装順と合格条件にした　既存テストの旧期待値を新仕様へ更新してから修正し、関連回帰を実行する指示を含めた
+【確認した基点】確認時のブランチはaya/fix/fix-someerror-161、作業ツリーはクリーンだった　次セッションで最新の状態を読み直し、セーブ実装を引き継ぐことを指示した　モデルの起動・設定変更は今回行っていない
+【実施範囲】今回の編集は作業計画と本書のみ　製品コード・テスト・シーン・Prefabは変更せず、Unityとテストを新たに実行していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `98b87d404d7753cdadab07a81bb1467ba51af15ab6156160541a66601a75948c` | 2026-12-15 JST | 夜の釣果による帰還段階と釣り開始条件の位置を再確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs` | `8ceadd9ea44537ce3e0fecf743043aa206a73f0da6283339765710a2e648e732` | 2026-12-15 JST | 新仕様に合わせる初回ノルマ検証の位置を再確認 | 分析済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `1df41e2029cc1d73c00721c3b8395eb94ce48de99734de4312bb40b94cbbcea4` | 2026-12-15 JST | ノルマ発行の条件を変更する位置を再確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `b3ef073d6195f13ab5d128e20bc24808bffe7c3113e47f3129be2124b7bace42` | 2026-12-15 JST | 新セッション用の実装順・合格条件・テスト・実入力確認を追加 | 改修済 |
+
+対象集合: 4ファイル、SHA-256 `c4069c892827098128efbb7409a1939d462e8dd7c74ea9be0c600868cdfbc295`
+
+#### 9-2av. チュートリアル修正後のWindows保存・週末・結末の計画
+
+【出所】2026-12-15 JST、ユーザーが前タスク完了を前提に次のタスクも新セッション向けに計画するよう依頼した
+【前提】前タスクが完了した時点で着手する条件付きの計画とし、今回の調査を前タスクやWindows確認の合格へ置き換えない　計画時の作業ツリーに存在した製品コード・検証スクリプト・文書の変更は保持した
+【静的確認】EditorBuildSettingsにはTitle・IntroScene・CampStage・FishingStageが登録され、SaveServiceの既定先はpersistentDataPath内のGameData.jsonだった　TitleUIPresenterは続きからをCampStageへ接続し、WeeklyRetryControllerは週初め復元後にノルマ表示とCampStageを読み直す　結果画面の結末確認はビルドではApplication.Quitへ接続される
+【計画】Windows x64ビルドと必要コンテンツの確認、保存先の分離、手動・夜・朝の保存後のプロセス再起動、各週の達成・未達と永続化された週初め復帰、4週目の結末と終了、新規開始、配布フォルダ移動を実装・検証の順と合格条件にした　検証用セーブでの週境界確認と4週間の通しプレイを区別する
+【実施範囲】作業計画と本書の更新のみ　今回ビルド、テスト、Unity実行、製品コード変更、ブランチ切替は行っていない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/WeeklyRetryController.cs` | `6e9730dfbd11bd34d13f43731e1d2a3d80c313c38bdfb17c96a12dacf5dfe49d` | 2026-12-15 JST | 週初め復元と実Scene読込の境界を確認 | 分析済 |
+| `Assets/_Project/Scripts/Presentation/TitleUIPresenter.cs` | `45cf9ad8a5276e503d75134b25fd78289c0496b2fc02056c77a41e1f0db3e791` | 2026-12-15 JST | 新規開始・保存有無・CampStageへの再開を確認 | 分析済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `c95200c0456ccc9b84d85efb36daa370d5221aee572679f085d9541a61938f2e` | 2026-12-15 JST | 朝の期限判定・最終週・次週発行を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `b1ff9ae5c5f15d210785ed5995c51005fc3f7c5764ba048814b5f4d0e2d7ca1e` | 2026-12-15 JST | 通常保存・週初めチェックポイント・新規開始の範囲を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/SaveService.cs` | `b7de4697b91238d1ad0d3f155eff3fe9b899b03627acba92809e2982e63c3a7a` | 2026-12-15 JST | EditorとWindows実行時の保存先と差し替え口を確認 | 分析済 |
+| `Assets/_Project/Scripts/View/QuotaResultView.cs` | `9d59297189037d9009c3cb9f3fd455eed94a24b05a6f5a992c288acaba493a7c` | 2026-12-15 JST | 既存結末の確認からアプリ終了への経路を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `a8ee1949ce86224ba0fa47723f1b1e5c9cd72ad17a656bdac983c84976df92fe` | 2026-12-15 JST | 次タスクの実施順・合格条件・回帰とビルド成果物を追加 | 改修済 |
+| `ProjectSettings/EditorBuildSettings.asset` | `29e996a3d3ba513b9fc28be749185608afcccca70c01a5c4d92c83354a8d1d24` | 2026-12-15 JST | 現行の登録SceneとAddressables設定参照を確認 | 分析済 |
+
+対象集合: 8ファイル、SHA-256 `9d3282fd63637d2bab75dd107f5e389a6c3e665545ef4973e31f9fce65589876`
+
+#### 9-2aw. Windows確認後の本編の掟と最終統合の計画
+
+【出所】2026-12-15 JST、ユーザーが前の計画に続くタスクも計画するよう依頼した
+【静的確認】RuleManagerは候補・選択・各効果の入口を持つが、RuleBehaviourの違反結果はログとTODOの状態であり、GameplaySaveDataには掟の当日状態がない　DayStartControllerのラジオ確認イベントと朝の保存へ接続する順番を決める必要がある　初回夜の選択を省略する既存のユーザー指示をRULE-01へ明示した
+【計画】Windows保存・週末・結末の確認後に、本編朝の3択・違反判定・確定した結果・朝更新・通常保存・週初め復帰を接続するタスクを追加した　採用掟・違反結果・有効期間・候補方式は未確定として実装前の決定項目にし、独立した調査・状態と保存の設計は進められるものとした
+【後続】掟完了後にメンバーの網強化・敵・UIを統合してWindows候補版を固定し、通常操作で4週間を通して配布物を完成させる2タスクへ分けた
+【実施範囲】作業計画と本書の更新のみ　既存の未コミット変更を保持し、製品コード変更・テスト追加実行・Unity実行・ビルド・ブランチ切替は行っていない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/DayStartController.cs` | `6c7379ff19eca7e3691e1a2569622d24f0cbb72ed9b2bf086a580d15c77462eb` | 2026-12-15 JST | 朝の確認と保存・掟更新の接続境界を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/CatchExactCount.cs` | `3d701e23cd8fe820bb4155a03decd3b3fd19bc5465d06d9bcb0bcbc920c3226d` | 2026-12-15 JST | 現行の数量判定を読み、期限判定との整理を計画 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleBehaviour.cs` | `74e11c672928b73508095c369c9bb6375e6bf134a226e3586ece80cb179bab23` | 2026-12-15 JST | 違反フラグと未接続の結果を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleData.cs` | `0b96adc18bec0b36b64986c2945b62da6193598d16b3d55cfeb6f5c609ee5291` | 2026-12-15 JST | 効果型・対象魚・数量の定義を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleListPanel.cs` | `4731fe3bcefba19db2b47fe0a266d8e6cd7475e2dca18ad4c12e276844ba2603` | 2026-12-15 JST | 候補と確定した掟の表示経路を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleManager.cs` | `9295c71460cb32ec38fdee126b442ee20a5bcfd2a7da60759c07e6f9a062f5d7` | 2026-12-15 JST | シーン内の掟状態と各行動通知の入口を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `3b55984752b5e335293c681d433da64a4c7ca537e2fd12ca0356db109013890b` | 2026-12-15 JST | 掟の保存・復元で追加する状態を整理 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `aeba4e50442b1eb7e9b24772597b3d58c0fa586d84d98767426c32ea9c4e511e` | 2026-12-15 JST | 掟の引き継ぎ指示、未確定事項、統合と配布の終了条件を追加 | 改修済 |
+
+対象集合: 8ファイル、SHA-256 `33289f431ab214241b1a34966f605ecb9e0cc4a73048dbd09a9b572722711e3f`
+
+#### 9-2ax. Rule_** SOを基準に追加可能な掟へ計画を更新
+
+【出所】2026-12-15 JST、掟は既存のRule_** SOにあり、今後増える可能性があるというユーザー回答
+【静的確認】現在のRule_** SOはCatchExactCount・MustCatchFish・DontSellFish・HardMinigameの4件だった　RuleDataは名称・説明・効果型・対象魚・必要数・報酬を持ち、専用の違反結果項目はない　違反結果はRuleBehaviourのログとTODOのままで、SOの存在だけでは未定義部分を確定できない　一部SOの型と対象魚の保存形式は現在の定義との適合性をUnityで確認する必要がある
+【計画】SOと対応する処理を基準にし、同じ効果型のSO追加は共通の登録元から候補・表示・判定・保存へ反映する方針をRULE-04と作業計画へ追加した　新しい効果型は処理を追加して登録する　安定した保存ID、ビルドへの収録、ID重複・参照切れの検出、追加したSOのWindowsでの確認を合格条件にした
+【未確定】SOと現行実装にない違反結果・有効期間・候補抽選などは不足した箇所を特定して確認する　TBD-02はSOを基準とする部分を確定し、残りを部分確定として保持した
+【実施範囲】作業計画と本書の更新のみ　SOと製品コードは変更せず、既存の削除を含む未コミット変更を保持した　Unity・テスト・ビルドは今回実行していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Rule/RuleBehaviour.cs` | `74e11c672928b73508095c369c9bb6375e6bf134a226e3586ece80cb179bab23` | 2026-12-15 JST | 違反の共通処理と未接続箇所を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleData.cs` | `0b96adc18bec0b36b64986c2945b62da6193598d16b3d55cfeb6f5c609ee5291` | 2026-12-15 JST | SOの設定項目と効果型を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/RuleManager.cs` | `9295c71460cb32ec38fdee126b442ee20a5bcfd2a7da60759c07e6f9a062f5d7` | 2026-12-15 JST | 候補の登録と効果解決の入口を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/Rule_CatchExactCount.asset` | `7fc9d790b23d99a4227797b25404aa49dd2e3ca8db871606d713db9000ec78be` | 2026-12-15 JST | 現在の数量条件と設定値を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/Rule_DontSellFish.asset` | `d6b1e8837ac1cdbd2f0ed965ab65ae1309cf270ace1110080deff8de43d553c5` | 2026-12-15 JST | 売却禁止の名称・型・対象設定を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/Rule_HardMinigame.asset` | `359ea42405fd536702d47bf10fe1a3930a081f219dac0c72a3980fe5f7578b48` | 2026-12-15 JST | ミニゲーム条件の名称・型・報酬設定を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/Rule_MustCatchFish.asset` | `ccc1266a0f9b20a537c1b70a3d05e46faff51933a4d9df3057c33ba4c92753ab` | 2026-12-15 JST | 必須釣獲の名称・型・対象設定を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `82bf3c05906886ab2225835236bb0378e369b55cd50243cbba1b3fc0d3b6bb0e` | 2026-12-15 JST | SOを基準にした登録・追加・保存・ビルドの計画を更新 | 改修済 |
+
+対象集合: 8ファイル、SHA-256 `e6056084e2761643bc61b5ff41ad5dc5f8c0525bc778ca7800882f05dfa240f8`
+
+#### 9-2az. 12月16日の実装棚卸しと次の仕上げ計画
+
+【出所】2026-12-16 JST、現在の実装済み範囲を確認して次の計画を立てるユーザー依頼
+【現物確認】初回夜の釣り継続・先行告知・手動帰還、通常保存・週初め復帰・最終週の結末に加え、WeeklyRuleService・選択画面・4つの違反効果・通常保存と週初め保存への接続を確認した　EditorログにはWeeklyRuleChecks PASSがあり、既存の9-2au・9-2ayの検証記録を照合した　Unity Consoleの現在取得できたerrorは0件だった
+【実装と仕様の差】現物は本編の週初めに3候補から1つ選ぶ方式で、以前のRULE-01の毎朝方式とは異なる　WeeklyRulesProposalは会議用の仮仕様で、違反の翌日効果を含む　週ごと・毎朝のどちらを完成版へ採用するかユーザーへ確認し、回答前に確定仕様を変更していない
+【ビルド確認】Builds/Windows/20261216_weekly、WindowsQAの同名・移設先のexeを確認した　TempのCodexWindowsWeekly・CodexWindowsReleaseログはSucceeded・errors=0・warnings=21だった　Release側Assembly-CSharp.dllの更新17:21:57よりGameSaveCoordinator.csの更新17:23:42が後のため、既存ビルドを最新ソースの検証済みとは扱わない
+【既知の残件】9-2ayのミニゲームテスト不合格と1280×720のタイマー・ノルマ重なり、初回夜5匹からの手動帰還・保存再起動の通常入力確認、遭遇時の上下左右の背景、4週間の通し操作が残る　魚1013は現在Rotation・Gaugeの設定だがFishingMiniGameChecksは全魚にTidalRouteを要求するため、採用仕様を調べてデータと検証をそろえる
+【次の計画】新規の掟実装やWindows初回ビルドという古い作業順を、既存実装の仕上げ・不合格解消・最新Windows版の一日と保存再起動の確認へ更新した　続いて金曜のメンバー制作物統合、土曜の4週間確認、日曜の回帰と配布へ進む
+【実施範囲】今回の変更は作業計画と本書のみ　素材の削除・移動と既存の製品変更を保持し、テスト・Play・ビルドを新たに実行していない　ログやコードの存在を新たな実操作の合格とは扱わない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1013_EnemyFish.asset` | `dee36880f618ec16e65cdcc7bf78dd360432cc2bc7bc0d683d2e328a0060ad26` | 2026-12-16 JST | ミニゲームの現在の抽選設定を確認 | 分析済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `fb2b5b4d7545e2f5aa6ae52aced1e37fb4235a031fb607560b7f3edf0951d856` | 2026-12-16 JST | 昼1匹・夜継続と手動帰還の実装を確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `22966d1f786ea72079d9cf226c9da25064d0c9f63b5264ecac76fd11e144954c` | 2026-12-16 JST | 全魚のTidalRoute要求と既知の不合格を照合 | 分析済 |
+| `Assets/_Project/Scripts/Editor/WeeklyRuleChecks.cs` | `395f36e44710f6a04f53d761858b8f0f5bf2ad8b5f157289c315c31035668089` | 2026-12-16 JST | 週の選択・違反・翌日効果・復元の検証範囲を確認 | 分析済 |
+| `Assets/_Project/Scripts/Rule/WeeklyRuleService.cs` | `9b0e74247bc197e4c6ab2425ffc499a8974dbde9fdaf5329d62cf5963b800550` | 2026-12-16 JST | SO参照、週の候補・違反結果・予約効果・保存状態を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `c139e20aa815fc6a4e9408a98be1940b18a304680890e46afb8a84e7b6c1d26e` | 2026-12-16 JST | 掟状態の進行保存への追加を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `bf9193ed76f67d3e71ec4e41366d2c6b532a39af835875173fb531a0075cb1b6` | 2026-12-16 JST | 掟の保存・移行と週初めチェックポイントを確認 | 分析済 |
+| `Docs/GameLoopMockup/WeeklyRulesProposal.md` | `21bb8142d1464f20e74567d8e23db53d495261c6b71f3d6b05cc86e4d7a4e6cc` | 2026-12-16 JST | 週方式と違反効果が仮仕様であることを確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `d2b29a5246c398ba24fe6574cb7cc18574128af28530d424e62f52264fd4f385` | 2026-12-16 JST | 最新の実装状況と仕上げ・統合・通し確認の順番へ更新 | 改修済 |
+
+対象集合: 9ファイル、SHA-256 `7711d5566c7f48c4a056ef2dd091f75d2a1e4e628b9df090899ba7a1948483b8`
+
+#### 9-2ba. 潮路の画面配置と魚1013の抽選修正
+
+【実装】2026-12-16 JST、魚1013に、他の魚と共通の潮路設定を既存2種類と同じ重みで追加した　全魚の候補に潮路と正の重みを要求し、個別の設定が実行可能かは既存の抽選器で検証する　潮路はCanvasの基準高と海図の位置を調整し、画面上部のノルマ領域を確保した
+
+【検証】Unity 6000.6.0f1で魚1013の既存検証の失敗を再現し、修正後に合格した　保存サイクル、保存失敗経路、チュートリアル再挑戦、ノルマ期限・各週、掟、時刻・時計の既存検証も合格した　釣り場で海図とノルマの矩形間隔を1280×720で約14px、1920×1080で約22pxと測定し、両方の画面でタイマーを目視確認した
+
+【Play Mode】一時セーブ・指定した開始位置と魚・仮想キーボードで、通常のJキャストから合わせまで進め、潮路・波紋合わせの成功で魚が1匹増え、時間切れでは増えないことを確認した　初回昼の釣果後の会話はJで進み、操作が復帰した　ノルマの中央表示はJ長押しで閉じず、離して再押下すると右上へ移った　`QuotaViewChecks.Run` はEdit Modeの仮想Jで押下エッジを検出できず不合格
+
+【Windows】`6c83000`と既存の作業中差分を含む現在のツリーから `Builds/Windows/20261216_workplan/` にx64版を作成した　Succeeded・エラー0件・警告21件で、実行ファイル・Addressables・FMOD Bankを確認した　Windowsでの起動と保存後のプロセス再起動、初回夜5匹と手動帰還、遭遇背景の四方向、4週間の通しプレイは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1013_EnemyFish.asset` | `00920357c1f393e8a62255f306d76e35001789c47623ad340365bc4db093730a` | 2026-12-16 JST | 実行可能な潮路を抽選候補へ追加 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `c15d33c52b66d06806014659a012b66331dc18f8731bbad616788656de90c455` | 2026-12-16 JST | 潮路が有効な候補として登録されていることを確認 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RouteMiniGameView.cs` | `e3d116a837920565ffe3ed8cb844b9e2a033c8aa939ddb4f4cec027adc7e2ace` | 2026-12-16 JST | 海図の上部にノルマ領域を確保 | 改修済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `27c98fbd857b16a14a56c611e0e7be58ccd49ea31b3aaa875f7c147b3e79eeae` | 2026-12-16 JST | 修正結果・検証範囲・Windows版の場所を記録 | 改修済 |
+
+対象集合: 4ファイル、SHA-256 `0451f23a9893137f8299ff05a01c697a45ec8704aa0baf2e92d92c5b688007f8`
+
+#### 9-2bb. Good・Greatの獲得匹数と釣果数強化の追加計画
+
+【出所】2026-12-17 JST、ユーザーがGoodを1匹、Greatを2匹へ変更し、1回で釣れる数量を増やす強化が存在しなければ追加を検討する計画を求めた
+【静的確認】MiniGameResultPresenterはGood・GreatともInventory.Addの既定値1とRecordFishCaughtの1回通知を使っていた　UpgradeEffectとUpgradeServiceの現行効果はMoveSpeedとFishingGainで、FishingGainのSOは釣りやすさを改善する定義だった　釣果の匹数を増やす強化は確認できなかった　強化の詳細画面は現在割合で効果量を表示するため、数量強化には匹数の表示を接続する必要がある
+【計画】Good1匹・Great2匹・Miss0匹と実獲得数の表示、所持品・ノルマ・匹数を条件にする掟への反映を追加した　釣り成功1回と獲得匹数を区別し、演出中断・保存失敗・連打で二重追加や進捗の食い違いが起きない確認を含めた
+【強化の候補】釣果数アップを既存SOと購入・保存の仕組みへ追加する候補とし、整数加算ならLv1でGood2匹・Great3匹という第一案を記録した　採否・加算または倍率・価格・上限・段階値、初回昼の1匹制限を例外として保つかは確認中とした
+【実施範囲】CATCH-01・UPG-02、作業計画、本記録の更新のみ　製品コード・SO・テストは変更せず、Unity実行やテストは今回行っていない　既存の作業中差分は保持した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/FishingGain.asset` | `8cdd01af3ea3106a2c163b15c3b5b718e2b2e876b1386a8db7e38ac1d92c12ea` | 2026-12-17 JST | 現行の釣り強化が数量増加ではないことを確認 | 分析済 |
+| `Assets/_Project/Scripts/Core/GameProgress.cs` | `a2bdaf11783bc7ae814b0d8949444288c52a6f10263d45c4aba0b86e63678bf8` | 2026-12-17 JST | 魚ID単位の釣果通知を確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | `30ad43f4bbafdaf8fa7c052b9f97998167ac3857482e8809a90197709455d010` | 2026-12-17 JST | 現行の効果種別・段階別の価格と割合を確認 | 分析済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | `29d4447d82853414a6a3c6a35393b928dfb4b4497c3f89c502847a46055eb3b6` | 2026-12-17 JST | 強化画面の効果量と段階表示を確認 | 分析済 |
+| `Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs` | `1c85093685ec3e531628b94451b1a9c5534bda67227b5fe1c2ba88e3039ccd0c` | 2026-12-17 JST | 現行の2効果と購入・倍率の計算を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/MiniGameResultPresenter.cs` | `cd333e3027e52bc48307dd02a94a4c76e0f5e121a7337eb682f82128bf251370` | 2026-12-17 JST | 成績別の演出と共通の1匹追加・通知を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `0d5c56fa4a927947363aa0c70afbd7be85456ac996bae8f0ea9d204aec103144` | 2026-12-17 JST | 成績別数量・追加強化候補・保存と掟への反映・確認条件を追記 | 改修済 |
+
+対象集合: 7ファイル、SHA-256 `5e33809c1d1b009fe861e4d3006ccfe666ba6b1121296b96f7cd1f68d8d5d4bc`
+
+#### 9-2bc. 未登録の魚イラストと名前・説明付きSOの追加計画
+
+【出所】2026-12-17 JST、魚の画像はあるがSOへ未登録のものを調べ、名前と説明を追加する計画を立てるユーザー依頼
+【調査】FishDefinitionのスクリプトGUIDをAssets全体で検索すると魚SOは13件で、全件に名前・説明がありItemCatalogへ登録されていた　SpriteのGUID照合では通常魚8件・異形魚5件が既存画像を参照していた　SourceAssetsに通常魚4点と異形魚8点の未登録画像があり、現在の魚画像との生バイトSHA-256も一致しなかった
+【追加候補】通常魚はsakana_016〜019、異形魚はfish_005〜012の計12点　Assets内のsanana002_maguro.pngも魚SOからの参照がなく、追加または既存魚の差し替え用途を確認する別候補にした　既存のビンチョウマグロはsakana_002.pngを参照していた
+【名前と説明】画像の診断用一覧を作成して目視し、通常魚4件はローカルコミット0772e6eのコブダイ・ナンヨウハギ・ミズクラゲ・カクレクマノミを名称の根拠にした　異形魚8件は見た目に合わせた仮名と創作説明を作業計画へ記録した　既存のEnemyFishの日本語名整理も候補にし、対象ID1013の参照を保つ
+【計画】原本を保ちながらSpriteを採用し、重複しないItemIdと名前・説明・異形分類・売値・難易度・ミニゲームをSOへ登録する　ItemCatalogと使用中のFishCatalog・釣り場の候補へ接続し、昼夜抽選・釣果数量・売却・保存復元を検証する　4週目の対象魚の抽選率への影響も確認する
+【実施範囲】作業計画・素材リスト・本書の更新と診断用一覧の作成のみ　採用元の画像・既存のSO・製品コードは変更せず、Unity・テスト・ビルドは今回実行していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sanana002_maguro.png` | `cea74f6dc80677a8e7d5ddb28a8f920c7179b6319e9eafee6f716fa1509fc6e7` | 2026-12-17 JST | 既存SOからの画像参照がない候補を確認 | 分析済 |
+| `Assets/_Project/SO/Item/ItemCatalog.asset` | `da917abba1518d352078ccfdc9b61e894f8e1709d6c691883abff76b2305c170` | 2026-12-17 JST | 既存の魚SO13件の登録を確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/Item/Fish/FishDefinition.cs` | `f2c64609d4489b6599171cc0fea4f79c5a9de46dc410e0351c6ceb26850ad41e` | 2026-12-17 JST | 魚の分類・画像・ミニゲームなどの定義を確認 | 分析済 |
+| `Docs/GameLoopMockup/GraphicsAssetList.md` | `acc92a0249c257d13cf62d601fa42c1e05e708c2aa675dba8204f031b872b615` | 2026-12-17 JST | 未採用魚素材と追加計画の対応を追記 | 改修済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `c96f4ca635fbe505e1daf12b78436cd3b6e7f5526c8d61c59e9dd56f62b3cd99` | 2026-12-17 JST | 名称・説明の候補と登録・実操作確認の計画を追加 | 改修済 |
+| `SourceAssets/Graphics/Fishing/Fish/Normal/sakana_016.png` | `748f5b9ddee8cf494a721e11d8c9ed6a86b57db839efbce9ee17afa5e6403806` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Normal/sakana_017.png` | `30a2b3bbc77dd484780c7f350fcfffec92a5d976885631e22d849626d09e5819` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Normal/sakana_018.png` | `11bb487eac6af06457ba833e4b192b463b2a0940a3373bf0a46a7ae1bf2b5353` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Normal/sakana_019.png` | `1d204e9faf850317b4298d7821f364c079ae8c0f211522c2d4a42cac6379e93d` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_005.png` | `24f018b34832a51bc668df0ce6e5069b4e36865b731f9bfe2dcbeec36a6c46b3` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_006.png` | `d2b2553f035c0b094c254a8cb136c1b699ac6710d7f0971426a284701e20d905` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_007.png` | `e63ec0e3931aece7bc9b94b29ab2ab19fbda3169ee6c6b4a9a5d25572c568cd9` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_008.png` | `09d864cb0d3fda7c78b3bd4d7734f01411f35ad0a45625174887d0908960ca3b` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_009.png` | `82f54e7e4e74e0c685093887b9de3e334776b2a2cba546f97a331a70ffbc0c77` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_010.png` | `e94e633f42d2ed49c8ad0a3939b7084cb9be798d18d9e5de3899d2811e9ae64a` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_011.png` | `fa0d692cbaa29f3e848a1bf664d46486df5a602fe8cc4b64f4ea44e75ba4118a` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+| `SourceAssets/Graphics/Fishing/Fish/Strange/fish_012.png` | `a28bad52e573d4fca11c026bc789b7ded1e8a1da0db8f6395c9fe4005820b40a` | 2026-12-17 JST | 未登録候補の画像を目視し既存画像と照合 | 分析済 |
+
+対象集合: 17ファイル、SHA-256 `e252b904d75a75e0b4c2bccfe1eecd07cfbd27641137de6f2d96c0733826e9fc`
+
+#### 9-2bd. 12月17日追加計画の実装と検証
+
+【実装】未登録画像12点を採用し、魚SO 1014〜1025に名前・説明・Spriteを設定してItemCatalogと25個の釣り場候補に登録した　夜限定魚の抽選重みを調整した
+【数量】Good 1匹、Great 2匹、Miss 0匹とし、在庫・週間ルール・ノルマ通知に実際の獲得数を反映した　初日のチュートリアルは従来どおり1匹とした
+【判断】価格は既存の基準に合わせ100とした　釣果増加用の強化は仕様未確定のため追加していない　独立したFishCatalogとGameDatabaseのアセットは作成していない
+【検証】Unityで魚データ、釣り場、夜間抽選、数量、在庫上限、売却、保存再読込を確認した　既存のノルマ・保存・週間ルール・強化・釣りミニゲームのチェックも合格した　Play Modeでは結果を模擬入力して表示とノルマ反映を確認した
+【限界】Windowsビルドは成功し起動ログを確認した　Windows版の画面操作による通しプレイは未確認
+
+| 対象 | 生バイトSHA-256 |
+| --- | --- |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_016.png` | `748f5b9ddee8cf494a721e11d8c9ed6a86b57db839efbce9ee17afa5e6403806` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_016.png.meta` | `6f7b98990040a10026f8471fadd37b9619db56b3e0046ca81cf57a20a879cfd1` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_017.png` | `30a2b3bbc77dd484780c7f350fcfffec92a5d976885631e22d849626d09e5819` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_017.png.meta` | `64cbee2a84e8c1f32de96ede6679d30a4b36f33fde7b8f2b5f1b8cab2623275d` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_018.png` | `11bb487eac6af06457ba833e4b192b463b2a0940a3373bf0a46a7ae1bf2b5353` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_018.png.meta` | `0ecfdb24c4dade3a04df22a9c902b12398d2ea806247e0f0b2986898eb1bddbc` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_019.png` | `1d204e9faf850317b4298d7821f364c079ae8c0f211522c2d4a42cac6379e93d` |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/sakana_019.png.meta` | `1b4ad9c9059d817b2eac84657aa0a1d7d1d53245ce26a9507aa69101551280f7` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_005.png` | `24f018b34832a51bc668df0ce6e5069b4e36865b731f9bfe2dcbeec36a6c46b3` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_005.png.meta` | `4ebd4585e154fa2fcf81c12fae784a04bb70bbaac90d87ccfb452d5417a56757` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_006.png` | `d2b2553f035c0b094c254a8cb136c1b699ac6710d7f0971426a284701e20d905` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_006.png.meta` | `7381fdaf1a969ef9b8558102b2312179ea75408ba423047ffd3a2c0252c1308c` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_007.png` | `e63ec0e3931aece7bc9b94b29ab2ab19fbda3169ee6c6b4a9a5d25572c568cd9` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_007.png.meta` | `25a86bfd5d4f6a58093ced947bf1ddf559507aee7b99aba6107410b6f037475d` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_008.png` | `09d864cb0d3fda7c78b3bd4d7734f01411f35ad0a45625174887d0908960ca3b` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_008.png.meta` | `3ca432f2b74764ff2e9b11e992d190f524d25801b7598edf1c19e1ce989b8eda` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_009.png` | `82f54e7e4e74e0c685093887b9de3e334776b2a2cba546f97a331a70ffbc0c77` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_009.png.meta` | `f406e8cee47fb30b7fbce5bbf0bc16a8dbe5b58d2b46a7781fa33ea03dd039d7` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_010.png` | `e94e633f42d2ed49c8ad0a3939b7084cb9be798d18d9e5de3899d2811e9ae64a` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_010.png.meta` | `2f16c6e69fe39589894d6ef3019d9b756efe5aa823535fe1197c1f01043ee421` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_011.png` | `fa0d692cbaa29f3e848a1bf664d46486df5a602fe8cc4b64f4ea44e75ba4118a` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_011.png.meta` | `2d7951ded8a4c353cface23be428369e4665b9f675dff7499de44a78b12710d0` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_012.png` | `a28bad52e573d4fca11c026bc789b7ded1e8a1da0db8f6395c9fe4005820b40a` |
+| `Assets/_Project/Graphics/Fishing/Fish/Strange/fish_012.png.meta` | `7a3296d79cb38e99488fe7ed346443be66b08a7dc4ee556e26d0d4010b83b9b2` |
+| `Assets/_Project/Prefab/Fishing/FishingSpots.prefab` | `0cac94c7e3b569b116792c9a720e5587512296ea9aa195bebc1bc7eb6ed55e36` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1014_Kobudai.asset` | `06a5ebe7ed355610ed3d35eab2b9e4901e7e512b43075ecf56ce296b9cde94f7` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1014_Kobudai.asset.meta` | `d52ac01e0511499b6ee051c7a0b6b0d42b2727313d02291cb9fa146d30165d38` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1015_Nanyouhagi.asset` | `b81d46209535de2989422fd2c20ec035d0d562714a7dd6bd9545abca2467a577` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1015_Nanyouhagi.asset.meta` | `8e0f9f44a0682fce6e1fd9ec08122556d10386576cbc8012f7159930f003b66f` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1016_Mizukurage.asset` | `a48283df4043989ddca8247d5de1293878f0447149b9b96350c86446b78d9a13` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1016_Mizukurage.asset.meta` | `67437d95de4cfe66cf99b9fa690198c17dc521b43585d474042d4bc34672404b` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1017_Kakurekumanomi.asset` | `9a67749856d5d2c18c683ff1ea7ff2cabd9f15f15dcea4abb487d5e9fe5c3493` |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1017_Kakurekumanomi.asset.meta` | `364e872b3cd2a747b71cee15a43fdad1c77bffaee10ed00fdc8c15033ffc6924` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1018_Haradokei.asset` | `405a4f1079e71665f56e2c313c198d226138e68996d78cc4dd0928ef0d7885cd` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1018_Haradokei.asset.meta` | `56734f27ccdb855747453e9b77f77691e09f4bb37e2e9a4bccb173627f927cd5` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1019_Kokenokogiri.asset` | `34de0d7fe3925e9822704b19d8945bfa2259335d08cdc7e53be828b5a55a6c5b` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1019_Kokenokogiri.asset.meta` | `f909d7c9ddfa7150308ea60f8cf2e354141174ff651705bed9844de5f75c943f` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1020_Akameuo.asset` | `b3a8ec9178a7bb6f57658206668a052fa437b3ec25914587250f9e3798f947d7` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1020_Akameuo.asset.meta` | `9459c274b4fdae02fc01525a488410720d51d9fc7b92211db42af342df993367` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1021_Wazukiuo.asset` | `dae445d4660e08fa4fc1a3c2d4b41954fa9a634748b9f641469d1313393ba369` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1021_Wazukiuo.asset.meta` | `7faea8348fd09e1cd5791ef527b10adb742be8c4b79c7e00375a0703a485e305` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1022_Honekuchi.asset` | `8a0fc99f5d734be8b67ed1f1f62e97e5a454df2789140adad67c5b24c6a344fa` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1022_Honekuchi.asset.meta` | `2d062c74ad513c10ba91d6987d3ee95fc32bb6ebae33ba9cae7a7bfec6500912` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1023_Fujikibazo.asset` | `4c73ae74c69d5c3c63c89b0e553fff58e667ad3f1afd83ce73cbc6c95ffaa55c` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1023_Fujikibazo.asset.meta` | `f4134312d074179433101e4abad93b2d1ed30b4b90f6ef6ac507a5bed1fb08ae` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1024_Shirozura.asset` | `3b3001712b9d7237f8ba5bdd80d388ecf2092574e43a9bf32d645a5d34c2e3b4` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1024_Shirozura.asset.meta` | `bbf39cc30e33197481487179bee225f7816312a004b7915337ceaf7996b2f66a` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1025_Hitomoshio.asset` | `0f3a1b531b804f2c1b62a37713d3847266973c337bcf741bca3d7e36210c0fe3` |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1025_Hitomoshio.asset.meta` | `443f3aeb05b40ebfb4f9925d435ba22311442f0a41c8ca3c47632d14af827341` |
+| `Assets/_Project/SO/Item/ItemCatalog.asset` | `66c1b2bd9bb1d8871e430865bc3656a70eb2cd185dc3f46125dd74d6d7528911` |
+| `Assets/_Project/Scripts/Editor/FishingContentChecks.cs` | `ada29351bd86403c4888da7bd414683d75be5d12dc253e2b152c9d45e103daf7` |
+| `Assets/_Project/Scripts/Editor/FishingContentChecks.cs.meta` | `35a12b1988eeccfd216a168f765603f509084e31e7aa4830b5f21dfb5364a785` |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `a5024e6274726ebfded2a46c7bc3c06e6f787a109d34b2ebb75919d01adaa30f` |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `8a4a3c7f038eead911b837ec4a68acceabd2e729bd46114bc715198efb37e620` |
+| `Assets/_Project/Scripts/MiniGame/FishingCatchQuantity.cs` | `faaa48d5e13056b507510ee135a5e425f60eb761be334e22b24ef8cb92605ef1` |
+| `Assets/_Project/Scripts/MiniGame/FishingCatchQuantity.cs.meta` | `a40820cbf19e7ff6a533ab2dba4b637574df05a3827ae2edd92ee3b9d5c8ecd4` |
+| `Assets/_Project/Scripts/MiniGame/MiniGameResultPresenter.cs` | `fb26ad93538fb34cebe48441508f9997ec8c3be2f339914a6a0bc601b766cf19` |
+| `Assets/_Project/Scripts/View/MiniGameResultView.cs` | `dead846ec13853a9ba39288e311ded59b0e48637b1c17cbf0d873c5882ed81b2` |
+| `Docs/GameLoopMockup/WorkPlan.md` | `3a69744ff5df030bb2499b98039abe7f53e940860cef5310aaf51e75bf733090` |
+
+対象集合SHA-256: `72a9651613c59926ec3add6f42c9c02c8ac550bfccfa43658bd237629a9a1b39`
+
+#### 9-2be. 自動網とmainの統合
+
+【実装】4件の競合を解消して両ブランチの登録・シーン参照・取引を統合した　草だけの日は購入枠から自動網を外し、残高と設置数も変更しない　網の抽選は従来の経過日数を使い、週初めへの復帰と新規開始で所持金と網を同時に復元・初期化する
+【検証】2026-12-19 JST、Unity 6000.6.0f1でコンパイルエラー0件　AutoNetChecks、WeeklyRuleChecks、GameSaveCycleChecksが合格　購入枠の制限前・制限中・解除後、FishingStageの保存済み参照、週初めでの網・釣果・残高の復元、旧形式の再開と新規開始を一時データで確認　通常入力によるゲーム全編のプレイとWindowsビルドは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Item/ItemCatalog.asset` | `41b8d56a151e9439ba2dda1fc22d8e8113eb9a8e406b66cffc3eb11b9629d3b3` | 2026-12-19 JST | 32件のGUIDとアイテムIDの一意性を確認 | 改修済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `9b40409b6872567f5bf79f26be11be5e2d11db4299686883d56f64bacedafe32` | 2026-12-19 JST | Unityで自動網4基の設置地点と掟・遭遇・波音の参照を確認 | 改修済 |
+| `Assets/_Project/Scripts/AutoNet/AutoNetService.cs` | `ee12ab0cf296fb112a7d0890bf133befa0280fb1fffd2435a5d55d2383efa9b7` | 2026-12-19 JST | ゲーム開始からの経過日数で抽選し既存の抽選検査が合格 | 改修済 |
+| `Assets/_Project/Scripts/Editor/AutoNetChecks.cs` | `a9814979b542556bf5a7db0c92ed2d63721f1b6dca546d86d423885924c1e94a` | 2026-12-19 JST | 一時セーブの置き換えをロックで失敗させ全自動網検査が合格 | 改修済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | `ee24b9d047e5c69b5565157c369823c8d3298620e921fa878404442390feb536` | 2026-12-19 JST | 既存のセーブと新規開始の検査が合格 | 分析済 |
+| `Assets/_Project/Scripts/Editor/WeeklyRuleChecks.cs` | `6bdf05aa1277638818d3f773e7d970c982776fbbc41c1f546a2cef87f0f73d62` | 2026-12-19 JST | 既存の掟の発動と解除の検査が合格 | 分析済 |
+| `Assets/_Project/Scripts/ExchangePoint/ExchangePointService.cs` | `b0d55e1f8ff8dccf2ecfdf06ff982b886e8c133b80cf32b105dd393634ed0803` | 2026-12-19 JST | 購入時の設置・掟の制限と売上通知を統合 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | `f37dbc7d9068d3594d6e96fce547456e0253455ce6f8e96fb9eb9a18efc23ce0` | 2026-12-19 JST | 草だけの日を前後する購入枠と強化枠をUnityで確認 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `7aed949d18db5b34dd0d0fcd37624624733dd67aa57dfd3b25b0b0ff45a40cd0` | 2026-12-19 JST | 所持金・釣果・自動網を同じ保存点に記録し復元 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `fd2a8a7e1c3cb7907f24427f7d74069cd18cd9127a83fd2f401c4d745d31594c` | 2026-12-19 JST | 釣り場の自動網と掟の依存登録を統合 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `ada022ad9033e09de862f0ac313c33acb7fcaac56c1f84b09c8b0c77d9cdb108` | 2026-12-19 JST | 週初め保存に網の状態を追加し既存セーブとの区別を保持 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `e5380e323286f23110404cde6d7a379a4542983a12b6f12b57973bd095d26c8a` | 2026-12-19 JST | 週初めへの復帰と新規開始で網と所持金を同期 | 改修済 |
+
+対象集合SHA-256: `98ce96511e43d59ce5240f0b9dce297ace6c8417f885611f447a0670ed1b1afc`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
 | --- | --- | --- | --- |
-| R-01 | 仕様差 | TutorialControllerは上位存在を見た後CatchNightFishへ進み、交換が初夜出発前にある　TUT-01と一致しない | 初回撤退・再出発の遷移と呼び出し元を実装時に照合し、AC-01・AC-02で確認する |
+| R-01 | 初回進行の通し確認 | 9-2auで夜の釣り継続と手動帰還の実装・自動検証を記録した　通常入力で5匹釣って帰還し本編へ進む確認が残る　掟は9-2azの仮の週方式が実装済み | 初回夜から本編の一日までを通常入力で確認し、掟の採用方針をそろえる |
 | R-02 | 対応済み | 9-2dで同時間帯の別時刻・同時刻・過ぎた時刻・翌日指定の契約を実装した | GameTimeChecksの境界検証と9-2dの結果を参照する |
 | R-03 | 対応済み | 9-2cのチュートリアルに続き、9-2dでEditor確認ボタンとStart系APIも時計の更新へ統一した | GameTimeChecksの時刻・時間帯・通知の整合確認と9-2dの結果を参照する |
 | R-04 | 対応済み | 9-2dで_currentDay・_currentWeekを含む派生購読と通知をDisposeし、破棄後の更新を拒否するよう変更した | GameTimeChecksの破棄後更新と二重Disposeの確認を参照する |
 | R-05 | 入力の確認 | Inventory.Add・Has・Removeに正数量の検証がなく、負のRemoveは数量増加に使えてしまう | 取引の境界で正数量を保証し、関連呼び出し元とAC-07を確認する |
-| R-06 | 永続化の差 | GameDataの現行項目は音量・会話履歴で、新しい進行状態の復元を示すものではない | TBD-05を決め、SAVE-01とAC-10を確認する |
+| R-06 | 再起動検証の未完了 | 9-2aqで進行の保存・復元と週初め復帰を実装し、Unity Play Modeで同一プロセス内の保存と再開を確認した　OSプロセス終了後の再起動とWindows配布ビルドは未確認 | REL-08とAC-10をWindows配布ビルドで確認する |
 | R-07 | 証拠の限界 | 既存資料にMCPが計画のみという古い記述と、接続確認済みという新しい状況資料がある | SRC-007と実接続で判断し、関連資料を次の更新時に整合させる |
 | R-08 | 検証の不足 | 全コード・全参照・Unity実行・性能・素材ライセンスは未監査 | 各改修の関連範囲を拡張し、必要な検証を追加する |
+| R-09 | 初回遭遇背景の実プレイ確認 | 9-2apでEditor固定カメラの修正後画像は確認したが、243°の左上と海向き180°の森林端が残る | タイトルから初回遭遇まで進め、回転中の背景境界が許容できるか実プレイで判定する |
 
 ### 9-4. 実測・仕様判断が必要な候補
 
@@ -1189,15 +2775,15 @@ Addressables版TradeFontにmainの「接」「直」を追加し、両親の文�
 
 | 責務 | 現行の所有者・境界 |
 | --- | --- |
-| 経過秒・時刻・日付・週 | GameProgressが所有　初期7×3600秒、時刻は一日内の秒から算出、日付は累積日数+1、週は累積7日単位+1　GameSecondsは読取専用で公開する |
+| 経過秒・時刻・日付・週 | GameProgressが所有　初期7×3600秒、チュートリアル中は0日目・0週目　完了後の朝7時を本編1日目・1週目とし、開始日の暦日との差から日付と週を算出する　GameSecondsは読取専用で公開する |
 | 時間の加算 | RootのGameClock.TickがClockControllerの停止要求がない場合だけTime.deltaTime×60を加算　timeScaleの影響を受けるため、常に実時間へ追従する保証ではない |
-| 自動進行の停止 | RootのClockControllerがPauseごとの解除権を管理し、タイトル・会話・買い物・チュートリアルが自分の要求だけを所有する |
+| 自動進行の停止 | RootのClockControllerがPauseごとの解除権を管理し、タイトル・会話・買い物・毎朝のラジオ待ち・結果UIが自分の要求だけを所有する |
 | 時間帯 | GameProgressで19〜翌4時を夜、17〜19時を夕、7〜17時を昼、4〜7時を明け方として判定 |
 | 時計表示 | GameTimeViewが時刻を24時間で循環させ、角度180−時刻×15をlocalRotationへ設定　現行の文字盤・針に依存する |
 | 初回進行 | TutorialControllerが段階と通知を所有　現行の仕様差はR-01・R-03 |
 | シーン表示・登録 | CampStageLifetimeScopeがシーンのGameTimeViewを登録し、RootのGameLifetimeScopeが共有状態を登録 |
 | メニュー入力 | MenuInputServiceが所有者を1つに制限し、自分で生成したEventSystemを解放　InputModeServiceが入力マップを切り替える |
-| 保存 | SaveServiceが保存先とファイル更新を扱い、検証用保存先のコンストラクタも用意されている |
+| 保存 | SaveServiceがファイル更新を扱い、GameSaveCoordinatorが進行・週初めチェックポイント・手動保存・夜と朝の自動保存・復元を調整する　OS再起動後の復元は9-2aqで未確認 |
 
 #### 9-5b. テストの重複・検出力
 
@@ -1208,11 +2794,11 @@ Addressables版TradeFontにmainの「接」「直」を追加し、両親の文�
 
 | 項目 | 仕様（第8章） | 既存の実装 |
 | --- | --- | --- |
-| 初夜の遭遇と完了 | TUT-01・TUT-05 | 遭遇→夜釣り→帰還→ラジオで完了する制御がある　再出発時の区切りへの接続が必要 |
-| ノルマ・夜の掟・強化 | TUT-03・RULE-01・UPG-01 | 読んだTutorialControllerにこの順序の接続はない　別モジュールを含む全実装状況は未確認 |
+| 初夜の遭遇と完了 | TUT-01・TUT-05 | 9-2acで初回キャストから一人称の遭遇と強制帰還を接続した　報告から同夜の再出発は9-2z参照　AC-01全体のUnity実操作は未確認 |
+| ノルマ・掟・強化 | TUT-03・RULE-01・UPG-01 | 9-2auの初回夜変更と9-2azの週の掟・4つの違反効果・保存接続を確認した　毎朝方式との採用方針、通常入力の通し操作、担当メンバーの網強化の統合状態は確認が残る |
 | 時間・日付 | TIME-01〜TIME-03 | 9-2dで累積秒からの時刻・日・週・時間帯の更新口を統一　朝の業務処理と保存は残作業 |
 | 状態の共有 | STATE-01 | GameProgressとInventoryのRoot登録あり　通貨・取引の一体更新は今回監査していない |
-| 保存 | SAVE-01 | GameDataは音量と会話履歴　進行データの追加が必要 |
+| 保存 | SAVE-01 | 9-2aqで既存の音量・会話履歴を保ちながら進行・所持品・残高・強化・消耗品効果・ノルマを保存し、タイトルから再開する処理を追加した　夜・朝・ポーズ保存と週初め復帰はテスト済み　OS再起動とWindows配布ビルドは未確認 |
 
 #### 9-6a. 開発段階に対する評価状況
 
@@ -1230,6 +2816,22 @@ AC-01〜AC-12のUnityでの合格は未確認とする
 | Unity Pipeline | manifestでは0.7.0-exp.1 | 既存参照あり　SRC-007では今回の接続に未使用と報告されている |
 
 ### 9-8. 文書検証・最終レビューの判断
+
+【自動網とmainの統合QA】2026-12-19 JST、9-2beの12ファイルの生バイトSHA-256と対象集合、節番号および表の整合を確認　既存および一時検査の合格範囲を9-2beに記録
+対象集合SHA-256: `98ce96511e43d59ce5240f0b9dce297ace6c8417f885611f447a0670ed1b1afc`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `19d74723aca7b6562cc1fdc72b06c5cc22022e6b8547a35dbd985f06c0de7b62`
+
+【12月17日追加計画の実装QA】2026-12-17 JST、9-2bdの59ファイルと対象集合を照合した　Unityの内容チェックと既存チェックは合格し、Play Modeで模擬結果の表示・在庫・ノルマ・保存を確認した　Windowsビルド成功と起動ログを確認したが、Windows版の画面操作は未確認
+対象集合SHA-256: `72a9651613c59926ec3add6f42c9c02c8ac550bfccfa43658bd237629a9a1b39`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `19f2078e97b8afbd7949c1de6a890b76859a5f892ee33261745d8dc43f82380e`
+
+【未登録魚の調査と追加計画QA】2026-12-17 JST、9-2bcの17ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画と素材リストの表、文書のgit diff --checkを照合し合格　既存13件の魚SOとSprite参照、未登録画像12点と追加用途候補1点を区別し、名称・説明の候補を記録した　魚SOの作成やUnity実行は今回行っていない
+対象集合SHA-256: `e252b904d75a75e0b4c2bccfe1eecd07cfbd27641137de6f2d96c0733826e9fc`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `a7e4a16c51a383239f88fd1c285ca808267eb5cb91b4cedbaa2aeca65fc567ae`
+
+【12月17日の成績別釣果・追加強化計画QA】2026-12-17 JST、9-2bbの7ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表、文書のgit diff --checkを照合し合格　確定した成績別の基本数と、確認中の強化方式・初回昼の例外を分けて記録した　今回は計画更新であり、製品コード・テスト・Unityの新たな合格記録は追加していない
+対象集合SHA-256: `5e33809c1d1b009fe861e4d3006ccfe666ba6b1121296b96f7cd1f68d8d5d4bc`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `105f4fd2f07f23a30bd0de3898f3992246ee114a2f456c4bd511416fcbb8de8b`
 
 【文書QA】2026-10-29 20:25:31 JST、0〜9章と旧構成の対応を検査した
 9-8より前の本文SHA-256: `5754c62d4a6823464b98a8cca0fd84ea38fc2d5a6dfc79a50daa0b6bcca0920a`
@@ -1260,6 +2862,21 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 【時計更新口統一後の文書QA】2026-11-04 17:24:38 JST、9-2dの13ファイルと集合のSHA-256、本文ハッシュ、表の列数、ローカルリンクを照合し合格　対象差分のgit diff --checkも合格
 9-8より前の時計更新口統一後本文SHA-256: 40ecec79d4bb1686c9e90e8cd4ea354c89a401882a260bbe30023c1b508bbb7d
 
+【節番号修正後の文書QA】2026-11-17 JST、重複していた9-2oを修正し、見出し番号の一意性と9-2a〜9-2iの連続性を確認した
+9-8より前の節番号修正後本文SHA-256: 8531d71021ffb23d54a457c94786719c957728fec7644d023e02f9ddb8d0cda0
+
+【ノルマ表示共通化後の文書QA】2026-11-17 JST、9-2pの対象集合と本文のSHA-256を記録した
+9-8より前のノルマ表示共通化後本文SHA-256: 33f17e0713a40557fb3591ec2dd3d8c76e3b45b7b5521425e5658d11fc019492
+
+【Slider接続後の文書QA】2026-11-18 JST、9-2qの対象ファイルと集合のSHA-256を取得した
+9-8より前のSlider接続後本文SHA-256: 62843f2342e0c6271c1dc1587a2bc519649935b4adfccfb527aa91a2a257ad8b
+
+【QuotaPresenter登録後の文書QA】2026-11-19 JST、対象集合のSHA-256と設定参照を照合した
+9-8より前のQuotaPresenter登録後本文SHA-256: b5b3bef43c43c6bd56b4418165053425e8dcedc95a75614a3e274cb51525d2f5
+
+【本編開始日変更後の文書QA】2026-11-19 JST、9-2sのファイルと集合のSHA-256、本文ハッシュを取得した
+9-8より前の本編開始日変更後本文SHA-256: 2eace8a0efb197fd03bb75a62f5d943897918ccbe958a4ea096ad50f21ab189c
+
 【交換所強化・調合追加後の文書QA】2026-11-12 18:08:09 JST、9-2gの対象41ファイルのハッシュと集合ハッシュを照合し、仕様と仮値、実行結果と未確認範囲を区別した
 9-8より前の改修後本文SHA-256: `e2f742fd6941850cc98718029232f5cdccc413d3e7617c979887bab9a463948e`
 
@@ -1276,3 +2893,176 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 9-8より前の改修後本文SHA-256: `e2f03986fffc4f8c3248f77eff676215355ad074d7dab550fe571d1e308cf6a2`
 
 【main統合後の文書QA】2026-11-19 JST、9-8より前の本文SHA-256: `7df403f7be4063e8d925822914993a9d2e3a8fe7d5d6935f2890c1239f07485a`
+
+【ノルマブランチのmain競合解消後の文書QA】2026-11-19 JST、両側の作業記録を保持し、競合番号の対応を9-2tに記録した
+9-8より前の競合解消後本文SHA-256: `7889af04d3805bea2b59601c7ade6f3345b93b432ce06054971a489852b34193`
+
+【朝の期限判定後の文書QA】2026-11-19 JST、9-2uの6ファイルのSHA-256を生バイトと照合し、対象集合のSHA-256は cb29403e3f82a6cae077c073831c359abf1600af3c98fce2a24996688d0e8107
+9-8より前の朝の期限判定後本文SHA-256: d7459067fdde111deab59b2ce5d2abc57befd943bec19a73a2bc9efaf90fb194
+
+【ノルマ発表のJキー確認の文書QA】2026-11-26 JST、9-2wの8ファイルの生バイトSHA-256一致と件数を検算した
+対象集合SHA-256: `8b39fdf6626c24c41b1db12a3c9a555991d5b5475dca3adf1163df8aeb45388a`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `be0c34e641c9b8b4048124a3f17878d1b1a4d35259629ef9daec02ae10869206`
+独立レビューは未実施　入力検証の初回不合格と再試行のライセンス制限、Play Modeの未確認を9-2wに明記した
+
+【夜釣りの自然進行の文書QA】2026-12-03 JST、9-2xの6ファイルのSHA-256を生バイトと照合し、件数・対象集合と差分を検算した
+対象集合SHA-256: `0f09dacd06894396bd3fef2f8355af060252abc1a5d24420f64edbe6627cc5e0`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `30577bebe04c5772710775079ecbcfcc7adca63d75d5d0fea49fce78ec428175`
+独立レビューは未実施　Play中の再コンパイルによる初期化例外と復旧、独立データでの検証範囲を9-2xに記録した
+
+【焚火の休憩の文書QA】2026-12-03 JST、9-2yの16ファイルの生バイトSHA-256と件数を照合した
+対象集合SHA-256: `ccd8cbcdcdb718a5dbdb41ffbfb9849806b23c3a8c98534ba6675b9e7314fcf9`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `89c33c607d1e39f49193b7ae8c71e8c9ef3d1aa3ee919ba22d6f1fa98db428ba`
+独立レビューは未実施　実Prefabの境界検証、実シーンのキー操作と画面確認、および既存未コミット変更との作業境界を9-2yに記録した
+
+【毎朝のラジオ開始・期限朝結果UIの文書QA】2026-12-03 JST、9-2zの26ファイルの生バイトSHA-256と件数を記録した
+対象集合SHA-256: `cd4b0f9bfef62899cbef57f49341e76fe3b7ff8fa088b233da7ac74559f87e60`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `590e0872029dd99ab894ae74324fc747d3723f1ee718f529ae570ee2c2547981`
+独立レビューは未実施　自動入力の初回不合格、設定漏れと再検証、ツール要求のタイムアウト、未確認範囲を9-2zに記録した
+
+【ノルマ判定ラジオ会話・GAME OVERの文書QA】2026-12-03 JST、9-2aaの10ファイルの生バイトSHA-256と件数を照合した
+対象集合SHA-256: `20135dbe62625411359e9e8e9363a32cc2d72d7aa7495f8949245345f79dffd9`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `513f32b7be4545ff96f2d60c4b0c9cf1894a3451bf0bb040966c6e1a1a08c7f4`
+独立レビューは未実施　初期化例外・再生状態の切替による不合格と再実行、話者名の修正、ツール制約と未確認範囲を9-2aaへ記録した
+
+【夜釣りの保存点への再挑戦の文書QA】2026-12-03 JST、9-2abの17ファイルの生バイトSHA-256と対象集合を照合した
+対象集合SHA-256: `a0d59597b0bcc30fb36231ff36b29cfc30e7d2f7a5ba589b0d7c0b6514478393`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `6f3e8b1a304042970c855704b2806c6ca1eaa5e4702e2f319016c6dd36416b7f`
+独立レビューは未実施　登録名不一致の初回不合格とGUID修正、再試行、実セーブの隔離、セッション内の保存点という範囲を9-2abへ記録した
+
+【再挑戦のキャンプ帰還と主人公の沈黙の文書QA】2026-12-03 JST、9-2acの14ファイルの生バイトSHA-256と集合を照合した
+対象集合SHA-256: `5bfdf2ed6e379c19f033901f269821004f6ebf727f646ad0c5c4a12c8e9b92ef`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `437402824b3795c98064e2b98be7b633ff9fc106013231e4cb96ebbeee7f47bc`
+独立レビューは未実施　一時保存の失敗と再検証、既存捕獲会話との分離、実セーブの保護、未確認範囲を9-2acへ記録した
+
+【焚火の薪モデルの文書QA】2026-12-04 JST、9-2adの23ファイルの生バイトSHA-256と集合を照合した
+対象集合SHA-256: `f71182b26be17bf80bf1a9e9dcea09e908ead80c7f4d069af7d6e4f6a3867e63`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `884f9d32117f13644839a3ea2e015d4c85e1acc5c0e722d715e3522774cc659d`
+独立レビューは未実施　背景実行での制作、地表高さの修正と再検証、補助スクリプトの修正、既存差分の保持と未確認範囲を9-2adへ記録した
+
+
+【2〜4週目のノルマの文書QA】2026-12-08 JST、9-2aeの20ファイルの生バイトSHA-256と集合を照合した
+対象集合SHA-256: c3fae1c20551af12b3bad3d8ac5dbdfb8b0a7720dc8801f343979f5a035639e9
+9-8より前の本文SHA-256（改行LF・UTF-8）: b518fd6586606679f1d92a87c82ae88d5a32732ea8fc061a2f17dd6d389e9a72
+独立レビューは未実施　再現テストの不合格と修正後の合格、実CampStageのPlay確認、一時保存失敗後の再実行、EnemyFish追加待ちを9-2aeへ記録した
+
+
+【EnemyFish仮SO・画像の文書QA】2026-12-09 JST、9-2afの31ファイルの生バイトSHA-256と対象集合を照合した
+対象集合SHA-256: a5b4567dae9924c56e378d90514250320a8962b5df5b59dc31cb58cd71a03a06
+9-8より前の本文SHA-256（改行LF・UTF-8）: a9a9ee9f08719cc7026a1c9224838c904085df19f968b1b4fe77d4f2bf01e191
+独立レビューは未実施　内蔵画像生成とプロジェクト保存、実シーンの釣果・ノルマ確認、検証補助の修正と既存一時保存エラーを9-2afに記録した
+
+
+【会話履歴保存の再試行の文書QA】2026-12-09 JST、9-2agの18ファイルの生バイトSHA-256と対象集合を照合した
+対象集合SHA-256: 6b2a02bc6fed601ee671a3ef9085ac8a9bb8d397ca1e5a65e08ee82f45770bb7
+9-8より前の本文SHA-256（改行LF・UTF-8）: 2473181c8f81ffbe1450ef1f0b3c2fd8022a03b587db6a8e989f73af2b841e28
+独立レビューは未実施　実測による再現、修正前の不合格と修正後の全回帰合格、作業ファイル名に依存していた検証の更新、Playの保存エラーなしを9-2agへ記録した
+
+【VisionEnemy初回遭遇5案追加後の文書QA】2026-12-11 00:45 JST、9-2yの5ファイルの生バイトSHA-256と対象集合ハッシュを照合し、コンパイル確認・未確認範囲・git diff --checkの結果を記録
+9-8より前の本文SHA-256: `97211fd26113d4f7a7156258acb2a3d7562e388957ebfcbf3d8ed2ae885e19df`
+
+【初回遭遇後の強制帰還・同夜再出発追加後の文書QA】2026-12-11 01:37 JST、9-2zの15ファイルの生バイトSHA-256と対象集合ハッシュを照合　Unityコンパイルとコンソールの新規エラー0、実操作未確認、差分検査結果を記録
+9-8より前の本文SHA-256: `9fdd1b16ab000d68b8be30d47512567717eb46aada9b1c6de1a018077201c339`
+
+【RuleManager掟選択接続後の文書QA】2026-12-11 08:59 JST、9-2aaの15ファイルの生バイトSHA-256と対象集合ハッシュを再照合　旧enum参照なし、GUID参照、表の列数、git diff --checkを確認　Unity EditorのコンパイルとPlay Modeの実行は未確認
+9-8より前の本文SHA-256: `860237f307e4d3ee5d342353052ad59f5383262be47313fde9ecb1ab9cb82ab6`
+
+【掟選択UI分離・作業中断記録後の文書QA】2026-12-11 10:06 JST、9-2abの9ファイルの生バイトSHA-256と集合ハッシュ、表の列数、旧選択API参照、git diff --checkを確認　ユーザー指示で実装途中に停止し、UnityコンパイルとPlay Modeは未確認
+9-8より前の本文SHA-256: `b149c16c6724835ddea0288c58e3e0c7102fe7918965cc227b2bdfecfc4a3cf8`
+
+【初回夜の一人称遭遇を追加後の文書QA】2026-12-12 JST、9-2acの15ファイルの生バイトSHA-256と集合ハッシュを照合　C#コンパイルの合格とUnity Editorの実操作未確認を区別して記録
+9-8より前の本文SHA-256: `b0a6673a8ef1a2032f703b94a71cf7e6a41bd030b60bd501fd1613e0ed0266b0`
+
+【初回夜の通し確認後の文書QA】2026-12-13 JST、9-2acにPlay Modeの確認区間と残りの範囲を追記
+9-8より前の本文SHA-256: `1aa6539ad33c976c99ce9fc7bbd92135954918139d02ea277d3c93dd9bfb04a2`
+
+【顔の輪郭調整後の文書QA】2026-12-13 JST、9-2adの2ファイルの生バイトSHA-256と集合ハッシュを照合し、Unityでの描画とCamp帰還の確認を記録
+9-8より前の本文SHA-256: `b1fbe20dd4829d1058019323b6d48803182e34889e8c773d4a0b63bd23322da2`
+
+【顔の出現と帰還時の会話追加後の文書QA】2026-12-14 JST、9-2aeの7ファイルの生バイトSHA-256と集合ハッシュを照合　Unity Play Modeで顔の出現からCamp帰還時の会話表示と操作復帰まで確認
+9-8より前の本文SHA-256: `f3e3954b3d4e26e81324a78d9e39ce99377ee5d3881d83082333228d3b6ab63c`
+
+【初回夜の掟選択解除と同夜再出発の文書QA】2026-12-14 JST、9-2afの2ファイルの生バイトSHA-256と対象集合ハッシュを照合　Unity Play Modeで初回遭遇、帰還会話、ラジオ報告、1日目19:00の釣り場への再入場を確認
+9-8より前の本文SHA-256: `4f5fe300340c43b8afdc8d226a12bf60d90ce2eb6319ebf3b60a78e039d3d0a0`
+
+【初回夜への確認ボタン追加後の文書QA】2026-12-14 JST、9-2agの3ファイルの生バイトSHA-256と対象集合ハッシュを照合　Unity Play Modeで両シーンの確認ボタンの処理とキャスト後の初回遭遇を確認
+9-8より前の本文SHA-256: `980154952470fc272a001cf001cf8e647fd571ea47c4f1b4d6d98088ba56095c`
+
+【初回夜の振り向き時間追加後の文書QA】2026-12-14 JST、9-2ahの3ファイルの生バイトSHA-256と対象集合ハッシュを照合　Unity Play ModeでInspectorの調整値と着水から振り向きまでの時間、Camp帰還を確認
+9-8より前の本文SHA-256: `2bd41570420a7cc5a9877fb003017c0d50a67fa5bbba03e9f27ff33c226be794`
+
+【売却後の釣り場出口制限追加後の文書QA】2026-12-14 JST、9-2aiの5ファイルの生バイトSHA-256と対象集合ハッシュを照合　Unity Play Modeで両出口の案内と通行制限、ラジオ会話後の解除と釣り場への移動を確認
+9-8より前の本文SHA-256: `05ae0fe1e3d35c6a4fd9689deb2651096171b3e51f898a5ae7e3448d0f4294c8`
+
+【初回チュートリアルのノルマ進行と遭遇背景変更後の文書QA】2026-12-14 JST、9-2apの7ファイルの生バイトSHA-256と対象集合ハッシュを照合　Markdown表の列数・9-2apの一意性・git diff --checkを確認　Unity Console error 0件　固定カメラ画像による確認は実Play Modeではなく、タイトルからの通し操作は未確認
+9-8より前の本文SHA-256: `d83f62662f7487eccdbbb9cff25b132e2749f4ac5a115e280629c0d01e00aa63`
+
+【進行セーブ・週末失敗復帰後の文書QA】2026-12-15 JST、9-2aqの22ファイルの生バイトSHA-256と対象集合を照合　節番号・表の列数・git diff --checkを確認　GameSaveCycleChecksと既存回帰チェック、Unity Play Modeの確認範囲と未確認範囲を記録
+対象集合SHA-256: `5d7528206a405d37d1d7d918bc6d1ec33302ba035af9dea6ab1b4127400da06f`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `c4477871597786a72abc661a34a1e34d029042ba716681d86d3d5b0d604dc9ce`
+
+【次ブランチと残期間の計画更新後の文書QA】2026-12-15 JST、9-2arの7ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表の列数・ローカルリンク、git diff --checkを照合し合格　今回は計画の更新であり、Unity実行・ビルド・追加テストの実施結果は増やしていない
+対象集合SHA-256: `feebc52f37ecaf913031ce4dbd9760b6eeba2ba5e2c23dba5ecbad00ebc09cc3`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `36dac9cb9743ff602894efaa7cf5604acc069910f43bd0cfb19083aedcdf6539`
+
+【初回夜の追加プレイ報告反映後の文書QA】2026-12-15 JST、9-2asの7ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画と旧モック注記のローカルリンク・表の列数、文書差分のgit diff --checkを照合し合格　告知の前倒しと夜の釣り継続は計画・仕様の更新であり、Unityや既存テストは今回実行していない
+対象集合SHA-256: `560c22c29a6bced8fa313b39b992187b54b4051363b55c24af5378f39400b682`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `a580daf4a5f5623546274d564c675b538435b0663305f44cba2cf020d634dd0c`
+
+【新セッション用実装計画の文書QA】2026-12-15 JST、9-2atの4ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表の列数、git diff --checkを照合し合格　実装と実行確認の終了条件を引き継ぎへ記載し、今回の作業は文書更新として記録した
+対象集合SHA-256: `c4069c892827098128efbb7409a1939d462e8dd7c74ea9be0c600868cdfbc295`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `ee25c9a75a6630df5dd00e9ef99c1fe43795e7322211f9d9f61754be38ba7c91`
+
+【Windows保存・週末・結末の次タスク計画QA】2026-12-15 JST、9-2avの8ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表の列数、文書のgit diff --checkを照合し合格　前タスク完了後の条件付き計画として記録し、今回Windowsビルド・テスト・実行の合格は追加していない
+対象集合SHA-256: `9d3282fd63637d2bab75dd107f5e389a6c3e665545ef4973e31f9fce65589876`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `cbe2fe2e018b374159f2f0042c5685299f8b75d4b99a2986932de3da9d317d2c`
+
+【本編の掟と最終統合の計画QA】2026-12-15 JST、9-2awの8ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表・ローカルリンク、文書のgit diff --checkを照合し合格　掟の内容と違反結果は未確定のまま実装前の決定項目とし、今回の更新をUnity・Windows・テストの合格として扱わない
+対象集合SHA-256: `33289f431ab214241b1a34966f605ecb9e0cc4a73048dbd09a9b572722711e3f`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `56517968b09c18f6ee49b0d30f31e2e8e8b7b1d8bf6ace0c670e142c8d5159e1`
+
+【Rule_** SOを基準にした追加対応の計画QA】2026-12-15 JST、9-2axの8ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表、文書のgit diff --checkを照合し合格　ユーザー回答をRULE-04とTBD-02へ反映した　今回は計画更新であり、Unity・テスト・ビルドの合格記録は追加していない
+対象集合SHA-256: `e6056084e2761643bc61b5ff41ad5dc5f8c0525bc778ca7800882f05dfa240f8`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `f8e2cbc6aaea65b8e285cab434a45ad49eb06446043d62c8efe485ffc07f38a2`
+
+【12月16日の実装棚卸しと計画更新QA】2026-12-16 JST、9-2azの9ファイルの生バイトSHA-256と対象集合、節番号の一意性、作業計画の表・ローカルリンク、文書のgit diff --checkを照合し合格　静的読解、既存ログ、Console読取と、今回未実行のPlay・テスト・Windows確認を区別した
+対象集合SHA-256: `7711d5566c7f48c4a056ef2dd091f75d2a1e4e628b9df090899ba7a1948483b8`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `04f46eedc89ccf49414f054924902480f934b529c806676280d4ad2e482fa2f3`
+
+#### 9-2au. 初回夜ノルマの継続・保存再開
+
+【実装】初回昼の一匹制限を保ち、初回夜はキャンプから出発する段階でノルマを一度だけ発行する　ノルマの3匹達成後も釣りを止めず、所持魚を増やせる状態を保ち、達成後の手動帰還で翌朝のラジオ案内へ進む　告知は共有メニュー入力を占有し、釣り開始のゲーム操作条件で遮断する　帰還報告・再出発では同じ期限と進捗を使い、セーブ復元は中央告知を再表示しない
+【テスト】2026-12-15 JST、Unity再起動後のEditorでQuotaDeadlineChecks.RunTutorialQuota、GameSaveCycleChecks.Run、QuotaDeadlineChecks.Run、QuotaDeadlineChecks.RunWeekly、ClockControllerChecks.Run、GameTimeChecks.Run、TutorialRetryChecks.Run、SaveServiceChecks.RunがすべてPASS　初回昼1匹、夜5匹継続、達成後の手動帰還、本編移行、2匹途中・5匹達成後の復元と追加釣果を検証した　SaveServiceChecksは保存ロック・書込拒否・破損JSONの否定経路を通るため対応するログを出したが、テストは一時ファイル清掃までPASS　既存DOTween meta、MCP重複接続、FMOD Listener警告を確認し、コンパイルエラーは0件
+【実操作確認】再起動後にタイトルの開始・導入会話を実マウス操作で進めてCampStageへ到達　Editorの初回夜直前ボタンでFishingStageを表示し、VisionEnemyの遭遇プレビューをPlay中に確認　縮小Game viewでは夜の水面と木々に明白な継ぎ目は見えなかったが、実遭遇の四方向確認ではない
+【未確認】実入力で初回夜を5匹まで釣る操作、3匹以上での実際の保存・アプリ再起動、本編への手動帰還、敵遭遇中の上下左右の背景端は未確認　Computer Useのキー送信はUnityのraw Keyboard記録まで届いたがPlayerInputActionの移動・会話Actionには届かず、釣り操作の確認にはならなかった　VisionEnemyプレビューは短時間かつ縮小画面のため、背景の継ぎ目判定を完了としていない
+【変更境界】作業開始時から存在したAssets/AGENTS.mdとDocs/GameLoopMockup/WorkPlan.mdの差分は維持した　この記録の対象ハッシュは製品コードと検証スクリプトの5ファイルのみ
+
+| 相対パス | SHA-256 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `fb2b5b4d7545e2f5aa6ae52aced1e37fb4235a031fb607560b7f3edf0951d856` | 初回昼制限、夜の手動帰還、保存可能なノルマ状態 | 改修済 |
+| `Assets/_Project/Scripts/Editor/ClockControllerChecks.cs` | `c892abd1828d7aff66303186eef5c4d2d07c5e11374a85fa4e621ee5d6aecf03` | ノルマ達成と時計進行・帰還の分離 | 改修・検証済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | `c4d9fdd3495b99e71eb5a00498d3eee75f57a5d54602725a0ddf5a7c8b40b268` | 2匹途中・5匹達成後の復元と追加釣果 | 改修・検証済 |
+| `Assets/_Project/Scripts/Editor/QuotaDeadlineChecks.cs` | `084018629a2b3ab3c0b7813b4dd005d2bf652d116e9c093091ef598b8870f7d7` | 昼1匹、夜5匹継続、先行告知、帰還と本編進行 | 改修・検証済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `c95200c0456ccc9b84d85efb36daa370d5221aee572679f085d9541a61938f2e` | 告知の一度化、期限・進捗の保持、達成後の加算抑止 | 改修済 |
+
+対象集合: 5ファイル、SHA-256 `c1fdfe48974bf414553cc36ba89e6379f5df663fb37a22869e37fe1ee4cb7767`
+
+
+#### 9-2ay. 画像素材の配置整理とGitHub素材の採用
+
+【実装】Graphics配下を Characters／Fishing／Items／UI／Environment に整理し、既存アセット126件のmetaとGUIDを照合した　画像パスを指定するセットアップと原本生成手順を更新した　ルートの画像29件は採用1件、候補保管25件、同一バイトの重複整理3件とした　PR #152の透過ワカメを矢印、PR #151の浮きを波紋の画面で採用した　比較画像12件はArtifacts/Lightingへ移した
+
+【検証】2026-12-16 JST、Unity 6000.6.9f1でコンパイル状態と移動・新規アセット128件のGUIDと読み込みを確認した　タイトル・導入・キャンプ・釣り場をPlay Modeで表示し、釣り場で既存Viewを呼び出してミニゲーム2画面を1280×720で確認した　通常の釣り開始から決着までの操作は未実施　矢印画面のタイマーとノルマの重なりは旧ワカメのプレビューでも再現した　Editorの自動更新によるプロジェクト設定とパッケージ差分は復元した
+
+【既存テスト】FishingMiniGameChecks.RunはSO_Fish_1013_EnemyFishに矢印ミニゲームを要求する既存のassertで不合格　この魚の抽選設定は作業前のGit版と一致した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/Fishing/MiniGames/Moonlit/RouteKelp_Transparent.png` | d63ccd05e593853974c9067aa26f607324be2426a2f02bc50bb9e16cbf8bd3ce | 2026-12-16 JST | PR #152の透過画像を矢印画面で表示 | 改修済 |
+| `Assets/_Project/Graphics/Fishing/Bobber/uki.png` | 643c81bc7a57a382dde4708b1e71918bb35dd881b159e39de812df25967291f6 | 2026-12-16 JST | PR #151の浮きを波紋画面で表示 | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_TidalRoute.asset` | 49ad6cedffe838a2530940662e7e1fd8e4100ffc1f3958c6997015eca268a19b | 2026-12-16 JST | 透過ワカメのSprite参照を解決 | 改修済 |
+| `Assets/_Project/SO/MiniGame/SO_Ripple.asset` | 79536f4661612e63f107b21522b653103b8c954fa9897fb4fbefd040cea644fa | 2026-12-16 JST | 浮きのSprite参照を解決 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameSettings.cs` | 30048e6aed73d041e5a0b22f44b1c71f19011a0e01ccb542a12d1321f70f3872 | 2026-12-16 JST | 浮き画像の任意参照を追加 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | dc5ac8e5779ca07f2b4dca92aa68bf1d704f94b3f905d5f7741a7b12ac211f96 | 2026-12-16 JST | 浮き画像を表示し画像未設定時は既存の描画を使用 | 改修済 |
+
+対象集合 307 ファイル、SHA-256 `c2caf3786d5365eec0788b836adc39b16ac14b7fcfed5511c0cd1057312c5875`

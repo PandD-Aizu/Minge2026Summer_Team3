@@ -1,4 +1,5 @@
 using _Project.Scripts.Core;
+using SaveSettings;
 using UnityEngine;
 
 namespace InventoryData
@@ -6,6 +7,20 @@ namespace InventoryData
     /// <summary>シーンをまたぐ松明と気配消しの使用期限を管理する</summary>
     public sealed class ConsumableEffects
     {
+        /// <summary>松明の残り秒数と、気配消しのゲーム内期限を保持する</summary>
+        public readonly struct Snapshot
+        {
+            internal readonly float TorchRemaining;
+            internal readonly float CloakUntil;
+
+            /// <summary>異なる時計で管理する効果の期限を保存する</summary>
+            internal Snapshot(float torchRemaining, float cloakUntil)
+            {
+                TorchRemaining = torchRemaining;
+                CloakUntil = cloakUntil;
+            }
+        }
+
         public const int TorchId = 4000;
         public const int PotionId = 3000;
         private readonly GameProgress _clock;
@@ -15,6 +30,62 @@ namespace InventoryData
 
         public bool TorchLit => Time.time < _torchUntil;
         public bool Cloaked => _clock.GameSeconds.CurrentValue < _cloakUntil;
+
+        /// <summary>使用中の効果を夜釣りの保存点へ記録する</summary>
+        /// <returns>松明の残り時間と気配消しの期限</returns>
+        /// <example>チュートリアルの夜釣り出発前に呼ぶ</example>
+        public Snapshot CreateSnapshot() => new(Mathf.Max(0f, _torchUntil - Time.time), _cloakUntil);
+
+        /// <summary>松明の残り秒数と気配消しのゲーム内期限を保存形式へ写す</summary>
+        /// <returns>現在の効果を再開できるデータ</returns>
+        /// <example>GameSaveCoordinatorが朝やポーズで取得する</example>
+        public void CapturePersistentData(GameplaySaveData data)
+        {
+            if (data == null) return;
+            data.torchRemaining = Mathf.Max(0f, _torchUntil - Time.time);
+            data.cloakUntil = _cloakUntil;
+        }
+
+        /// <summary>保存された効果時間を検証して現在の時計へ適用する</summary>
+        /// <param name="data">効果を含むゲーム保存データ</param>
+        /// <returns>値が有効ならtrue</returns>
+        /// <example>時計を復元した後に呼ぶ</example>
+        public bool TryRestorePersistentData(GameplaySaveData data)
+        {
+            if (!IsValidPersistentData(data)) return false;
+
+            _torchUntil = Time.time + data.torchRemaining;
+            _cloakUntil = data.cloakUntil;
+            return true;
+        }
+
+        /// <summary>新しいゲームに前回の松明と気配消しの効果を持ち越さない</summary>
+        /// <example>タイトルから新規開始するときに呼ぶ</example>
+        public void ResetForNewGame()
+        {
+            _torchUntil = 0f;
+            _cloakUntil = 0f;
+        }
+
+        /// <summary>保存された効果時間が有限かつ非負かを検査する</summary>
+        /// <param name="data">検査するゲーム保存データ</param>
+        /// <returns>値が有効ならtrue</returns>
+        /// <example>全状態を復元する前に呼ぶ</example>
+        public static bool IsValidPersistentData(GameplaySaveData data)
+        {
+            return data != null && !float.IsNaN(data.torchRemaining) && !float.IsInfinity(data.torchRemaining)
+                && data.torchRemaining >= 0f && !float.IsNaN(data.cloakUntil)
+                && !float.IsInfinity(data.cloakUntil) && data.cloakUntil >= 0f;
+        }
+
+        /// <summary>時計を戻した後、効果を保存点の残り時間へ戻す</summary>
+        /// <param name="snapshot">夜釣り開始時の効果</param>
+        /// <example>所持品と時計の復元後に呼ぶ</example>
+        public void RestoreSnapshot(Snapshot snapshot)
+        {
+            _torchUntil = Time.time + snapshot.TorchRemaining;
+            _cloakUntil = snapshot.CloakUntil;
+        }
 
         /// <summary>地面への設置が成功した松明を手から離す</summary>
         /// <example>設置時には点火済みの1本を移すため、所持数は再度減らさない</example>

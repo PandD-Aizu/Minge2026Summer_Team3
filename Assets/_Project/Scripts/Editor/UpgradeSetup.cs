@@ -18,7 +18,7 @@ public static class UpgradeSetup
         if (!AssetDatabase.IsValidFolder(directory)) AssetDatabase.CreateFolder("Assets/_Project/AddressableAssets/Economy", "Upgrades");
         CreateUpgrade(directory + "/MoveSpeed.asset", 1, "移動速度アップ", "元の移動速度に効果量を加算", UpgradeEffect.MoveSpeed,
             new[] { 0.05f, 0.05f, 0.10f, 0.10f, 0.15f });
-        CreateUpgrade(directory + "/FishingGain.asset", 2, "釣りやすさの向上", "成功ゲージの増加速度に効果量を加算", UpgradeEffect.FishingGain,
+        CreateUpgrade(directory + "/FishingGain.asset", 2, "釣りやすさの向上", "捕獲ゲージがたまりやすくなり、潮路の釣りでは制限時間が延び、魚が逃げにくくなる", UpgradeEffect.FishingGain,
             new[] { 0.10f, 0.10f, 0.15f, 0.15f, 0.20f });
 
         // 調合専用の道具として登録し、金銭購入の一覧には出さない

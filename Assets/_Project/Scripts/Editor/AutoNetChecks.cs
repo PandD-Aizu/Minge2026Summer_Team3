@@ -124,7 +124,7 @@ public static class AutoNetChecks
         var save = new SaveService(path);
         try
         {
-            // 一匹と初回強化分の素材を用意してから一時ファイルの生成を妨げる
+            // 一匹と初回強化分の素材を用意してから既存セーブの置き換えを妨げる
             var inventory = new Inventory(save, assets);
             using var clock = new GameProgress();
             using var nets = new AutoNetService(inventory, assets, clock, () => 0f);
@@ -135,24 +135,25 @@ public static class AutoNetChecks
             Check(nets.ProcessTime(), "保存失敗検証用の魚");
             clock.AdvanceGameTimeByHours(2);
             string before = File.ReadAllText(path);
-            Directory.CreateDirectory(path + ".tmp");
 
             // 失敗中は通知も時刻の消化もせず、保存復旧後に同じ周期を一度だけ処理する
             int events = 0;
             using var listener = nets.Caught.Subscribe(_ => events++);
-            Check(!nets.TryBuyNet(1, out _) && inventory.Balance == 800 && nets.Count == 1, "設置失敗で残高を保持");
-            Check(!nets.TryUpgrade(0, out _) && nets.Level == 0 && inventory.GetCount(AutoNetSettings.WoodId) == 3
-                && inventory.GetCount(AutoNetSettings.StoneId) == 2, "強化失敗で素材を保持");
-            Check(!nets.TryCollect(0, out _) && inventory.Items.Count == 2 && nets.GetStoredCount(0) == 1, "回収失敗で魚を保持");
-            Check(!nets.ProcessTime() && nets.GetStoredCount(0) == 1 && events == 0, "捕獲失敗で通知を抑止");
-            Check(File.ReadAllText(path) == before, "失敗中の保存内容を保持");
-            Directory.Delete(path + ".tmp");
+            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Check(!nets.TryBuyNet(1, out _) && inventory.Balance == 800 && nets.Count == 1, "設置失敗で残高を保持");
+                Check(!nets.TryUpgrade(0, out _) && nets.Level == 0 && inventory.GetCount(AutoNetSettings.WoodId) == 3
+                    && inventory.GetCount(AutoNetSettings.StoneId) == 2, "強化失敗で素材を保持");
+                Check(!nets.TryCollect(0, out _) && inventory.Items.Count == 2 && nets.GetStoredCount(0) == 1, "回収失敗で魚を保持");
+                Check(!nets.ProcessTime() && nets.GetStoredCount(0) == 1 && events == 0, "捕獲失敗で通知を抑止");
+                Check(File.ReadAllText(path) == before, "失敗中の保存内容を保持");
+            }
+
             Check(nets.ProcessTime() && nets.GetStoredCount(0) == 2 && events == 1, "未確定の周期を再処理");
         }
         finally
         {
             save.DeleteSaveData();
-            if (Directory.Exists(path + ".tmp")) Directory.Delete(path + ".tmp");
         }
     }
 

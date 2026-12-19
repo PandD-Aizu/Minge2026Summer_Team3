@@ -17,6 +17,7 @@ namespace AutoNets
     public sealed class AutoNetService : IInitializable, IDisposable
     {
         private const double Period = 7200;
+        private const double SecondsPerDay = 86400;
         private readonly Inventory _inventory;
         private readonly EconomyAssets _assets;
         private readonly GameProgress _clock;
@@ -172,6 +173,8 @@ namespace AutoNets
         public bool ProcessTime()
         {
             double now = _clock.GameSeconds.CurrentValue;
+            // 本編の日数が始まる前もゲーム開始からの経過日数で抽選する
+            double elapsedDays = Math.Floor(now / SecondsPerDay);
             AutoNetState next = null;
             List<(int index, FishDefinition fish)> catches = null;
             for (int i = 0; i < Count; i++)
@@ -189,7 +192,7 @@ namespace AutoNets
 
                 // 確定前の捕獲は魚IDごとの作業用集計だけに加える
                 int amount = 1;
-                double progress = (double)_clock.CurrentDay.CurrentValue - 1 + _clock.CompletedFlagCount;
+                double progress = elapsedDays + _clock.CompletedFlagCount;
                 for (int level = 1; level <= Level; level++)
                 {
                     var stage = Settings.GetStage(level);
@@ -202,7 +205,7 @@ namespace AutoNets
                 while (now - last >= Period)
                 {
                     last += Period;
-                    int hour = (int)(last % 86400 / 3600);
+                    int hour = (int)(last % SecondsPerDay / 3600);
                     var pool = GameProgress.GetTimeOfDay(hour) == TimeOfDay.Night ? _night : _day;
                     if (pool.fish.Length == 0) continue;
                     if ((long)total + amount > int.MaxValue) return false;

@@ -6,6 +6,8 @@
         Mashing,
         Gauge,
         Rotation,
+        TidalRoute,
+        Ripple,
         
     }
 }
