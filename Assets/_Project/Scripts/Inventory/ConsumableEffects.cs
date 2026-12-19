@@ -12,29 +12,37 @@ namespace InventoryData
         {
             internal readonly float TorchRemaining;
             internal readonly float CloakUntil;
+            internal readonly float AjiBaitUntil;
 
             /// <summary>異なる時計で管理する効果の期限を保存する</summary>
-            internal Snapshot(float torchRemaining, float cloakUntil)
+            internal Snapshot(float torchRemaining, float cloakUntil, float ajiBaitUntil)
             {
                 TorchRemaining = torchRemaining;
                 CloakUntil = cloakUntil;
+                AjiBaitUntil = ajiBaitUntil;
             }
         }
 
         public const int TorchId = 4000;
         public const int PotionId = 3000;
+        public const int AjiBaitId = 4004;
+        public const int EnemyCompassId = 5001;
+        private const int AjiId = 1001;
+        private const float AjiBaitDuration = 3600f;
         private readonly GameProgress _clock;
         private readonly Inventory _inventory;
         private float _torchUntil;
         private float _cloakUntil;
+        private float _ajiBaitUntil;
 
         public bool TorchLit => Time.time < _torchUntil;
         public bool Cloaked => _clock.GameSeconds.CurrentValue < _cloakUntil;
+        public float AjiBaitRemaining => Mathf.Max(0f, _ajiBaitUntil - _clock.GameSeconds.CurrentValue);
 
         /// <summary>使用中の効果を夜釣りの保存点へ記録する</summary>
         /// <returns>松明の残り時間と気配消しの期限</returns>
         /// <example>チュートリアルの夜釣り出発前に呼ぶ</example>
-        public Snapshot CreateSnapshot() => new(Mathf.Max(0f, _torchUntil - Time.time), _cloakUntil);
+        public Snapshot CreateSnapshot() => new(Mathf.Max(0f, _torchUntil - Time.time), _cloakUntil, _ajiBaitUntil);
 
         /// <summary>松明の残り秒数と気配消しのゲーム内期限を保存形式へ写す</summary>
         /// <returns>現在の効果を再開できるデータ</returns>
@@ -44,6 +52,7 @@ namespace InventoryData
             if (data == null) return;
             data.torchRemaining = Mathf.Max(0f, _torchUntil - Time.time);
             data.cloakUntil = _cloakUntil;
+            data.ajiBaitUntil = _ajiBaitUntil;
         }
 
         /// <summary>保存された効果時間を検証して現在の時計へ適用する</summary>
@@ -56,6 +65,7 @@ namespace InventoryData
 
             _torchUntil = Time.time + data.torchRemaining;
             _cloakUntil = data.cloakUntil;
+            _ajiBaitUntil = data.ajiBaitUntil;
             return true;
         }
 
@@ -65,6 +75,7 @@ namespace InventoryData
         {
             _torchUntil = 0f;
             _cloakUntil = 0f;
+            _ajiBaitUntil = 0f;
         }
 
         /// <summary>保存された効果時間が有限かつ非負かを検査する</summary>
@@ -75,7 +86,8 @@ namespace InventoryData
         {
             return data != null && !float.IsNaN(data.torchRemaining) && !float.IsInfinity(data.torchRemaining)
                 && data.torchRemaining >= 0f && !float.IsNaN(data.cloakUntil)
-                && !float.IsInfinity(data.cloakUntil) && data.cloakUntil >= 0f;
+                && !float.IsInfinity(data.cloakUntil) && data.cloakUntil >= 0f
+                && !float.IsNaN(data.ajiBaitUntil) && !float.IsInfinity(data.ajiBaitUntil) && data.ajiBaitUntil >= 0f;
         }
 
         /// <summary>時計を戻した後、効果を保存点の残り時間へ戻す</summary>
@@ -85,6 +97,28 @@ namespace InventoryData
         {
             _torchUntil = Time.time + snapshot.TorchRemaining;
             _cloakUntil = snapshot.CloakUntil;
+            _ajiBaitUntil = snapshot.AjiBaitUntil;
+        }
+
+        /// <summary>抽選対象になった魚の重みを返す</summary>
+        /// <param name="fishId">通常抽選で有効と判定した魚のID</param>
+        /// <returns>餌の効果中のアジなら3、それ以外は1</returns>
+        /// <example>魚の候補を一件ずつ集計するときに呼ぶ</example>
+        public int GetFishWeight(int fishId) => fishId == AjiId && AjiBaitRemaining > 0f ? 3 : 1;
+
+        /// <summary>餌の消費と有効期限を同じ保存で確定する</summary>
+        /// <param name="saveProgress">消費と効果を含めた進行保存</param>
+        /// <returns>新たな効果を保存できた場合true</returns>
+        /// <example>道具画面でアジの好物を選んだときに呼ぶ</example>
+        internal bool TryUseAjiBait(System.Func<bool> saveProgress)
+        {
+            if (AjiBaitRemaining > 0f) return false;
+
+            float previous = _ajiBaitUntil;
+            _ajiBaitUntil = _clock.GameSeconds.CurrentValue + AjiBaitDuration;
+            bool saved = false;
+            try { return saved = _inventory.TryConsumeWithProgress(AjiBaitId, saveProgress); }
+            finally { if (!saved) _ajiBaitUntil = previous; }
         }
 
         /// <summary>地面への設置が成功した松明を手から離す</summary>

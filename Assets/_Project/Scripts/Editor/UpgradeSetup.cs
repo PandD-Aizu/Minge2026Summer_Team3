@@ -20,6 +20,10 @@ public static class UpgradeSetup
             new[] { 0.05f, 0.05f, 0.10f, 0.10f, 0.15f });
         CreateUpgrade(directory + "/FishingGain.asset", 2, "釣りやすさの向上", "捕獲ゲージがたまりやすくなり、潮路の釣りでは制限時間が延び、魚が逃げにくくなる", UpgradeEffect.FishingGain,
             new[] { 0.10f, 0.10f, 0.15f, 0.15f, 0.20f });
+        CreateUpgrade(directory + "/MultiHook.asset", 3, "多連釣り針", "針先を増やし、狙った魚を一度に多く釣る", UpgradeEffect.MultiHook,
+            new[] { 1f, 1f, 1f, 1f, 1f });
+        CreateUpgrade(directory + "/SplitRod.asset", 4, "分裂釣り竿", "竿が分裂し、同じ釣り場の別の魚も釣れる", UpgradeEffect.SplitRod,
+            new[] { 1f, 1f, 1f, 1f, 1f });
 
         // 調合専用の道具として登録し、金銭購入の一覧には出さない
         const string potionPath = "Assets/_Project/AddressableAssets/Economy/StealthPotion.asset";
@@ -59,6 +63,7 @@ public static class UpgradeSetup
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.CreateAsset(recipe, recipePath);
         }
+        UpgradeExpansionSetup.Run();
         AssetDatabase.SaveAssets();
         Debug.Log("UPGRADE ASSETS READY");
     }

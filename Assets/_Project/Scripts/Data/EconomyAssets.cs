@@ -16,6 +16,11 @@ namespace _Project.Scripts.Data
         [SerializeField] private TMP_FontAsset _font;
         [SerializeField] private Sprite _shell;
         [SerializeField] private Sprite _cooler;
+        [SerializeField] private GameObject _fishLampPrefab;
+        [SerializeField] private GameObject _seabirdPrefab;
+        [SerializeField] private GameObject _fishScoopModel;
+        public GameObject SeabirdPrefab => _seabirdPrefab;
+        public GameObject FishScoopModel => _fishScoopModel;
 
         [SerializeField] private AutoNets.AutoNetSettings _autoNetSettings;
         public AutoNets.AutoNetSettings AutoNetSettings => _autoNetSettings;
@@ -26,5 +31,6 @@ namespace _Project.Scripts.Data
         public TMP_FontAsset Font => _font;
         public Sprite Shell => _shell;
         public Sprite Cooler => _cooler;
+        public GameObject FishLampPrefab => _fishLampPrefab;
     }
 }

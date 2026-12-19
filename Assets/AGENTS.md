@@ -635,9 +635,10 @@ SRC-008の厳密TDD・全ソース台帳・既存資料統合の原則は、こ�
 
 チーム向けの受け入れ条件REL-01〜REL-12と日別の作業順は [作業計画](../Docs/GameLoopMockup/WorkPlan.md) を参照する
 追加の必須内容はユーザーからの追記を反映し、既存の確定仕様・暫定経路を根拠なく置き換えない
-最終週の結末、進行の永続化、本編の再挑戦、掟の接続を優先し、素材やミニゲームの追加は完成条件の達成後に判断する
+最終週の結末、進行の永続化、本編の再挑戦、掟の接続を優先する　大型アカエイの連続ミニゲームと汽笛は最終週の完成条件に含める
 
-【判断：END-01】最終週は本編4週目とし、その期限判定が成功した場合だけ、既存の結果画面に簡潔な契約終了を表示する　途中週・練習ノルマの成功や最終週の失敗をエンディングへ扱わない
+【確定：END-01】ユーザーの追加指定により、本編4週目の最終ノルマは通常の魚のおよそ10倍の大きさのアカエイとする　専用の釣り具でミニゲームを連続クリアして釣果が確定すると、直後に画面が暗転し、汽笛が鳴ってゲームクリアへ進む
+4週目に未達成で期限を迎えた場合は、既存の失敗・週初め再挑戦へ進む　暫定値と検証順は [作業計画の追加計画](../Docs/GameLoopMockup/WorkPlan.md#追加計画魚すくい網集魚灯の操作と最終ノルマ) を参照する
 終了画面ではゲーム時間と探索入力を停止し、確認操作でアプリを終了する　Editor上の確認ではPlayを終了する
 船による脱出や物語上の正体の断定は追加せず、タイトル帰還と新規開始の状態初期化は別の作業で確認する
 
@@ -2725,7 +2726,198 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 
 対象集合SHA-256: `72a9651613c59926ec3add6f42c9c02c8ac550bfccfa43658bd237629a9a1b39`
 
-#### 9-2be. 自動網とmainの統合
+#### 9-2be. 影釣りの試作計画
+
+【出所】2026-12-17 JST、ユーザーが現在のブランチで主人公の黒い影による自動釣りを試作し、Lunaへ引き継ぐ計画を依頼した
+【確定】新しい強化を購入すると、主人公の形の黒い影が昼夜ともに魚影の近くまで歩いて釣る　釣果は所持品へ入り、主人公のノルマ・掟にも加算する
+【試作案】影1体、1段階、仮価格100円、1回1匹、間隔30秒、演出約4秒とした　既存の見た目、歩行面、魚影の予約と釣果保存を基に実装し、主人公との競合・シーン離脱・復元を検証する　仮値と採用は試遊結果で判断する
+【引き継ぎ】作業計画へ実装順、成功条件、Unityの確認とチーム試遊の手順を記録した　今回の成果は文書計画
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Prefab/Player.prefab` | `c9b595904b569510f235a407ec198e7d6eba25a9612ddac8a398b7eb375e4ec5` | 2026-12-17 JST | 影に使える主人公の表示階層を確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | `f91e835dccf5a5f7ec9d87e169758527a7a6d716faeed2bc176d3bf84f9930da` | 2026-12-17 JST | 独立した強化の定義を追加する接点を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `a332f88277ae1460efe8695ea62f82ebd7fc6890c08ebdfc4d6d0e17118e147f` | 2026-12-17 JST | 主人公の入力・ミニゲーム・遭遇の接続を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | `af29e4b99b0ae42c684ed620041ea6ce4efda2dac40fc3012fd975653f3a07b2` | 2026-12-17 JST | 魚影の確保条件と解放を確認 | 分析済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `547673455e178f4834360adb0ef82db66ff822ae4e43aed66a9c534e3f66b186` | 2026-12-17 JST | 既存の一括釣果保存の入口を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `cebd943333d5a201f8cdef2e075d5bf899dc16825fc885efade139fc162cb121` | 2026-12-17 JST | 試作仕様・実装順・検証・試遊手順を追記 | 改修済 |
+
+対象集合: 6ファイル、SHA-256 `0e966a0e373b7da036dc38fbf9ec618ad349771f2ad2041989bf0f8d23114f29`
+
+#### 9-2bf. 影釣りの竿と主人公のアニメーション共有
+
+【出所】2026-12-17 JST、ユーザーが分身にも主人公と同じように竿を投げさせ、黒い見た目をプレハブのマテリアルへ移すよう依頼した
+【実装】分身プレハブに主人公と同じ竿・浮きと `FishingCastView` を接続した　着水後の待機は2.25秒とし、既存の投射・引き上げ時間と合わせて演出全体を約4秒とした　分身本体に黒いマテリアルを割り当て、歩行と向きの画像は `PlayerAnimation` で更新する　`ShadowFishingActor` は魚影の探索・予約、釣りの段階と釣果の確定を担当する
+【検証】Unity 6000.6.0f1でコンパイルと実プレハブの接続を確認した　`ShadowFishingPlayChecks.Run` が合格し、昼夜の投射・着水・引き上げ、停止中の投射時間、主人公優先の予約解放と道具の非表示、保存と週初め復帰を確認した　意図的な保存失敗のエラー2件は検証の期待どおり　主人公側はViewを直接呼び、着水と片付けを確認した　通常入力による主人公のミニゲーム通しと見た目の目視調整は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Prefab/Player.prefab` | `c9b595904b569510f235a407ec198e7d6eba25a9612ddac8a398b7eb375e4ec5` | 2026-12-17 JST | 竿・浮き・手元と歩行画像の共有元を確認 | 分析済 |
+| `Assets/_Project/Prefab/ShadowFishing.mat` | `d30c431718dc684aaff2fa9b90adeb36ab78eb75acde467925d0fa67a4e73050` | 2026-12-17 JST | 黒い影と編集時の待機画像を設定 | 改修済 |
+| `Assets/_Project/Prefab/ShadowFishing.prefab` | `c536fb467fa87ea4c1531d7e6f3cd38288820231d836bbb8700def820b54ab7e` | 2026-12-17 JST | 竿・浮き・糸と主人公の歩行アニメーションを接続 | 改修済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `8425daa0350d9bb5c480d553bd9c8c8c634452ef2fe1d7efcd687105a1d8638d` | 2026-12-17 JST | 既存のプレハブ参照で実シーンに生成されることを確認 | 分析済 |
+| `Assets/_Project/Scripts/Editor/ShadowFishingPlayChecks.cs` | `a479f5bdb4aeaa76db535e853f51144ed3b32dc67a4e20fd5f4a95d58b4ec483` | 2026-12-17 JST | 昼夜の道具、停止と割り込み後の表示を検証 | 改修済 |
+| `Assets/_Project/Scripts/Editor/ShadowFishingSetup.cs` | `2d3626ae03778b0962825012fc6a6956e992bc050592dc789ea973d8b1db2420` | 2026-12-17 JST | 分身プレハブの道具と表示の登録に追従 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingCastView.cs` | `7e11bb2304dacbdd2676af42259afd426a46afb65542aef1262b2bec01024da2` | 2026-12-17 JST | 分身の停止中に投射と引き上げの時間を保持 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/ShadowFishingActor.cs` | `1c21119ab11b4472224decb118ec5428921a8f2e9ee3d007cce327432daa40a1` | 2026-12-17 JST | 独自描画を外し、共通の引き上げ後に釣果を確定 | 改修済 |
+| `Assets/_Project/Scripts/Movement/PlayerAnimation.cs` | `99b3ca6bd0148753f6e09e61293be76e8f599b1211b490c6518f7a627e26c7f3` | 2026-12-17 JST | 分身にも主人公の方向別歩行画像を使用 | 改修済 |
+
+対象集合: 9ファイル、SHA-256 `fad94f7775bb6c08a3f95a56864f5154d15dda3a6a6976a73ab8e97eee3e8557`
+
+#### 9-2bg. 集魚灯の引き継ぎ計画
+
+【出所】2026-12-17 JST、ユーザーが釣り場に松明のように置き、魚が自動で寄って主人公が回収する永続強化を依頼し、GPT-6 Luna・超高への実装計画を指定した
+【試作方針】1段階で1台解放、仮価格100円。ゲーム内1時間で1匹を上限3匹まで蓄積し、回収時に所持品と対象ノルマ・掟へ反映する。キャンプ往復・続きから・週初め再挑戦を既存の進行保存へ接続する。台数・価格・間隔・上限は試遊値
+【引き継ぎ】既存の設置操作、時計、魚候補、釣果保存の接点を確認し、チーム向け作業計画へ実装順と合格条件を記録した。今回は文書計画
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Core/GameClock.cs` | `77139a2fbbe2bb3f82969f4056414cc19d12cbde42fb24e9a8d82e0c1bf5c220` | 2026-12-17 JST | 蓄積をゲーム内時計で進める接点と進行速度を確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | `278718044a0b5fea729e8fdcf6e4a591fd1de12eb325d877c8b90c2d6bd30b8e` | 2026-12-17 JST | 既存の強化効果と保存IDの接続先を確認 | 分析済 |
+| `Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs` | `dbf43567b6690c334c1fe7f93ac8893f7d0a7661651aab1374174239cdc37155` | 2026-12-17 JST | 既存の購入経路を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `7f57f84325836976a596cbf51765acf2ec53aa36b77529df6add8cc378aa709d` | 2026-12-17 JST | 候補データと昼夜・掟での魚種制限を確認 | 分析済 |
+| `Assets/_Project/Scripts/Input/PlayerInputReader.cs` | `af03a970c35f16fc812162bd93a274100276b33f93086901e430bb6842ae8035` | 2026-12-17 JST | 装備中の設置操作とフィールド操作の接点を確認 | 分析済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `140c44795450deeb37281f8640bff73626fd1e16dbbbea515513a62d9c2b1a67` | 2026-12-17 JST | 魚の一括追加と保存の入口を確認 | 分析済 |
+| `Assets/_Project/Scripts/Inventory/StagePlacements.cs` | `f0335dbd04026c1ccb61509c39863b201312ead6aca1c9e932e00e1f987661e6` | 2026-12-17 JST | 松明の接地処理とセッション内の復元を確認 | 分析済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `e8c27ef92a703e5f21ce6b60055b629e7fd0c4388e341bb0523c60370f8eb2b3` | 2026-12-17 JST | 本編の釣り場での登録位置を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `c139e20aa815fc6a4e9408a98be1940b18a304680890e46afb8a84e7b6c1d26e` | 2026-12-17 JST | 現在進行と週初め保存で共用するデータ型を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `8f7c1e063f9893fdd76a316732273081e21c4b39ffc93bfceffaef840e46db04` | 2026-12-17 JST | 釣果の一括保存と保存点の取得・復元経路を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `78cd6e1f01ca0201554f2032cf4bc922d33a09d14aeb470953546a3ad63711b4` | 2026-12-17 JST | Luna向けの試作仕様、実装順と合格条件を追記 | 改修済 |
+
+対象集合: 11ファイル、SHA-256 `388396a2e4a0c8d898abd1889a19cdfec4104379aa5b3c22e531f1a980892da5`
+
+#### 9-2bh. 集魚灯の試作実装と検証
+
+【実装】1台100円で解放し、道具画面から手に取って釣り場の岸に設置する　ゲーム内1時間で1匹、最大3匹を蓄積し、回収時に所持品・対象ノルマ・掟を一括保存する　魚ID、位置、寄り先、次回時刻を保存する
+【検証】2026-12-17 JST、Unity Play Modeで実シーンを使用し、FishLampPlayChecks.Runが成功した　調べる入力の消費、対象ノルマ・掟への3匹加算、キャンプ往復、保存失敗時の復元、週初め復帰を確認した
+【画面】購入と装備のUIボタンイベントを実行し、昼夜の通常カメラで灯り・魚影・案内を確認した　旧形式の欠落項目と空中設置の拒否も確認した
+【未確認】物理キーによる一連の通し操作、アプリ終了後の再起動、Windows配布ビルドは未確認
+【限界】Unityの既存uGUI Selectable.OnDisable例外をスクリプト再読込時に観測した　対象のPlay検証は成功し、コンパイルエラーはなかった
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/EconomyAssets.asset` | `039ba35da76ff749e08909d8910baa2b19da00932a035879d379f1fdb8fe35bf` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/FishLamp.asset` | `d8009f81d97647f756bf98897b66b3f271470ea0d4ac26bb32f3f2c44c8e5372` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Prefab/FishLamp.prefab` | `2f8f9a4439fcd53877da755552e78f089102655388ef9138994f382b8ef5dbb6` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Prefab/FishLampGlow.mat` | `0723f7337f5b2c33a3c0efc8d9a4b013d5726958d0e225c2e329ba731ff07c67` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Prefab/FishLampMetal.mat` | `e97a48e05a09735b7a31ce46c76fc22b9232af27ec8f0c91eff59a9698a19575` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/SO/Item/Gear/FishLampIcon.png` | `e024e6bc46a424e1519e96e2eed2521fc000f6a67228432dd1fd4a2129a01d0f` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/SO/Item/Gear/SO_Gear_4002_FishLamp.asset` | `8ed05f4714e4d707d5ff25e6b40970d2cf5e3f2568a622de71e571f0d023fc0c` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/SO/Item/ItemCatalog.asset` | `57888410ca32e482c31d0c4d6a4f36b4c4abcd2aaed79a0dbb09310b09919f5b` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialRetryController.cs` | `8280361ee6bd6c09ed87a888b3ff790b20bdc8dbf8cfdd5fd82e9ab18dfabc20` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Data/EconomyAssets.cs` | `1a7dfdc969e4b83f5e7b03becc1847553f7b55b35004eca5366a8e1c12150db9` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | `7df5b8413074f3805f8a9aef703b974f9066ad5ba32093378e0d2c51a1625b1f` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishLampPlayChecks.cs` | `362667f55c7bf07cd0894426824d09237e317cffddfc07283995c270cab666df` | 2026-12-17 JST | 実シーンの設置、回収、ノルマ・掟、途中保存と復元を検証 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishLampSetup.cs` | `1de8f067d2120b88c17aaa2163ad269de8f1fdf31981e0b4e0b446932f6fa426` | 2026-12-17 JST | 強化・道具・灯りプレハブの登録を再現 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeChecks.cs` | `1f59f16dd013dacbd005d6fae33700cd4eb70040986e2a4a70c7747dcdfd4bca` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | `ddf07a6fb96c8ccf07b16a8a8c04dcf167b82bf1243cbe26b16685675145d4f8` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs` | `dbf43567b6690c334c1fe7f93ac8893f7d0a7661651aab1374174239cdc37155` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `1a6f5731f2b8a07a63b1007d60f5fd36fb21468e6c18bef5648fede2d6d67b33` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Input/PlayerInputReader.cs` | `fb8b65bd844c8c1c5fbfba117d49ca8462eb8d63cf2c06e175d354a2002b7c78` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampPresenter.cs` | `baf29a4e1202443600fbc1a9060d23a950218ca484cb331c2d1e58139a1dc6d9` | 2026-12-17 JST | 灯り、魚影、回収案内と表示資源の寿命を管理 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampService.cs` | `140382bf34df95667b258f1c8d6b77da4c41495ac1debc32c1fe36601a55d4c3` | 2026-12-17 JST | ゲーム秒による蓄積、魚種選択と回収の確定を管理 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `140c44795450deeb37281f8640bff73626fd1e16dbbbea515513a62d9c2b1a67` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/InventoryPresenter.cs` | `0a38dc4e08775e7af76309e9b22f6a834a247fdfd5f85750f6f7ae68620e8288` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/StagePlacements.cs` | `98ada0ad2343b072bd975b7770b46b5b89d8b541c08678ca10984064de4eed70` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `885425a58f057ec2a4a68d5af83974256e074c1c17bb36a2acbffa4ff55d70a7` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/GameLifetimeScope.cs` | `651d954b5eb5d976124119842d2ff5829a7191b090dc9fe1f4752a2aa64d1023` | 2026-12-17 JST | 集魚灯の登録・購入・操作・保存との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Rule/WeeklyRuleService.cs` | `67569f343b2a717d87ade0d0effbf4c2c0a42c699dcf9eb4f44bfdde9cf7bc49` | 2026-12-17 JST | 期限時刻の魚種制限を参照 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `d54a6fdff58f3024e9198eb7effb5fe681d7ee2db397d8fef24146607a6e67fa` | 2026-12-17 JST | 旧保存と区別する集魚灯の保存項目 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `403b50086e50ce2f9eefb2d31ae2da1afe3e05aa0644e5022ae07508424c0649` | 2026-12-17 JST | 設置、回収の一括保存と復元を接続 | 改修済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `fc4f0240747a5ec447d2093a45333c807b6928a700407534efebb3281e6b54f5` | 2026-12-17 JST | 合格条件と試遊手順を更新 | 改修済 |
+
+対象集合: 29ファイル、SHA-256 `3d840586922dd66404c436646c60cea0708f7140e62c66c2193fd06f1742cfe5`
+
+#### 9-2bi. 通常強化の20段階への拡張
+
+【実装】移動速度、釣りやすさ、多連釣り針、分裂釣り竿を20段階へ拡張した　既存5段階の価格と効果は保持し、6〜20段階の価格は1200〜15900円の仮値とした
+【判断】影釣りは待機0秒・成功率100%の既存仕様、集魚灯は1台解放を維持した　分裂竿は従来どおり候補の魚種数を上限とする
+【表示】追加魚が多い場合、引き上げ演出は5本まで、結果欄は4種類と残りの種類数を表示する　獲得数は全候補を反映する
+【検証】2026-12-17 JST、UnityのUpgradeChecks.Runが成功した　4強化の20回購入・上限、累積倍率、釣果数、20種類の重複なし抽選を検証した　長期の価格バランスと実入力による全段階の試遊は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/FishingGain.asset` | `24ac379fe70c0c75faaaa4ee8aa19aecd182e8d93e46cb69c3648ea48bba2e95` | 2026-12-17 JST | 既存5段階を維持し20段階へ拡張 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/MoveSpeed.asset` | `2d5bec951c93b8f356676862acfbc4d38af49926f21fcf54413cbc561d5b9dc6` | 2026-12-17 JST | 既存5段階を維持し20段階へ拡張 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/MultiHook.asset` | `6e20f44473ca672d1ca9d9b9727e5ca0c03a85e914a4230697400a2c11fadd88` | 2026-12-17 JST | 既存5段階を維持し20段階へ拡張 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/SplitRod.asset` | `e35531b61816d47b7fd245c39335c451179c11678c7aa1ecd18e983b46e656ee` | 2026-12-17 JST | 既存5段階を維持し20段階へ拡張 | 改修済 |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | `37be3c15016b9658225b5e591594a50b8aa9150bcea201c5bbc9e6e468d2c175` | 2026-12-17 JST | 20段階の設定・表示との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeChecks.cs` | `1e9413bfb5394f961a1973429a40919b85f3edcec662077a5b69deead74e647f` | 2026-12-17 JST | 購入上限・効果・魚種抽選を検証 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeExpansionSetup.cs` | `3b11813c28a928d3b88ca9d7579e2ae5af2d031e38d7c1579f9c88b2cb042c80` | 2026-12-17 JST | 20段階の設定・表示との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeExpansionSetup.cs.meta` | `83c98710552b33593a8038aba9dbdf76da40e055f8d7a6fd321a9de3907b38f8` | 2026-12-17 JST | 20段階の設定・表示との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Editor/UpgradeSetup.cs` | `54645c986ca743a9a369885fbd1cc3ddb568b74ae8d80025987e8ecc3014236d` | 2026-12-17 JST | 20段階の設定・表示との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingCastView.cs` | `90851789a732dfee0947c8e9b7ecb070a387055b9f1c2d9d1475d3239c8bf442` | 2026-12-17 JST | 20段階の設定・表示との接続を確認 | 改修済 |
+| `Assets/_Project/Scripts/View/MiniGameResultView.cs` | `3f6b89f012555fb31a88dbac7cbc1d3e30c7aa60e6d932232162471c36a7697c` | 2026-12-17 JST | 20段階の設定・表示との接続を確認 | 改修済 |
+
+対象集合: 11ファイル、SHA-256 `0c96fc707483b82a885f411a5b5cf8314ac77a40d3652b471036d6e25aa44820`
+
+#### 9-2bj. 海鳥の群れの引き継ぎ計画
+
+【出所】2026-12-18 JST、ユーザーが海鳥が魚を持ち帰り、強化すると大群になる案を採用し、本番モデルを別途用意する前提でGPT-6 Luna・超高への実装計画を依頼した
+【試作方針】主人公の釣果と引き上げの確定に続き1便を出し、仮3Dモデル1・3・10羽で群れの変化を見せる。配達は段階ごとに1・2・4匹、価格は100・300・600円、帰還約15秒、再出発まで約60秒を仮値とする
+【引き継ぎ】主人公の引き上げ、既存の強化購入、集魚灯と影釣りの一括獲得の接点を確認した。仮モデルの構成、通常カメラでの確認、保存・中断・重複の合格条件を作業計画へ記録した。今回は文書計画
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Core/GameClock.cs` | `77139a2fbbe2bb3f82969f4056414cc19d12cbde42fb24e9a8d82e0c1bf5c220` | 2026-12-18 JST | 飛行・再出発待ちに使う時間と時計の停止条件を確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | `37be3c15016b9658225b5e591594a50b8aa9150bcea201c5bbc9e6e468d2c175` | 2026-12-18 JST | 海鳥の購入段階を登録する定義を確認 | 分析済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | `ddf07a6fb96c8ccf07b16a8a8c04dcf167b82bf1243cbe26b16685675145d4f8` | 2026-12-18 JST | 強化一覧と段階詳細の表示経路を確認 | 分析済 |
+| `Assets/_Project/Scripts/ExchangePoint/UpgradeService.cs` | `dbf43567b6690c334c1fe7f93ac8893f7d0a7661651aab1374174239cdc37155` | 2026-12-18 JST | 既存の購入と保存済み段階の取得先を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `a332f88277ae1460efe8695ea62f82ebd7fc6890c08ebdfc4d6d0e17118e147f` | 2026-12-18 JST | 主人公の引き上げ完了と中断の接続先を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `1a6f5731f2b8a07a63b1007d60f5fd36fb21468e6c18bef5648fede2d6d67b33` | 2026-12-18 JST | 釣り場ごとの魚候補と魚種制限の接点を確認 | 分析済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `140c44795450deeb37281f8640bff73626fd1e16dbbbea515513a62d9c2b1a67` | 2026-12-18 JST | 魚の一括追加と保存処理の接点を確認 | 分析済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `885425a58f057ec2a4a68d5af83974256e074c1c17bb36a2acbffa4ff55d70a7` | 2026-12-18 JST | 既存の補助釣果処理とシーン単位の登録先を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/MiniGameResultPresenter.cs` | `857b50d7ecdcdef796b96ab19c6e45e1972f706ca460b2cae0f37836bc54caeb` | 2026-12-18 JST | 確定匹数、引き上げ開始と1匹単位の通知を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `403b50086e50ce2f9eefb2d31ae2da1afe3e05aa0644e5022ae07508424c0649` | 2026-12-18 JST | 既存強化の釣果保存と失敗時の復元経路を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `b9586e7cf4fbf3745ba8ab93083b5d97938b95dcfd2524975f034cf0191ada5f` | 2026-12-18 JST | Luna向けの実装順、仮モデル差し替え条件と合格条件を追記 | 改修済 |
+
+対象集合: 11ファイル、SHA-256 `7a35822595a0485c7f7cfa468db414fd945eda2c60f3e8f947f1a3ec66a066b7`
+
+#### 9-2bk. 魚すくい網の引き継ぎ計画
+
+【出所】2026-12-18 JST、ユーザーがJで竿釣り、Kで網を振ってミニゲームを挟まず1匹すくう仕様を採用し、仮モデルによる試作をGPT-6 Luna・超高へ渡す計画を依頼した
+【試作方針】既存の交換所で1段階を解放し、岸近くの通常魚1匹を対象にする。仮価格100円、射程2.5m、振り約0.5秒。釣果は魚影の予約と既存の進行保存を使って確定する
+【引き継ぎ】既存入力、魚影の出現・予約、釣果の保存経路を確認した。仮モデルの差し替え、通常カメラ、入力競合、保存失敗と中断の合格条件を作業計画へ記録した。今回は文書計画
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | `cc28715379ff07ae1b403f3228c07867a7649e4026fd42b1a6c9a7c5e1141b9c` | 2026-12-18 JST | 購入段階と効果の登録先を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `ed6330d497aa4b7600ef1a4a2e07ea50c7221dd0596b24b10f9cb298226e8177` | 2026-12-18 JST | 竿の起動、操作制限、海鳥の出発の接点を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | `88ddad415e12e417a09daa2b335247017f2474060c2e4dbb33be5255cf80e753` | 2026-12-18 JST | 出現中の魚影、現在位置、主人公優先の予約を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `1a6f5731f2b8a07a63b1007d60f5fd36fb21468e6c18bef5648fede2d6d67b33` | 2026-12-18 JST | 魚種と週の制限の判定経路を確認 | 分析済 |
+| `Assets/_Project/Scripts/Input/PlayerInputAction.inputactions` | `1459ccea7e4765509d625385c20edbc4338a9d3fecf93584c268dd335af44bda` | 2026-12-18 JST | Jの割り当てとKの追加先を確認 | 分析済 |
+| `Assets/_Project/Scripts/Input/PlayerInputAction.inputactions.meta` | `249c7181292ad0503692a1de9e6a2361bf748489ab51942aed3140e64d964257` | 2026-12-18 JST | 入力C#の自動生成設定を確認 | 分析済 |
+| `Assets/_Project/Scripts/Input/PlayerInputReader.cs` | `fb8b65bd844c8c1c5fbfba117d49ca8462eb8d63cf2c06e175d354a2002b7c78` | 2026-12-18 JST | 既存のフィールド操作可否とJの優先処理を確認 | 分析済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `140c44795450deeb37281f8640bff73626fd1e16dbbbea515513a62d9c2b1a67` | 2026-12-18 JST | 魚の追加と釣果保存の接続先を確認 | 分析済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `08a65f30fc4fdfd3aa99a8cde5688cbaf9445acfc2a48f280963aef0a6c709cc` | 2026-12-18 JST | 本編の釣り場での入力・進行の登録先を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `6ecad35f807b6529e0676d7eef00d61ee58b7f27cb8f80b987e07b6556475887` | 2026-12-18 JST | 補助釣果とノルマ・掟の保存および失敗時の復元を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `a5c9dd07e4919d4c0b0ed076084322be396be041567abfe78215652ddef4dbdf` | 2026-12-18 JST | Luna向けにJ・Kの仕様、仮モデル、実装順と合格条件を追記 | 改修済 |
+
+対象集合: 11ファイル、SHA-256 `d4965d0ba2f39441587055644391ae63ec0a956cc23dbb7db2e7cea3f0d02346`
+
+#### 9-2bl. 釣った魚の姿が見える強化の引き継ぎ計画
+
+【出所】2026-12-18 JST、ユーザーが釣ったことのある魚の遊泳姿を表示する強化を依頼し、既存の魚イラスト、主人公の竿・網のみを対象、旧セーブは発見済み0種を選んだ。別セッションで実装するため作業計画への追記を指定した
+【合意】主人公が自分で取った魚種を発見済みにし、強化購入後の遊泳表示に既存の魚イラストを使う。影釣り・集魚灯・海鳥から入手しただけの魚種は魚影で表示する
+【引き継ぎ】主人公の釣果確定と保存、魚影の表示、出現中の魚種更新を調査し、進行への記録、表示と実際の魚種の一致、通常カメラでの合格条件を作業計画へ記録した。今回は文書計画
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Core/GameProgress.cs` | `1f4e4439a0dde2f8da955b8dd2a4ba191c2b744473840aaeb3ed0296b38ca80c` | 2026-12-18 JST | 保存と再挑戦に用いる進行スナップショットおよび直近魚IDを確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/Item/Fish/FishDefinition.cs` | `f2c64609d4489b6599171cc0fea4f79c5a9de46dc410e0351c6ceb26850ad41e` | 2026-12-18 JST | 既存イラストを取得するItemImageを確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | `db04b890b3f4adfe92a9fe8fee5b6bc1e0cdf052db27e64576db896974744def` | 2026-12-18 JST | 現在の強化効果の登録先を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishScoopPresenter.cs` | `3e87e6c92894a1885e8896254a92c4f42d200cbccf21be1afd925593f91a5766` | 2026-12-18 JST | 主人公の網の獲得確定を共通の保存へ渡す場所を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishShadow.cs` | `41f376a70bf935a689d8ea81e354bee9046cb93e5c2d53a3302764eed65ad38c` | 2026-12-18 JST | 遊泳の向き、フェード、食いつき用の位置を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | `37e7fe45b8ff5eb366e17beb43c1457fbfbd5556dc6a0e353d219505a86580b4` | 2026-12-18 JST | 魚影の出現と予約の境界を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `9830d69e99439a5bcde947b261b521f8fa9296896f8590184d6154efe4b2fa47` | 2026-12-18 JST | 捕獲開始・時間帯・掟を反映する魚種の更新を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/MiniGameResultPresenter.cs` | `857b50d7ecdcdef796b96ab19c6e45e1972f706ca460b2cae0f37836bc54caeb` | 2026-12-18 JST | 主人公の竿の一括獲得と進行通知の順序を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `84447161f30f43d8d66f3a77d4db73ca7ed849a674476724ed7f3cf9fe2f9d1e` | 2026-12-18 JST | 現行セーブの直近魚IDと追加状態の保存先を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `0d10f14237a84a113153b95bf1be6868fa14cfb9dcc21797d40971df14c0888d` | 2026-12-18 JST | 網と影の共通保存および週初め復元の経路を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `b5998df3dabde597bfaf9cf54e97fa3abc93d8d4a93a696b223117bf9a0a2710` | 2026-12-18 JST | 合意した仕様、既存コードへの接続先、別セッションへの合格条件を追記 | 改修済 |
+
+対象集合: 11ファイル、SHA-256 `7d339008b0b46fdc3d842bef9dd219ca535a7c5410b911a81968c32a32b8113f`
+
+#### 9-2bm. 自動網とmainの統合
 
 【実装】4件の競合を解消して両ブランチの登録・シーン参照・取引を統合した　草だけの日は購入枠から自動網を外し、残高と設置数も変更しない　網の抽選は従来の経過日数を使い、週初めへの復帰と新規開始で所持金と網を同時に復元・初期化する
 【検証】2026-12-19 JST、Unity 6000.6.0f1でコンパイルエラー0件　AutoNetChecks、WeeklyRuleChecks、GameSaveCycleChecksが合格　購入枠の制限前・制限中・解除後、FishingStageの保存済み参照、週初めでの網・釣果・残高の復元、旧形式の再開と新規開始を一時データで確認　通常入力によるゲーム全編のプレイとWindowsビルドは未確認
@@ -2746,6 +2938,123 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 | `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `e5380e323286f23110404cde6d7a379a4542983a12b6f12b57973bd095d26c8a` | 2026-12-19 JST | 週初めへの復帰と新規開始で網と所持金を同期 | 改修済 |
 
 対象集合SHA-256: `98ce96511e43d59ce5240f0b9dce297ace6c8417f885611f447a0670ed1b1afc`
+
+
+#### 9-2bn. マージ競合の解消
+
+強化と自動網の参照、交換処理、保存復元を統合した 大型専用魚を網の抽選から除外し、網回収で入力を消費する
+
+対象ファイルの生バイトSHA-256
+
+- Assets/_Project/AddressableAssets/Economy/EconomyAssets.asset 34020466098b139bfcf660a4e0f07ea14cb4f0841c327ce91fbb4f99525ca9fd
+- Assets/_Project/Scenes/FishingStage.unity ef859d989aa16bb8444a3f278dd2b20b4efcdb467805593eb883c758c518ff1d
+- Assets/_Project/Scripts/AutoNet/AutoNetPresenter.cs 3d9deddcace0f54586f6e0828c5cca8f4a697fb003bd98dd2118e4b1f259b3fd
+- Assets/_Project/Scripts/AutoNet/AutoNetService.cs 65e118f87f6e45a772fb5644ba0b96215f410ecebde1ce8e638711dbc0460aa9
+- Assets/_Project/Scripts/Data/Item/Fish/FishDefinition.cs 3cc245736fe611b13a7f058012f023fbde2c89b6c563cc6ca84ff42b23365f9f
+- Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs 0d1986d278315051e53da3cc95f6011efe31b92a969fd4a00f26535a0a89aff0
+- Assets/_Project/Scripts/Input/PlayerInputReader.cs a18d779cffc68638deaa5ffdf1be50011fdf8d90662078cd5016f184a78cc7eb
+- Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs 421c21eb5db3fe657fb8ac79ce2633fc8a689c4a2629cf8a445ccc2130702592
+- Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1026_大型アカエイ.asset bcdde9468ad9182b3e4886e2fddd4b6322626e1563bda15bce44266f17fd96be
+- Assets/_Project/SO/Item/ItemCatalog.asset ee616dabfedeb509bcde91e4f32138a146e61347fd6ab55f28ac2ccb7489a77d
+
+対象集合SHA-256: "1a1d6b268349c9931387de49af025009c4be257ea4b5ffa3e61a84e610048d26"（上記のパスとハッシュをLFで連結）
+
+Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveCycleChecks の Run が完了した シーンは8076オブジェクト、25ルート、重複IDと未解決ルートは0件 カタログは35件 Play操作と配布ビルドは未確認
+
+#### 9-2bo. 敵探知コンパスとアジの好物
+
+【実装】交換所で敵探知コンパスを150貝殻で1個まで購入でき、夜の釣り場で水平20m以内の敵の方角を矢印で示す　アジの好物は1個30貝殻で、道具画面から使うとゲーム内1時間、通常の魚影抽選でアジの重みを3倍にする　価格・距離・倍率・時間は試遊値
+【検証】Unity 6000.6.0f1でコンパイルエラー0件　GameSaveCycleChecksと一時検査が合格　商品画像、購入数の上限、餌の消費と保存、保存失敗時の巻き戻し、期限切れ、コンパスの左右・範囲外・昼の表示を確認　候補2種を各1件使った固定乱数の検査でアジは1000回中483回から750回　実プレイの通し操作と配布ビルドは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/AjiBait.asset` | `bab83c7ba5bdef9739f3ead60f60732e1962fbae784298ccbc13656ade82f5b1` | 2026-12-19 JST | 餌の販売設定と表示素材 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/AjiBait.asset.meta` | `dc325500c7d67f44f4daa46e5983af73a1706fbf16aaaec0553c5c8ba84f5bb9` | 2026-12-19 JST | 餌の販売設定と表示素材 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/AjiBait.png` | `42ccf43bc7949b68d89b7a2c0158f7e462fbbfb483be6749be1be80babf65e6c` | 2026-12-19 JST | 餌の販売設定と表示素材 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/AjiBait.png.meta` | `dbc5dabb1768f0600d51be9211ebdd7fc2d138ea1606f866d7be444eecb5ee67` | 2026-12-19 JST | 餌の販売設定と表示素材 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/EnemyCompass.asset` | `b5a7e502c73bdbd3d6bde27df6ad14f8a2ad03d3e4f2597b9559432f3902c5d4` | 2026-12-19 JST | コンパスの販売設定と表示素材 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/EnemyCompass.asset.meta` | `153d90ffbf8fb5acae01b0b822a3a30a872bc8e8b7533aeda5246d6df869d84d` | 2026-12-19 JST | コンパスの販売設定と表示素材 | 改修済 |
+| `Assets/_Project/SO/Item/ItemCatalog.asset` | `8a52aa92fb1fcedee2e462ea1977379d9bd74ec55ac8ca8b74ba73b217016a0d` | 2026-12-19 JST | 2商品のカタログ登録 | 改修済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyController.cs` | `55198e07c8ee8c52e2e278c1c02b905789a8aed3222cc3c72e506346d00dca50` | 2026-12-19 JST | 探知できる敵の現在位置を取得 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/ExchangePointService.cs` | `9173b199a324ce5bc9d86012439abd28b12cb7c1702a28a5cafe9f22ab731c96` | 2026-12-19 JST | コンパスを1個まで購入可能にする | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | `77839dc78d307ea873394197d4a4fd865b67acd7774d0073a90b0e42402ac66a` | 2026-12-19 JST | コンパスの購入上限を表示へ反映 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `6c08addde46851cd5da29b398374c62f1c2194565f07ce9300e5198c8e8b6285` | 2026-12-19 JST | 通常抽選でアジの重みを3倍にする | 改修済 |
+| `Assets/_Project/Scripts/Inventory/ConsumableEffects.cs` | `e8c243817df44a299a973dd5b7e06ee50faade765d4d2dd7d7ef196d75eea764` | 2026-12-19 JST | 餌の使用、期限と所持数を保存に接続 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `990f6eacd02995cb5428ceaca5e2b20383921ea333d83bbe60e9bc5c319b60bc` | 2026-12-19 JST | 餌の使用、期限と所持数を保存に接続 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/InventoryPresenter.cs` | `1298f86decb72275658da7abbb037fd4b5f3a789854acb797cbacfebcdff6b28` | 2026-12-19 JST | 餌の使用、期限と所持数を保存に接続 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `8c72567b0a64fc89629a50047dfa655eb1739c8527b4d15d6597ee20884b5696` | 2026-12-19 JST | 釣り場Scopeに表示を登録 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `e7ce273d5aa49e4fce86b1c2cf20a626ff33fdf8e8e221c3888bb729a6f5d846` | 2026-12-19 JST | 餌の使用、期限と所持数を保存に接続 | 改修済 |
+| `Assets/_Project/Scripts/View/FishingEquipmentHud.cs` | `528193352b374603aec35d1fdec072fb10404e7f472ead41a8f98556a52f847a` | 2026-12-19 JST | 探知方向と餌の残り時間を表示 | 改修済 |
+| `Assets/_Project/Scripts/View/FishingEquipmentHud.cs.meta` | `c72b423994e1dff431247b6f37446ebfc48ebc6733711863cd07ad323b299643` | 2026-12-19 JST | 探知方向と餌の残り時間を表示 | 改修済 |
+
+対象集合SHA-256: `a73bc950bfad0107aa473e9f1b1e641c0c93fa060d060eaaf6d4c4cc5b4b49d0`
+
+#### 9-2bp. 集魚灯の設置数制限解除
+
+【実装】設置数の上限を解除し、灯りごとに蓄積と回収を管理する　重なりを避けるため既存の灯りから1m未満の設置を拒否する　旧セーブの単一灯を読み込める
+【検証】Unityコンパイル成功　独立したサービスで2本の蓄積、指定灯の回収、保存失敗時の復元を確認した　実シーンの複数設置と入力による通し検証は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialRetryController.cs` | `49d168d8e4cb0499b4399ed47102661311a87d024cbb66a80838872765ff2302` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishLampPlayChecks.cs` | `7b64f96f091243954e22459e3af9b8ca6babed36bdc5ae5ed8ab8e486663ac04` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampPresenter.cs` | `091b17b59097814d478732c7dce0a165ac1314f537bf944020723b83a6e93e7a` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampService.cs` | `21bb7bd5ea53f39c7d774fb7475e5aeadbb856879d06e9d882c40a9107e8906c` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/InventoryPresenter.cs` | `5f920bfef0a26e1110dcebf8f8fd19584125f109fc46ad8df25829efe938cf1e` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `6f5f219274809e9b1755389be9528932a3611e41123ded24f77048a37bdce32d` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `f4d7e91803fc3ac42e62c359380f344cec44db326a4db5e9f12f0466163c5fbc` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+
+対象集合SHA-256: `815e4bbe9520e9a3adf8432ecc8b8fbe0d1e62696e5ef164af0750c1c18ca215`
+
+#### 9-2bq. 集魚灯の表示と設置操作
+
+【実装】網と共通の回収札を使用し、足元に設置予告を表示する　釣り場内の接地可能な場所に設置できる　松明の既存画像を商品と設置物に使用し、点光源と集魚範囲を橙色にした
+【検証】Unityコンパイル成功、設置候補の距離境界テスト合格　実シーンでの見た目と入力操作は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/FishLamp.asset` | `77c98396de651aee4c7c912659e65d672c48c4ee4ac8fdad95a5397f2c99c1ca` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Prefab/FishLamp.prefab` | `117db97780a37ffea88ae231b54e05920f124cecd0d7f842b41b6e2f2645db50` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/SO/Item/Gear/SO_Gear_4002_FishLamp.asset` | `e701b39e77c4b8f4b7b8d511ed3fce08f8f741061a92134962fbc25df6b83bc0` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishLampSetup.cs` | `e69114544326b5a3f8daef6f6da1d0b5f966b0b41f2ae79389eda67464fd7f02` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampPlacementRules.cs` | `17ca9558362af0f046d9f3f3e33974c448b105948be7c201de912bf95e33265c` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampPresenter.cs` | `cc71d1e06e3ec5a2805a0fd9f5aee0258f951fbedc8657996b9c0701308d1841` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampService.cs` | `f200e573c2f6a44c650256293999da87850f89d94f0e18ddcc1b19cba9f1332e` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `9d73b1a71d7990b6624941042c41fefa6af76e45d178a5aec27f2b54e92a9297` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Tests/FishLampPlacementChecks.cs` | `57bf2f923b9389e5277c075bdba71abdd8f94fcd450e30d2e010d5e57b7575b1` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+
+対象集合SHA-256: `c52d6a1104bbce53620364d25c7ba92bc04b416eb8c7670d9f0053739083a44e`
+
+#### 9-2br. 敵探知コンパスの本体と針
+
+【実装】夜間に所持中のコンパスを画面右端へ表示する　カメラの向きに合わせて方位盤を回し、赤い針で隠れている敵を含む現在位置の方向を示す　距離制限を解除した
+【検証】Unityコンパイル成功、本体と針のResources読込、商品アイコンの参照を確認した　実プレイの画面配置と隠れ状態での追従は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/EnemyCompass.asset` | `4e6e3c206cdcb20960ab300b5658872166e2a7175bdfcf02a88c0c2082a648a7` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/EnemyCompassIcon.png` | `1c6a806a20db25e305c10e9d95ed7078e04da00bf5b2be06dea6fe726523e7db` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/EnemyCompassIcon.png.meta` | `f6b65ab86edc5c0c450472b31298597962ee4bbbb2bb668210196a9a9d88fcb0` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Resources/Compass.meta` | `b5c783293353c5d450b3ad31233a6e256a4b5ee63e5e7b7c745bedb0d7a62fe7` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Resources/Compass/CompassBody.png` | `731dcbbebb3e17be00ef49eaf2b8bb9ec40dd81d96121304f85ad7e60ff804bf` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Resources/Compass/CompassBody.png.meta` | `c5883e7fcbc8ca109ee72572c2da7e11bb228f0f2860cbe231b95da76b28d527` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Resources/Compass/CompassNeedle.png` | `cea1bc03ca795f84eb99d0d5141fd79f303f835377fe11151d2042d577959d7a` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Resources/Compass/CompassNeedle.png.meta` | `31653ba528665e99f0f2baae382e38f236240034474b9e4cfbd8a8a41dc7ad62` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyController.cs` | `9ac29071ebcb3d9410962d0bd45a1c721460fcc4408bc7777856961feab3d110` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Scripts/View/FishingEquipmentHud.cs` | `6c42b3acb109b8733e20a71e000ec1a69a3e69c83ce0c23abd4d0992f4281ec9` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Tools/GenerateEnemyCompassArt.ps1` | `db6c9e1a2765699fe0e54bb0be721980256c8bf0e1776cc3cbe4faf56c671499` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+
+対象集合SHA-256: `c2c1be013dbdd06e139a3123aab808d41aa90ec1596b715b1c398315c0f3d059`
+
+#### 9-2bs. コンパスの位置調整
+
+【実装】魚すくい網のクールタイム表示との重なりを避け、コンパスを164 UI単位上へ移動した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/View/FishingEquipmentHud.cs` | `365b91228e50029b3407e500c8c2c9db64d69ef81826d64a75bb7cf3b572cbd5` | 2026-12-19 JST | HUDの座標を変更 | 改修済 |
+
+対象集合SHA-256: `385c234e7ae971b1b864df957a1ed7ae88f3788364507685c43ed9bf6cd4b8c2`
 
 ### 9-3. 未解決所見・検証限界
 
@@ -2817,7 +3126,26 @@ AC-01〜AC-12のUnityでの合格は未確認とする
 
 ### 9-8. 文書検証・最終レビューの判断
 
-【自動網とmainの統合QA】2026-12-19 JST、9-2beの12ファイルの生バイトSHA-256と対象集合、節番号および表の整合を確認　既存および一時検査の合格範囲を9-2beに記録
+【釣った魚の姿が見える強化の計画QA】2026-12-18 JST、9-2blの11ファイルの生バイトSHA-256、対象集合、作業計画の見出し、git diff --checkを照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `3e2ece25aec91b35b97d481355047c8cb3b7b6e01f03035c45acab28e2552722`
+
+【魚すくい網の引き継ぎ計画の文書QA】2026-12-18 JST、9-2bkの11ファイルの生バイトSHA-256、対象集合、作業計画の見出し、git diff --checkを照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `a3a05f54c9bed5407e9f071588b6fbd767fb0290a508d315a987355b14ce0b44`
+
+【海鳥の群れの引き継ぎ計画の文書QA】2026-12-18 JST、9-2bjの11ファイルの生バイトSHA-256、対象集合、作業計画の見出し、git diff --checkを照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `4460ffcd08b25f7c190477e1b0ade5ddf8c2cdc099418cfe5bb3786d73308351`
+
+【集魚灯の引き継ぎ計画の文書QA】2026-12-17 JST、9-2bgの11ファイルの生バイトSHA-256、対象集合、作業計画の見出し、git diff --checkを照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `a3465c15496315f6027cd7b6e56b96b4f2aaec428a698c3345f06e8a50f7d399`
+
+【影釣り演出共有の文書QA】2026-12-17 JST、9-2bfの9ファイルの生バイトSHA-256と対象集合を照合した　Unityのコンパイルと実シーンの検証結果および確認範囲を記録した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `f2826a9bb37dd3e492215db173e412f7956dff77a4c9b6e0846deceddea1cbc4`
+
+【影釣り試作計画の文書QA】2026-12-17 JST、9-2beの6ファイルの生バイトSHA-256、対象集合、節番号と文書のgit diff --checkを照合した
+対象集合SHA-256: `0e966a0e373b7da036dc38fbf9ec618ad349771f2ad2041989bf0f8d23114f29`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `039f094ab75b0ccc4a8c708417a3b3686039788b2cafdfe83dddbade20c350c7`
+
+【自動網とmainの統合QA】2026-12-19 JST、9-2bmの12ファイルの生バイトSHA-256と対象集合、節番号および表の整合を確認　既存および一時検査の合格範囲を9-2bmに記録
 対象集合SHA-256: `98ce96511e43d59ce5240f0b9dce297ace6c8417f885611f447a0670ed1b1afc`
 9-8より前の本文SHA-256（改行LF・UTF-8）: `19d74723aca7b6562cc1fdc72b06c5cc22022e6b8547a35dbd985f06c0de7b62`
 
@@ -3066,3 +3394,12 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 | `Assets/_Project/Scripts/MiniGame/RippleMiniGameView.cs` | dc5ac8e5779ca07f2b4dca92aa68bf1d704f94b3f905d5f7741a7b12ac211f96 | 2026-12-16 JST | 浮き画像を表示し画像未設定時は既存の描画を使用 | 改修済 |
 
 対象集合 307 ファイル、SHA-256 `c2caf3786d5365eec0788b836adc39b16ac14b7fcfed5511c0cd1057312c5875`
+
+【集魚灯の文書QA】2026-12-17 JST、9-2bhの29ファイルの生バイトSHA-256と対象集合、WorkPlanの合格条件・試遊手順を照合した　Unity実シーンの結果と未確認範囲は9-2bhに記録した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `c096633a60b20e7c36771301d1ba9c85b258a4c96cf2d2c425fc80b992c8d0af`
+
+【通常強化20段階の文書QA】2026-12-17 JST、9-2biの11ファイルと対象集合のSHA-256を照合した　Unityの購入・効果検証は9-2biに記録した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `2ced9f6b213eeb5ecdcdefdbe9c25b150e852ad7683420848fc5069796344936`
+
+【マージ競合の文書QA】9-2bnの対象集合を照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: "e3f42267339d38edf48dd132de1a0ed1d21ef74bedead891cd38e1530738701d"

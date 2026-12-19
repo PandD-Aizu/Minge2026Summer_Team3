@@ -15,15 +15,17 @@ namespace _Project.Scripts.Core
             internal readonly StoryFlag[] Flags;
             internal readonly int? LastFish;
             internal readonly bool CaptureReturnPending;
+            internal readonly int[] Discovered;
 
             /// <summary>進行の値とコピー済みフラグを保存点として保持する</summary>
-            internal Snapshot(float seconds, int? mainStartDay, StoryFlag[] flags, int? lastFish, bool captureReturnPending)
+            internal Snapshot(float seconds, int? mainStartDay, StoryFlag[] flags, int? lastFish, bool captureReturnPending, int[] discovered = null)
             {
                 Seconds = seconds;
                 MainStartDay = mainStartDay;
                 Flags = flags;
                 LastFish = lastFish;
                 CaptureReturnPending = captureReturnPending;
+                Discovered = discovered ?? Array.Empty<int>();
             }
         }
 
@@ -41,6 +43,14 @@ namespace _Project.Scripts.Core
         public ReadOnlyReactiveProperty<int> CurrentDay => _currentDay;
         public ReadOnlyReactiveProperty<int> CurrentWeek => _currentWeek;
 
+
+        private readonly HashSet<int> _discovered = new();
+
+        /// <summary>主人公が竿か網で獲得した魚種か返す</summary>
+        public bool IsFishDiscovered(int id) => _discovered.Contains(id);
+
+        /// <summary>主人公の獲得が確定する保存処理内で魚種を記録する</summary>
+        public void DiscoverFish(int id) { if (id > 0) _discovered.Add(id); }
 
         private bool _isDisposed;
         public int? LastCaughtFishId { get; private set; }
@@ -92,6 +102,12 @@ namespace _Project.Scripts.Core
         /// <summary>未設定を除いた達成済みストーリーフラグの数</summary>
         public int CompletedFlagCount => storyFlags.Count - (storyFlags.Contains(StoryFlag.None) ? 1 : 0);
         private bool _captureReturnPending;
+        /// <summary>捕獲演出の開始を購読者へ通知する</summary>
+        public event System.Action CaptureStarted;
+
+        /// <summary>捕獲演出の開始を進行中の補助処理へ通知する</summary>
+        /// <example>GameOverPresenterが捕獲状態へ切り替えたときに呼ぶ</example>
+        public void NotifyCaptureStarted() => CaptureStarted?.Invoke();
         private bool _retryReturnPending;
         public bool IsRetryReturnPending => _retryReturnPending;
 
@@ -103,8 +119,10 @@ namespace _Project.Scripts.Core
             if (_isDisposed) throw new ObjectDisposedException(nameof(GameProgress));
             var flags = new StoryFlag[storyFlags.Count];
             storyFlags.CopyTo(flags);
+            var discovered = new int[_discovered.Count];
+            _discovered.CopyTo(discovered);
             return new Snapshot(_gameSeconds.Value, _mainGameStartDay.Value, flags,
-                LastCaughtFishId, _captureReturnPending);
+                LastCaughtFishId, _captureReturnPending, discovered);
         }
 
         /// <summary>時計、本編開始日、事実フラグ、最後の釣果を保存形式へ写す</summary>
@@ -121,6 +139,7 @@ namespace _Project.Scripts.Core
                 captureReturnPending = _captureReturnPending
             };
             foreach (var flag in storyFlags) data.storyFlags.Add((int)flag);
+            data.discoveredFishIds.AddRange(_discovered);
             return data;
         }
 
@@ -146,7 +165,7 @@ namespace _Project.Scripts.Core
                 data.hasMainStartDay ? data.mainStartDay : (int?)null,
                 new List<StoryFlag>(flags).ToArray(),
                 data.lastCaughtFishId >= 0 ? data.lastCaughtFishId : (int?)null,
-                data.captureReturnPending));
+                data.captureReturnPending, data.discoveredFishIds?.ToArray()));
             error = null;
             return true;
         }
@@ -165,6 +184,11 @@ namespace _Project.Scripts.Core
                 || data.mainStartDay > Math.Floor(data.gameSeconds / SecondsPerDay)))
                 return false;
 
+            if (data.discoveredFishIds != null)
+            {
+                var ids = new HashSet<int>();
+                foreach (int id in data.discoveredFishIds) if (id <= 0 || !ids.Add(id)) return false;
+            }
             var flags = new HashSet<StoryFlag>();
             foreach (int value in data.storyFlags)
                 if (!Enum.IsDefined(typeof(StoryFlag), value) || value == (int)StoryFlag.None
@@ -194,6 +218,8 @@ namespace _Project.Scripts.Core
             storyFlags.Clear();
             foreach (var flag in snapshot.Flags) storyFlags.Add(flag);
             LastCaughtFishId = snapshot.LastFish;
+            _discovered.Clear();
+            foreach (int id in snapshot.Discovered) _discovered.Add(id);
             _captureReturnPending = snapshot.CaptureReturnPending;
             _retryReturnPending = false;
             _mainGameStartDay.Value = snapshot.MainStartDay;

@@ -34,7 +34,7 @@ public class FishingInteractPresenter : IDisposable, IInitializable
             {
                 // 釣り開始直前に他のスポットの釣果も反映して重複を避ける
                 var fish = _targetProvider.GetFishForCatch();
-                if (fish != null) _fishingFlowPresenter.StartFishing(fish, _fishingSpot);
+                if (fish != null) _fishingFlowPresenter.StartFishing(fish, _fishingSpot, _targetProvider);
             })
             .AddTo(_disposables);
     }

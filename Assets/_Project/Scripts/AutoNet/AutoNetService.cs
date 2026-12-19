@@ -68,7 +68,7 @@ namespace AutoNets
             _random = random;
 
             // 売値の順位は購入やゲーム時刻に依存しない
-            var fish = assets.Items.Items.OfType<FishDefinition>();
+            var fish = assets.Items.Items.OfType<FishDefinition>().Where(f => !f.IsSpecialFishingOnly);
             _day = new Pool(fish.Where(f => !f.IsAbnormal));
             _night = new Pool(fish.Where(f => f.IsAbnormal));
         }

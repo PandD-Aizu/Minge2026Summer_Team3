@@ -19,6 +19,12 @@ namespace _Project.Scripts.Data.Fish
         [SerializeField, Tooltip("チェックすると異形魚として扱う 未チェックなら普通の魚")]
         private bool _isAbnormal;
 
+        [SerializeField, Tooltip("専用の釣りでのみ獲得できる魚")]
+        private bool _specialFishingOnly;
+
+        /// <summary>専用の釣りでのみ獲得できる場合trueを返す</summary>
+        public bool IsSpecialFishingOnly => _specialFishingOnly;
+
         [SerializeField, HideInInspector]
         private MiniGameSettings[] _miniGameSettings;
 

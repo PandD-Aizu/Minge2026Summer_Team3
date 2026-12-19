@@ -87,9 +87,17 @@ namespace ItemMenus
         /// <example>インベントリのShowから呼ぶ</example>
         public void SelectFirst()
         {
+            SelectItem(null);
+        }
+
+        /// <summary>指定商品を選び、表示されていなければ先頭かタブへ移る</summary>
+        /// <param name="preferred">優先する商品枠</param>
+        /// <example>連続売却で次の商品へ移るときに呼ぶ</example>
+        public void SelectItem(RectTransform preferred)
+        {
             ResetRepeat();
             _focusedTab = -1;
-            _cursor?.SelectFirst();
+            _cursor?.SelectItem(preferred);
             if (_cursor?.SelectedItem == null) FocusTab(_activeTab);
         }
 

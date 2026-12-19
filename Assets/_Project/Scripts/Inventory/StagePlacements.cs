@@ -58,7 +58,23 @@ namespace InventoryData
         /// <example>松明や標識を手放す直前に呼ぶ</example>
         public bool TryPlaceAtFeet(CharacterController player, GameObject prefab)
         {
-            if (player == null || !player.enabled || prefab == null || prefab.scene.IsValid()) return false;
+            if (prefab == null || prefab.scene.IsValid() || !TryGetGroundPose(player, out var pose)) return false;
+            var scene = player.gameObject.scene;
+            Spawn(scene, prefab, pose);
+            if (!_byScene.TryGetValue(scene.path, out var items))
+                _byScene.Add(scene.path, items = new());
+            items.Add((prefab, pose));
+            return true;
+        }
+
+        /// <summary>主人公の足元に設置できる接地姿勢を求める</summary>
+        /// <param name="player">接地判定に使う主人公</param>
+        /// <param name="pose">地面上の位置と向き</param>
+        /// <returns>歩ける面があればtrue</returns>
+        public static bool TryGetGroundPose(CharacterController player, out Pose pose)
+        {
+            pose = default;
+            if (player == null || !player.enabled) return false;
             var scene = player.gameObject.scene;
             if (!scene.isLoaded || string.IsNullOrEmpty(scene.path)) return false;
 
@@ -80,11 +96,7 @@ namespace InventoryData
             }
             if (float.IsPositiveInfinity(nearest)) return false;
 
-            var pose = new Pose(point, Quaternion.Euler(0f, player.transform.eulerAngles.y, 0f));
-            Spawn(scene, prefab, pose);
-            if (!_byScene.TryGetValue(scene.path, out var items))
-                _byScene.Add(scene.path, items = new());
-            items.Add((prefab, pose));
+            pose = new Pose(point, Quaternion.Euler(0f, player.transform.eulerAngles.y, 0f));
             return true;
         }
 
