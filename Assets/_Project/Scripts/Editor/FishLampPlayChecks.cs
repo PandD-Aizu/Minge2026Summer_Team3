@@ -191,8 +191,20 @@ public static class FishLampPlayChecks
                         return;
                     }
                     Check(_lamp.Placed && _lamp.Count == 0, "岸への設置");
-                    Check(!_save.TryPlaceFishLamp(placedPlayer.GetComponent<CharacterController>()) && !_lamp.TryArm(), "二台目を拒否");
+                    Check(!_save.TryPlaceFishLamp(placedPlayer.GetComponent<CharacterController>()) && _lamp.TryArm(), "二台目を装備できる");
                     _placed = _lamp.Capture();
+                    var secondPose = new Pose(new Vector3(_placed.position[0], _placed.position[1], _placed.position[2]) + Vector3.right * 2,
+                        Quaternion.Euler(0, _placed.yaw, 0));
+                    Check(_lamp.TryPlace(_placed.spotId, secondPose,
+                        new Vector3(_placed.waterPosition[0], _placed.waterPosition[1], _placed.waterPosition[2]),
+                        new System.Collections.Generic.List<int>(_placed.candidateIds), () => _save.SaveManual())
+                        && _lamp.PlacementCount == 2, "二台目の設置");
+                    var multipleDisk = _root.Resolve<SaveService>().LoadSaveData();
+                    _lamp.Restore(null);
+                    var multipleRestore = typeof(GameSaveCoordinator).GetMethod("TryApplySnapshot", Private);
+                    object[] multipleArgs = { multipleDisk.gameplay, null };
+                    Check((bool)multipleRestore.Invoke(_save, multipleArgs) && _lamp.PlacementCount == 2, "複数灯の再読込");
+                    _lamp.Restore(_placed);
                     _progress.AdvanceGameTimeSeconds(FishLampService.Interval);
                     Check(_lamp.Count == 1, "最初の期限");
                     var partial = _lamp.Capture();

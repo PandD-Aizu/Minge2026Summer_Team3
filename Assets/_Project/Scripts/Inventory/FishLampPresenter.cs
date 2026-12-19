@@ -7,29 +7,36 @@ using UnityEngine.SceneManagement;
 using VContainer.Unity;
 using _Project.Scripts.Data;
 using _Project.Scripts.Core;
+using AutoNets.Visual;
 
 namespace InventoryData
 {
-    /// <summary>釣り場に保存済みの灯りと魚影を表示し、近くの回収操作を受け付ける</summary>
+    /// <summary>設置灯ごとの魚影と最寄りの回収操作を管理する</summary>
     public sealed class FishLampPresenter : IStartable, ITickable, System.IDisposable
     {
+        private sealed class LampView
+        {
+            public GameObject Root;
+            public Vector3 Position;
+            public Vector3 Water;
+            public AutoNetLabelHud.Tag Tag;
+            public Transform Illustration;
+            public readonly List<GameObject> Fish = new();
+        }
+
         private readonly FishLampService _lamp;
         private readonly PlayerInputReader _player;
         private readonly GameSaveCoordinator _save;
         private readonly GameProgress _progress;
         private readonly ClockController _clock;
         private readonly EconomyAssets _assets;
-        private readonly List<GameObject> _fish = new();
-        private GameObject _root;
-        private GameObject _prompt;
-        private TextMeshProUGUI _label;
+        private readonly List<LampView> _views = new();
         private Material _glow;
         private Material _silhouette;
         private Mesh _fishMesh;
-        private Vector3 _position;
-        private Vector3 _water;
-        private string _message;
-        private float _messageUntil;
+        private GameObject _preview;
+        private SpriteRenderer _previewSprite;
+        private GameObject _placementGuide;
 
         /// <summary>共有状態と回収先を受け取る</summary>
         public FishLampPresenter(FishLampService lamp, PlayerInputReader player, GameSaveCoordinator save,
@@ -43,7 +50,7 @@ namespace InventoryData
             _assets = assets;
         }
 
-        /// <summary>釣り場の寿命に合わせて設置状態と入力を接続する</summary>
+        /// <summary>釣り場の寿命に合わせて表示と入力を接続する</summary>
         public void Start()
         {
             _lamp.Changed += Refresh;
@@ -51,99 +58,212 @@ namespace InventoryData
             Refresh();
         }
 
-        /// <summary>保存された姿勢と匹数から灯りの表示を更新する</summary>
+        /// <summary>保存状態に合わせて各灯りと魚影を更新する</summary>
         private void Refresh()
         {
-            var state = _lamp.Capture();
-            if (state == null) { ClearDisplay(); return; }
-            var position = new Vector3(state.position[0], state.position[1], state.position[2]);
-            if (_root != null && Vector3.Distance(position, _position) > 0.01f) ClearDisplay();
-            if (_root == null)
+            var states = _lamp.CaptureAll();
+            while (_views.Count > states.Count)
             {
-                _position = new Vector3(state.position[0], state.position[1], state.position[2]);
-                _water = new Vector3(state.waterPosition[0], state.waterPosition[1], state.waterPosition[2]);
-                if (_assets.FishLampPrefab == null) { Debug.LogError("集魚灯のプレハブが未設定"); return; }
-                _root = Object.Instantiate(_assets.FishLampPrefab);
-                _root.name = "集魚灯";
-                SceneManager.MoveGameObjectToScene(_root, _player.gameObject.scene);
-                _root.transform.SetPositionAndRotation(_position, Quaternion.Euler(0, state.yaw, 0));
-                _glow = MakeMaterial(new Color(0.15f, 1f, 0.83f));
-                _silhouette = MakeMaterial(new Color(0.12f, 0.53f, 0.56f));
-                var ring = new GameObject("集魚範囲", typeof(LineRenderer)).GetComponent<LineRenderer>();
-                ring.transform.SetParent(_root.transform, true);
-                ring.useWorldSpace = true;
-                ring.loop = true;
-                ring.positionCount = 48;
-                ring.widthMultiplier = 0.045f;
-                ring.sharedMaterial = _glow;
-                for (int i = 0; i < 48; i++)
-                {
-                    float angle = i * Mathf.PI * 2f / 48;
-                    ring.SetPosition(i, _water + new Vector3(Mathf.Cos(angle), 0.04f, Mathf.Sin(angle)) * 1.2f);
-                }
-                _fishMesh = MakeFishMesh();
-                CreatePrompt();
+                int last = _views.Count - 1;
+                _views[last].Tag?.Dispose();
+                Object.Destroy(_views[last].Root);
+                _views.RemoveAt(last);
             }
 
-            while (_fish.Count > state.fishIds.Count)
+            for (int i = 0; i < states.Count; i++)
             {
-                int last = _fish.Count - 1;
-                Object.Destroy(_fish[last]);
-                _fish.RemoveAt(last);
-            }
-            while (_fish.Count < state.fishIds.Count)
-            {
-                var fish = new GameObject("集まった魚", typeof(MeshFilter), typeof(MeshRenderer));
-                fish.transform.SetParent(_root.transform, true);
-                // 時計が停止中でも復元した魚影を別々の位置に表示する
-                int index = _fish.Count;
-                float angle = index * Mathf.PI * 2f / FishLampService.Capacity;
-                fish.transform.position = _water + new Vector3(Mathf.Cos(angle), 0.06f, Mathf.Sin(angle)) * (0.8f + index * 0.35f);
-                fish.transform.rotation = Quaternion.LookRotation(new Vector3(-Mathf.Sin(angle), 0f, Mathf.Cos(angle)));
-                fish.GetComponent<MeshFilter>().sharedMesh = _fishMesh;
-                fish.GetComponent<MeshRenderer>().sharedMaterial = _silhouette;
-                _fish.Add(fish);
+                var state = states[i];
+                var position = new Vector3(state.position[0], state.position[1], state.position[2]);
+                if (i < _views.Count && (_views[i].Position - position).sqrMagnitude > 0.001f)
+                {
+                    for (int j = _views.Count - 1; j >= i; j--)
+                    {
+                        _views[j].Tag?.Dispose();
+                        Object.Destroy(_views[j].Root);
+                        _views.RemoveAt(j);
+                    }
+                }
+                if (i == _views.Count)
+                {
+                    if (_assets.FishLampPrefab == null) return;
+                    EnsureResources();
+                    var view = new LampView();
+                    view.Position = new Vector3(state.position[0], state.position[1], state.position[2]);
+                    view.Water = new Vector3(state.waterPosition[0], state.waterPosition[1], state.waterPosition[2]);
+                    view.Root = Object.Instantiate(_assets.FishLampPrefab);
+                    view.Root.name = "集魚灯";
+                    SceneManager.MoveGameObjectToScene(view.Root, _player.gameObject.scene);
+                    view.Root.transform.SetPositionAndRotation(view.Position, Quaternion.Euler(0, state.yaw, 0));
+                    view.Illustration = view.Root.transform.Find("松明の絵");
+                    view.Tag = AutoNetLabelHud.Get(_player.gameObject.scene, _assets.Font).CreateTag();
+                    CreateRing(view);
+                    _views.Add(view);
+                }
+
+                var current = _views[i];
+                current.Tag.SetCount(state.fishIds.Count);
+                while (current.Fish.Count > state.fishIds.Count)
+                {
+                    int last = current.Fish.Count - 1;
+                    Object.Destroy(current.Fish[last]);
+                    current.Fish.RemoveAt(last);
+                }
+
+                while (current.Fish.Count < state.fishIds.Count)
+                {
+                    var fish = new GameObject("集まった魚", typeof(MeshFilter), typeof(MeshRenderer));
+                    fish.transform.SetParent(current.Root.transform, true);
+                    fish.GetComponent<MeshFilter>().sharedMesh = _fishMesh;
+                    fish.GetComponent<MeshRenderer>().sharedMaterial = _silhouette;
+                    fish.transform.position = current.Water;
+                    current.Fish.Add(fish);
+                }
             }
         }
 
-        /// <summary>灯りの近くで未回収数を示し、魚影を水面で動かす</summary>
+        /// <summary>共有描画資源を必要になった時点で作る</summary>
+        private void EnsureResources()
+        {
+            if (_glow != null) return;
+            _glow = MakeMaterial(new Color(1f, 0.53f, 0.13f));
+            _silhouette = MakeMaterial(new Color(0.55f, 0.31f, 0.12f));
+            _fishMesh = MakeFishMesh();
+        }
+
+        /// <summary>水面に集魚範囲を表示する</summary>
+        private void CreateRing(LampView view)
+        {
+            var ring = new GameObject("集魚範囲", typeof(LineRenderer)).GetComponent<LineRenderer>();
+            ring.transform.SetParent(view.Root.transform, true);
+            ring.useWorldSpace = true;
+            ring.loop = true;
+            ring.positionCount = 48;
+            ring.widthMultiplier = 0.045f;
+            ring.sharedMaterial = _glow;
+            for (int i = 0; i < 48; i++)
+            {
+                float angle = i * Mathf.PI * 2f / 48;
+                ring.SetPosition(i, view.Water + new Vector3(Mathf.Cos(angle), 0.04f, Mathf.Sin(angle)) * 1.2f);
+            }
+        }
+
+        /// <summary>操作対象を最寄りの灯りに絞る</summary>
+        /// <returns>操作距離内の灯りの番号、なければ-1</returns>
+        private int Nearby()
+        {
+            int index = -1;
+            float best = 2.5f * 2.5f;
+            for (int i = 0; i < _views.Count; i++)
+            {
+                float distance = (_player.transform.position - _views[i].Position).sqrMagnitude;
+                if (distance <= best) { best = distance; index = i; }
+            }
+            return index;
+        }
+
+        /// <summary>回収案内と水面の魚影を更新する</summary>
         public void Tick()
         {
-            if (_root == null) return;
-            bool nearby = Vector3.Distance(_player.transform.position, _position) <= 2.5f;
-            bool message = Time.unscaledTime < _messageUntil;
-            _prompt.SetActive(nearby || message);
-            _label.text = message ? _message : _lamp.Count > 0
-                ? $"J：魚を回収する（{_lamp.Count}匹）" : "魚が集まるのを待っている";
+            UpdatePlacementPreview();
+            int nearby = Nearby();
+            var camera = Camera.main;
+            for (int i = 0; i < _views.Count; i++)
+            {
+                var view = _views[i];
+                view.Tag.SetPromptVisible(i == nearby);
+                view.Tag.Place(camera, view.Position + Vector3.up * 1.8f, 0f);
+                if (view.Illustration != null && camera != null)
+                {
+                    var forward = camera.transform.forward;
+                    forward.y = 0f;
+                    if (forward.sqrMagnitude > 0.001f)
+                        view.Illustration.rotation = Quaternion.LookRotation(forward, Vector3.up);
+                }
+            }
             if (_clock.IsPaused || _player.IsMenuOpen || _player.IsGameplayInputBlocked) return;
             float time = _progress.GameSeconds.CurrentValue / 60f;
-            for (int i = 0; i < _fish.Count; i++)
+            foreach (var view in _views)
             {
-                float angle = time * 0.7f + i * 2.1f;
-                var target = _water + new Vector3(Mathf.Cos(angle), 0.06f, Mathf.Sin(angle)) * (0.8f + i * 0.35f);
-                var tr = _fish[i].transform;
-                Vector3 direction = target - tr.position;
-                if (direction.sqrMagnitude > 0.001f)
-                    tr.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
-                tr.position = Vector3.MoveTowards(tr.position, target, Time.deltaTime * 1.8f);
+                for (int i = 0; i < view.Fish.Count; i++)
+                {
+                    float angle = time * 0.7f + i * 2.1f;
+                    var target = view.Water + new Vector3(Mathf.Cos(angle), 0.06f, Mathf.Sin(angle)) * (0.8f + i * 0.35f);
+                    var tr = view.Fish[i].transform;
+                    Vector3 direction = target - tr.position;
+                    if (direction.sqrMagnitude > 0.001f) tr.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+                    tr.position = Vector3.MoveTowards(tr.position, target, Time.deltaTime * 1.8f);
+                }
             }
         }
 
-        /// <summary>近距離の回収を優先し、同じ入力で釣りが始まるのを防ぐ</summary>
+        /// <summary>装備中は足元に設置予定の絵と操作案内を出す</summary>
+        private void UpdatePlacementPreview()
+        {
+            if (!_lamp.Armed)
+            {
+                if (_preview != null) _preview.SetActive(false);
+                if (_placementGuide != null) _placementGuide.SetActive(false);
+                return;
+            }
+
+            if (_preview == null)
+            {
+                var sprite = _assets.FishLampPrefab != null
+                    ? _assets.FishLampPrefab.GetComponentInChildren<SpriteRenderer>(true) : null;
+                if (sprite == null) return;
+                _preview = new GameObject("集魚灯の設置予告", typeof(SpriteRenderer));
+                SceneManager.MoveGameObjectToScene(_preview, _player.gameObject.scene);
+                _previewSprite = _preview.GetComponent<SpriteRenderer>();
+                _previewSprite.sprite = sprite.sprite;
+                _previewSprite.color = new Color(1f, 1f, 1f, 0.55f);
+                _preview.transform.localScale = Vector3.one * (1.6f / sprite.sprite.bounds.size.y);
+                _placementGuide = new GameObject("集魚灯の設置案内", typeof(Canvas));
+                SceneManager.MoveGameObjectToScene(_placementGuide, _player.gameObject.scene);
+                _placementGuide.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+                var text = new GameObject("案内", typeof(RectTransform), typeof(TextMeshProUGUI));
+                text.transform.SetParent(_placementGuide.transform, false);
+                var label = text.GetComponent<TextMeshProUGUI>();
+                label.font = _assets.Font;
+                label.fontSize = 28;
+                label.alignment = TextAlignmentOptions.Center;
+                label.text = "[J] 集魚灯を足元に設置";
+                label.raycastTarget = false;
+                label.rectTransform.anchorMin = new Vector2(0.25f, 0.12f);
+                label.rectTransform.anchorMax = new Vector2(0.75f, 0.19f);
+                label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+            }
+
+            var controller = _player.GetComponent<CharacterController>();
+            Pose ground = default;
+            bool valid = !_player.IsMenuOpen && !_player.IsGameplayInputBlocked
+                && controller != null && controller.isGrounded
+                && StagePlacements.TryGetGroundPose(controller, out ground)
+                && _lamp.IsPositionAvailable(ground.position);
+            _preview.SetActive(valid);
+            _placementGuide.SetActive(valid);
+            if (!valid) return;
+            _preview.transform.position = ground.position + Vector3.up * 0.8f;
+            var camera = Camera.main;
+            if (camera != null)
+            {
+                var forward = camera.transform.forward;
+                forward.y = 0f;
+                if (forward.sqrMagnitude > 0.001f)
+                    _preview.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+            }
+        }
+
+        /// <summary>最寄りの灯りだけから魚を回収する</summary>
         /// <returns>回収操作として入力を消費した場合true</returns>
         private bool CollectNearby()
         {
-            if (_root == null || _lamp.Count == 0 || Vector3.Distance(_player.transform.position, _position) > 2.5f) return false;
-            int count = _lamp.Count;
-            if (_save.TryCollectFishLamp())
-            {
-                _message = $"魚を{count}匹回収した";
-                _messageUntil = Time.unscaledTime + 3f;
-            }
+            int index = Nearby();
+            if (index < 0 || _views[index].Fish.Count == 0) return false;
+            _save.TryCollectFishLamp(index);
             return true;
         }
 
-        /// <summary>発光表示に使う実行時マテリアルを作る</summary>
+        /// <summary>発光表示用のマテリアルを作る</summary>
         private static Material MakeMaterial(Color color)
         {
             var material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
@@ -168,45 +288,22 @@ namespace InventoryData
             return mesh;
         }
 
-        /// <summary>既存フォントで近距離の回収案内を表示する</summary>
-        private void CreatePrompt()
-        {
-            _prompt = new GameObject("集魚灯の回収案内", typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
-            _prompt.transform.SetParent(_root.transform, false);
-            var canvas = _prompt.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 30;
-            var text = new GameObject("案内", typeof(RectTransform), typeof(TextMeshProUGUI));
-            text.transform.SetParent(_prompt.transform, false);
-            _label = text.GetComponent<TextMeshProUGUI>();
-            _label.font = _assets.Font;
-            _label.fontSize = 28;
-            _label.alignment = TextAlignmentOptions.Center;
-            _label.raycastTarget = false;
-            var rect = _label.rectTransform;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.2f);
-            rect.sizeDelta = new Vector2(480, 60);
-            _prompt.SetActive(false);
-        }
-
-        /// <summary>シーンの表示と実行時に作った描画資源を解放する</summary>
-        private void ClearDisplay()
-        {
-            if (_root != null) Object.Destroy(_root);
-            if (_glow != null) Object.Destroy(_glow);
-            if (_silhouette != null) Object.Destroy(_silhouette);
-            if (_fishMesh != null) Object.Destroy(_fishMesh);
-            _root = null;
-            _prompt = null;
-            _fish.Clear();
-        }
-
-        /// <summary>共有状態への購読と入力の優先処理を解除する</summary>
+        /// <summary>購読と実行時の描画資源を解放する</summary>
         public void Dispose()
         {
             _lamp.Changed -= Refresh;
             if (_player != null) _player.SetFishLampInteraction(null);
-            ClearDisplay();
+            foreach (var view in _views)
+            {
+                view.Tag?.Dispose();
+                if (view.Root != null) Object.Destroy(view.Root);
+            }
+            if (_glow != null) Object.Destroy(_glow);
+            if (_silhouette != null) Object.Destroy(_silhouette);
+            if (_fishMesh != null) Object.Destroy(_fishMesh);
+            if (_preview != null) Object.Destroy(_preview);
+            if (_placementGuide != null) Object.Destroy(_placementGuide);
+            _views.Clear();
         }
     }
 }

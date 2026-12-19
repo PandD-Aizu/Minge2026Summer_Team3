@@ -24,6 +24,7 @@ namespace _Project.Scripts.Inventory
         private readonly FMODSEService _se;
         private readonly InventoryData.ConsumableEffects _effects;
         private readonly InventoryData.FishLampService _fishLamp;
+        private readonly SaveSettings.GameSaveCoordinator _save;
 
         /// <summary>共通入力とインベントリ用Prefabを受け取る</summary>
         /// <param name="input">ゲーム全体の入力アクション</param>
@@ -33,10 +34,11 @@ namespace _Project.Scripts.Inventory
         /// <param name="itemCatalog">アイテムの表示情報</param>
         /// <param name="se">画面を開く音を再生するサービス</param>
         /// <param name="effects">消耗品の使用を確定する共有状態</param>
+        /// <param name="fishLamp">集魚灯の共有状態</param><param name="save">餌の使用を反映する進行保存</param>
         /// <example>GameLifetimeScopeのEntryPointとして登録する</example>
         public InventoryPresenter(PlayerInputAction input, MenuInputService menuInput, Func<InventoryView> viewFactory,
             InventoryData.Inventory inventory, ItemCatalog itemCatalog, FMODSEService se, InventoryData.ConsumableEffects effects,
-            InventoryData.FishLampService fishLamp)
+            InventoryData.FishLampService fishLamp, SaveSettings.GameSaveCoordinator save = null)
         {
             _input = input;
             _menuInput = menuInput;
@@ -46,6 +48,7 @@ namespace _Project.Scripts.Inventory
             _se = se;
             _effects = effects;
             _fishLamp = fishLamp;
+            _save = save;
         }
 
         /// <summary>開閉・決定キーとシーン終了の通知を購読する</summary>
@@ -107,7 +110,7 @@ namespace _Project.Scripts.Inventory
         {
             _view.ClearItems();
 
-            if (_fishLamp.Unlocked && !_fishLamp.Placed)
+            if (_fishLamp.Unlocked)
                 _view.AddItem(_itemCatalog.FindById(InventoryData.FishLampService.DisplayItemId), 1);
 
             foreach (var item in _inventory.Items)
@@ -142,6 +145,11 @@ namespace _Project.Scripts.Inventory
             if (id == InventoryData.FishLampService.DisplayItemId)
             {
                 if (_fishLamp.TryArm()) Close();
+                return;
+            }
+            if (id == InventoryData.ConsumableEffects.AjiBaitId)
+            {
+                if (_save != null && _effects.TryUseAjiBait(_save.SaveManual)) Close();
                 return;
             }
             if (id != InventoryData.ConsumableEffects.TorchId && id != InventoryData.ConsumableEffects.PotionId) return;

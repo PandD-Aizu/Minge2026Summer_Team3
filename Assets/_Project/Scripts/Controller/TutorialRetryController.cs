@@ -19,7 +19,7 @@ namespace Controller
         private readonly ConsumableEffects _effects;
         private readonly StagePlacements _placements;
         private readonly FishLampService _fishLamp;
-        private SaveSettings.FishLampSaveData _fishLampSnapshot;
+        private System.Collections.Generic.List<SaveSettings.FishLampSaveData> _fishLampSnapshot;
         private readonly Func<UniTask<bool>> _loadCamp;
         private IDisposable _subscription;
         private GameProgress.Snapshot _progressSnapshot;
@@ -92,7 +92,7 @@ namespace Controller
             _inventorySnapshot = _inventory.CreateSnapshot();
             _effectsSnapshot = _effects.CreateSnapshot();
             _placementsSnapshot = _placements.CreateSnapshot();
-            _fishLampSnapshot = _fishLamp?.Capture();
+            _fishLampSnapshot = _fishLamp?.CaptureAll();
             _confirmedMorning = _dayStart.CaptureConfirmedMorning();
             _collectionAccessed = _tutorial.IsFirstCollectionAccessed;
         }
@@ -114,7 +114,7 @@ namespace Controller
                 _dayStart.RestoreConfirmedMorning(_confirmedMorning);
                 _effects.RestoreSnapshot(_effectsSnapshot);
                 _placements.RestoreSnapshot(_placementsSnapshot);
-                _fishLamp?.Restore(_fishLampSnapshot);
+                _fishLamp?.RestoreAll(_fishLampSnapshot);
                 // ノルマの再発表で帰還Dialogueの入力を塞がないよう、段階通知より先に予約する
                 _progress.MarkRetryReturn();
                 _tutorial.RestoreNightFishing(_collectionAccessed);

@@ -132,6 +132,7 @@ namespace LifetimeScopes
             builder.RegisterComponentInHierarchy<VisionEnemyDetectSensor>();
             builder.RegisterComponentInHierarchy<VisionEnemyDeathSensor>();
             builder.RegisterEntryPoint<VisionEnemyController>().AsSelf();
+            builder.RegisterEntryPoint<FishingEquipmentHud>();
             builder.RegisterComponentInHierarchy<VisionEnemyNavigator>();
 
             // GameOverの演出関連

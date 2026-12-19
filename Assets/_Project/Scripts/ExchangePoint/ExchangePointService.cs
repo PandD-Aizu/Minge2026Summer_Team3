@@ -87,6 +87,12 @@ namespace ExchangePoint
             if (item == null || item is FishDefinition || _catalog.FindById(item.ItemId) != item
                 || quantity <= 0 || item.PurchasePrice <= 0) return false;
 
+            if (item.ItemId == ConsumableEffects.EnemyCompassId && (quantity != 1 || _inventory.GetCount(item.ItemId) > 0))
+            {
+                error = "コンパスは1個まで購入できる";
+                return false;
+            }
+
             // 自動網は購入時に設置し、所持品には加えない
             if (item.ItemId == AutoNets.AutoNetSettings.NetId) return Nets != null && Nets.TryBuyNet(quantity, out error);
             return _inventory.TryChange(item.ItemId, quantity, 0, 0, -(long)item.PurchasePrice * quantity, out error);

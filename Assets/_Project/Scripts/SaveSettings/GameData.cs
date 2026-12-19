@@ -69,6 +69,7 @@ namespace SaveSettings
         public float seabirdCooldownRemaining;
         public bool hasFishLamp;
         public FishLampSaveData fishLamp;
+        public System.Collections.Generic.List<FishLampSaveData> fishLamps;
         public WeeklyRuleSaveData weeklyRules;
         public GameProgressSaveData progress = new();
         public TutorialSaveData tutorial = new();
@@ -80,6 +81,7 @@ namespace SaveSettings
         public float quotaDeadlineSeconds;
         public float torchRemaining;
         public float cloakUntil;
+        public float ajiBaitUntil;
     }
 
     [Serializable]

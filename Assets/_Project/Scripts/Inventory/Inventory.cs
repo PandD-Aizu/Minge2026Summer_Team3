@@ -300,6 +300,27 @@ namespace InventoryData
             foreach (var pair in items)
                 if (pair.Value <= 0 || !Apply(next, pair.Key, pair.Value)) return false;
 
+            return CommitWithProgress(next, commitProgress);
+        }
+
+        /// <summary>所持品1個の消費と進行を一緒に保存する</summary>
+        /// <param name="itemId">消費するアイテムのID</param>
+        /// <param name="commitProgress">仮反映した所持品を保存する処理</param>
+        /// <returns>消費を含めて保存できた場合true</returns>
+        /// <example>アジの好物の消費と効果を保存するときに呼ぶ</example>
+        internal bool TryConsumeWithProgress(int itemId, Func<bool> commitProgress)
+        {
+            if (_loadFailed || commitProgress == null) return false;
+            var next = new Dictionary<int, int>(_items);
+            return Apply(next, itemId, -1) && CommitWithProgress(next, commitProgress);
+        }
+
+        /// <summary>所持品を仮反映して進行を保存し、失敗時は元に戻す</summary>
+        /// <param name="next">保存する所持品</param><param name="commitProgress">進行保存</param>
+        /// <returns>進行の保存結果</returns>
+        /// <example>釣果や消耗品と進行を同時に保存するときに呼ぶ</example>
+        private bool CommitWithProgress(Dictionary<int, int> next, Func<bool> commitProgress)
+        {
             var previous = _items;
             _items = next;
             bool committed = false;

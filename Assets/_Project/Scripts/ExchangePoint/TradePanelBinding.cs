@@ -327,6 +327,9 @@ namespace ExchangePoint
             }
             if (_selected.Mode == 1 && _selected.Item.ItemId == AutoNetSettings.NetId && _service.Nets != null)
                 return Math.Min(_service.Nets.Settings.MaxNets - _service.Nets.Count, _service.Inventory.Balance / _selected.Item.PurchasePrice);
+            if (_selected.Mode == 1 && _selected.Item.ItemId == InventoryData.ConsumableEffects.EnemyCompassId)
+                return _service.Inventory.GetCount(_selected.Item.ItemId) == 0
+                    && _service.Inventory.Balance >= _selected.Item.PurchasePrice ? 1 : 0;
             if (_selected.Upgrade != null)
             {
                 var stage = _selected.Upgrade.GetNextStage(_upgrades.GetLevel(_selected.Upgrade));

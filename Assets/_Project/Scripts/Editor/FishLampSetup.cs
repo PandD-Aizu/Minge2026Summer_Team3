@@ -10,6 +10,7 @@ public static class FishLampSetup
 {
     private const string GearPath = "Assets/_Project/SO/Item/Gear/SO_Gear_4002_FishLamp.asset";
     private const string IconPath = "Assets/_Project/SO/Item/Gear/FishLampIcon.png";
+    private const string TorchImagePath = "Assets/_Project/Graphics/Items/Materials/taimatsu_tmp_AI.png";
     private const string UpgradePath = "Assets/_Project/AddressableAssets/Economy/Upgrades/FishLamp.asset";
     private const string PrefabPath = "Assets/_Project/Prefab/FishLamp.prefab";
 
@@ -30,8 +31,8 @@ public static class FishLampSetup
             if (entry != null && entry.Id == 6 && entry != upgrade)
                 throw new System.InvalidOperationException("強化ID 6 は使用済み");
 
-        if (AssetDatabase.LoadAssetAtPath<Sprite>(IconPath) == null) CreateIcon();
-        var icon = AssetDatabase.LoadAssetAtPath<Sprite>(IconPath);
+        var icon = AssetDatabase.LoadAssetAtPath<Sprite>(TorchImagePath);
+        if (icon == null) throw new System.InvalidOperationException("松明の画像がない");
         if (gear == null)
         {
             gear = ScriptableObject.CreateInstance<GearDefinition>();
@@ -66,6 +67,54 @@ public static class FishLampSetup
         var economyData = new SerializedObject(economy);
         economyData.FindProperty("_fishLampPrefab").objectReferenceValue = prefab;
         economyData.ApplyModifiedPropertiesWithoutUndo();
+        UpdateVisuals();
+        AssetDatabase.SaveAssets();
+    }
+
+    /// <summary>集魚灯の絵と橙色の光を既存の定義とPrefabへ反映する</summary>
+    [MenuItem("Tools/Economy/Update Fish Lamp Visuals")]
+    public static void UpdateVisuals()
+    {
+        var icon = AssetDatabase.LoadAssetAtPath<Sprite>(TorchImagePath);
+        var gear = AssetDatabase.LoadAssetAtPath<GearDefinition>(GearPath);
+        var upgrade = AssetDatabase.LoadAssetAtPath<UpgradeDefinition>(UpgradePath);
+        if (icon == null || gear == null || upgrade == null)
+            throw new System.InvalidOperationException("集魚灯の画像か定義がない");
+
+        var gearData = new SerializedObject(gear);
+        gearData.FindProperty("_gearImage").objectReferenceValue = icon;
+        gearData.ApplyModifiedPropertiesWithoutUndo();
+        var upgradeData = new SerializedObject(upgrade);
+        upgradeData.FindProperty("_icon").objectReferenceValue = icon;
+        upgradeData.ApplyModifiedPropertiesWithoutUndo();
+
+        CreateLampPrefab();
+        var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+        try
+        {
+            while (root.transform.childCount > 0)
+                Object.DestroyImmediate(root.transform.GetChild(0).gameObject);
+
+            var picture = new GameObject("松明の絵", typeof(SpriteRenderer));
+            picture.transform.SetParent(root.transform, false);
+            var renderer = picture.GetComponent<SpriteRenderer>();
+            renderer.sprite = icon;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            float scale = 1.6f / icon.bounds.size.y;
+            picture.transform.localScale = Vector3.one * scale;
+            picture.transform.localPosition = Vector3.up * 0.8f;
+
+            var light = new GameObject("水面の光", typeof(Light)).GetComponent<Light>();
+            light.transform.SetParent(root.transform, false);
+            light.transform.localPosition = Vector3.up * 1.15f;
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.48f, 0.12f);
+            light.range = 8f;
+            light.intensity = 4f;
+            PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+
         AssetDatabase.SaveAssets();
     }
 

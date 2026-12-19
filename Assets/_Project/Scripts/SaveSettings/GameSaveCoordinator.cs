@@ -145,7 +145,7 @@ namespace SaveSettings
 
             FishingTargetProvider nearest = null;
             Vector3 water = default;
-            float best = 12f * 12f;
+            float best = float.PositiveInfinity;
             List<int> ids = null;
             foreach (var provider in UnityEngine.Object.FindObjectsByType<FishingTargetProvider>(FindObjectsSortMode.None))
             {
@@ -186,10 +186,13 @@ namespace SaveSettings
 
         /// <summary>未回収魚を所持品、ノルマ、掟と同じ保存にまとめる</summary>
         /// <returns>回収を保存できた場合true</returns>
-        public bool TryCollectFishLamp()
+        public bool TryCollectFishLamp() => TryCollectFishLamp(0);
+
+        /// <summary>指定した灯りの魚を所持品、ノルマ、掟と同時に保存する</summary>
+        public bool TryCollectFishLamp(int index)
         {
             if (_fishLamp == null) return false;
-            return _fishLamp.TryCollect(fish =>
+            return _fishLamp.TryCollect(index, fish =>
             {
                 var counts = new Dictionary<int, int>();
                 foreach (int id in fish) counts[id] = counts.TryGetValue(id, out int count) ? count + 1 : 1;
@@ -604,7 +607,8 @@ namespace SaveSettings
                 return false;
             }
             SeabirdCooldownRemaining = data.hasSeabirdCooldown ? data.seabirdCooldownRemaining : 30f;
-            _fishLamp?.Restore(data.hasFishLamp ? data.fishLamp : null);
+            if (data.fishLamps != null) _fishLamp?.RestoreAll(data.fishLamps);
+            else _fishLamp?.Restore(data.hasFishLamp ? data.fishLamp : null);
 
             if (_rules != null)
             {
@@ -657,7 +661,11 @@ namespace SaveSettings
             if (data.hasSeabirdCooldown && (float.IsNaN(data.seabirdCooldownRemaining)
                 || float.IsInfinity(data.seabirdCooldownRemaining)
                 || data.seabirdCooldownRemaining < 0f || data.seabirdCooldownRemaining > 30f)) return false;
-            if (data.hasFishLamp && (data.fishLamp == null || _fishLamp == null || !_fishLamp.IsValid(data.fishLamp))) return false;
+            if (data.fishLamps != null)
+            {
+                if (_fishLamp == null || data.fishLamps.Exists(lamp => lamp == null || !_fishLamp.IsValid(lamp))) return false;
+            }
+            else if (data.hasFishLamp && (data.fishLamp == null || _fishLamp == null || !_fishLamp.IsValid(data.fishLamp))) return false;
 
             if (data.hasQuota)
             {
@@ -696,8 +704,9 @@ namespace SaveSettings
             data.hasSeabirdCooldown = true;
             data.seabirdCooldownRemaining = SeabirdCooldownRemaining;
             data.weeklyRules = _rules?.Capture();
-            data.fishLamp = _fishLamp?.Capture();
-            data.hasFishLamp = data.fishLamp != null;
+            data.fishLamps = _fishLamp?.CaptureAll();
+            data.fishLamp = null;
+            data.hasFishLamp = data.fishLamps != null && data.fishLamps.Count > 0;
             _effects.CapturePersistentData(data);
             return data;
         }

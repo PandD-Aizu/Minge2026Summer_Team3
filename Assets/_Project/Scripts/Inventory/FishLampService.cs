@@ -24,11 +24,12 @@ namespace InventoryData
         private readonly WeeklyRuleService _rules;
         private readonly EconomyAssets _assets;
         private readonly IDisposable _clock;
-        private FishLampSaveData _state;
+        private List<FishLampSaveData> _states = new();
         public bool Armed { get; private set; }
         public bool Unlocked => _upgrades.GetEffectLevel(UpgradeEffect.FishLamp) > 0;
-        public bool Placed => _state != null;
-        public int Count => _state?.fishIds.Count ?? 0;
+        public bool Placed => _states.Count > 0;
+        public int Count => _states.Count == 0 ? 0 : _states[0].fishIds.Count;
+        public int PlacementCount => _states.Count;
         public event Action Changed;
         public event Action Accumulated;
 
@@ -52,7 +53,7 @@ namespace InventoryData
         /// <returns>装備できた場合true</returns>
         public bool TryArm()
         {
-            if (!Unlocked || Placed) return false;
+            if (!Unlocked) return false;
             Armed = true;
             Changed?.Invoke();
             return true;
@@ -61,9 +62,18 @@ namespace InventoryData
         /// <summary>表示と保存に使う設置位置のコピーを返す</summary>
         public FishLampSaveData Capture()
         {
-            if (_state == null) return null;
-            return JsonUtility.FromJson<FishLampSaveData>(JsonUtility.ToJson(_state));
+            return _states.Count == 0 ? null : Copy(_states[0]);
         }
+
+        /// <summary>全設置灯の独立した保存用コピーを返す</summary>
+        public List<FishLampSaveData> CaptureAll()
+        {
+            return _states.ConvertAll(Copy);
+        }
+
+        /// <summary>灯りの保存状態を複製する</summary>
+        private static FishLampSaveData Copy(FishLampSaveData state)
+            => JsonUtility.FromJson<FishLampSaveData>(JsonUtility.ToJson(state));
 
         /// <summary>旧セーブの未設置状態を含め、保存値が安全か確認する</summary>
         /// <param name="data">復元候補</param>
@@ -85,7 +95,17 @@ namespace InventoryData
         public void Restore(FishLampSaveData data)
         {
             if (!IsValid(data)) throw new ArgumentException("集魚灯の保存値が無効");
-            _state = data == null ? null : JsonUtility.FromJson<FishLampSaveData>(JsonUtility.ToJson(data));
+            _states = data == null ? new List<FishLampSaveData>() : new List<FishLampSaveData> { Copy(data) };
+            Armed = false;
+            Changed?.Invoke();
+        }
+
+        /// <summary>複数の灯りを検証して復元する</summary>
+        public void RestoreAll(List<FishLampSaveData> states)
+        {
+            if (states != null && states.Exists(s => s == null || !IsValid(s)))
+                throw new ArgumentException("集魚灯の保存値が無効");
+            _states = states == null ? new List<FishLampSaveData>() : states.ConvertAll(Copy);
             Armed = false;
             Changed?.Invoke();
         }
@@ -99,7 +119,8 @@ namespace InventoryData
         /// <returns>保存まで成功した場合true</returns>
         public bool TryPlace(string spotId, Pose pose, Vector3 water, List<int> candidates, Func<bool> save)
         {
-            if (!Armed || !Unlocked || Placed || save == null || _assets == null || _assets.FishLampPrefab == null) return false;
+            if (!Armed || !Unlocked || save == null || _assets == null || _assets.FishLampPrefab == null
+                || !IsPositionAvailable(pose.position)) return false;
             var p = pose.position;
             var next = new FishLampSaveData
             {
@@ -108,31 +129,46 @@ namespace InventoryData
                 nextSeconds = _progress.GameSeconds.CurrentValue + Interval
             };
             if (!IsValid(next)) return false;
-            _state = next;
+            _states.Add(next);
             bool committed = false;
             try { return committed = save(); }
             finally
             {
-                if (!committed) _state = null;
+                if (!committed) _states.Remove(next);
                 else { Armed = false; Changed?.Invoke(); }
             }
+        }
+
+        /// <summary>個別回収できるよう既存の灯りから1m以上離れているか返す</summary>
+        public bool IsPositionAvailable(Vector3 position)
+        {
+            foreach (var lamp in _states)
+            {
+                var existing = lamp.position;
+                if ((position - new Vector3(existing[0], existing[1], existing[2])).sqrMagnitude < 1f) return false;
+            }
+            return true;
         }
 
         /// <summary>回収魚を仮に空け、所持品と進行の保存に失敗したら戻す</summary>
         /// <param name="commit">魚IDの一覧を所持品と進行へ保存する処理</param>
         /// <returns>回収を保存できた場合true</returns>
-        public bool TryCollect(Func<IReadOnlyList<int>, bool> commit)
+        public bool TryCollect(Func<IReadOnlyList<int>, bool> commit) => TryCollect(0, commit);
+
+        /// <summary>指定した灯りの魚だけを回収して保存する</summary>
+        public bool TryCollect(int index, Func<IReadOnlyList<int>, bool> commit)
         {
-            if (_state == null || Count == 0 || commit == null) return false;
-            var previous = Capture();
-            var fish = new List<int>(_state.fishIds);
-            _state.fishIds.Clear();
-            _state.nextSeconds = _progress.GameSeconds.CurrentValue + Interval;
+            if (index < 0 || index >= _states.Count || _states[index].fishIds.Count == 0 || commit == null) return false;
+            var state = _states[index];
+            var previous = Copy(state);
+            var fish = new List<int>(state.fishIds);
+            state.fishIds.Clear();
+            state.nextSeconds = _progress.GameSeconds.CurrentValue + Interval;
             bool committed = false;
             try { return committed = commit(fish); }
             finally
             {
-                if (!committed) _state = previous;
+                if (!committed) _states[index] = previous;
                 else Changed?.Invoke();
             }
         }
@@ -141,15 +177,18 @@ namespace InventoryData
         /// <param name="seconds">累積ゲーム秒</param>
         private void Advance(float seconds)
         {
-            if (_state == null || !Finite(seconds)) return;
+            if (!Finite(seconds)) return;
             bool changed = false;
-            while (_state.nextSeconds > 0 && seconds >= _state.nextSeconds && Count < Capacity)
+            foreach (var state in _states)
             {
-                float due = _state.nextSeconds;
-                int? fish = SelectFish(due);
-                if (fish.HasValue) _state.fishIds.Add(fish.Value);
-                _state.nextSeconds = Count == Capacity ? 0f : due + Interval;
-                changed = true;
+                while (state.nextSeconds > 0 && seconds >= state.nextSeconds && state.fishIds.Count < Capacity)
+                {
+                    float due = state.nextSeconds;
+                    int? fish = SelectFish(state, due);
+                    if (fish.HasValue) state.fishIds.Add(fish.Value);
+                    state.nextSeconds = state.fishIds.Count == Capacity ? 0f : due + Interval;
+                    changed = true;
+                }
             }
             if (changed) { Changed?.Invoke(); Accumulated?.Invoke(); }
         }
@@ -157,13 +196,13 @@ namespace InventoryData
         /// <summary>期限時刻の昼夜と掟から魚を選ぶ</summary>
         /// <param name="seconds">魚が集まる予定のゲーム秒</param>
         /// <returns>候補がなければnull</returns>
-        private int? SelectFish(float seconds)
+        private int? SelectFish(FishLampSaveData state, float seconds)
         {
             if (_rules?.ActiveItemAt(WeeklyRuleEffect.OnlyFish, seconds) is int forced && IsFish(forced)) return forced;
             bool night = seconds % 86400f >= 19 * 3600f || seconds % 86400f < 4 * 3600f;
             int? excluded = _rules?.ActiveItemAt(WeeklyRuleEffect.ExcludeFish, seconds);
             var candidates = new List<int>();
-            foreach (int id in _state.candidateIds)
+            foreach (int id in state.candidateIds)
                 if (id != excluded && _items.FindById(id) is FishDefinition fish && (night || !fish.IsAbnormal))
                     candidates.Add(id);
             return candidates.Count == 0 ? null : candidates[UnityEngine.Random.Range(0, candidates.Count)];

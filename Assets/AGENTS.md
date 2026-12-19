@@ -2961,6 +2961,70 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 
 Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveCycleChecks の Run が完了した シーンは8076オブジェクト、25ルート、重複IDと未解決ルートは0件 カタログは35件 Play操作と配布ビルドは未確認
 
+#### 9-2bo. 敵探知コンパスとアジの好物
+
+【実装】交換所で敵探知コンパスを150貝殻で1個まで購入でき、夜の釣り場で水平20m以内の敵の方角を矢印で示す　アジの好物は1個30貝殻で、道具画面から使うとゲーム内1時間、通常の魚影抽選でアジの重みを3倍にする　価格・距離・倍率・時間は試遊値
+【検証】Unity 6000.6.0f1でコンパイルエラー0件　GameSaveCycleChecksと一時検査が合格　商品画像、購入数の上限、餌の消費と保存、保存失敗時の巻き戻し、期限切れ、コンパスの左右・範囲外・昼の表示を確認　候補2種を各1件使った固定乱数の検査でアジは1000回中483回から750回　実プレイの通し操作と配布ビルドは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/AjiBait.asset` | `bab83c7ba5bdef9739f3ead60f60732e1962fbae784298ccbc13656ade82f5b1` | 2026-12-19 JST | 餌の販売設定と表示素材 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/AjiBait.asset.meta` | `dc325500c7d67f44f4daa46e5983af73a1706fbf16aaaec0553c5c8ba84f5bb9` | 2026-12-19 JST | 餌の販売設定と表示素材 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/AjiBait.png` | `42ccf43bc7949b68d89b7a2c0158f7e462fbbfb483be6749be1be80babf65e6c` | 2026-12-19 JST | 餌の販売設定と表示素材 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/AjiBait.png.meta` | `dbc5dabb1768f0600d51be9211ebdd7fc2d138ea1606f866d7be444eecb5ee67` | 2026-12-19 JST | 餌の販売設定と表示素材 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/EnemyCompass.asset` | `b5a7e502c73bdbd3d6bde27df6ad14f8a2ad03d3e4f2597b9559432f3902c5d4` | 2026-12-19 JST | コンパスの販売設定と表示素材 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/EnemyCompass.asset.meta` | `153d90ffbf8fb5acae01b0b822a3a30a872bc8e8b7533aeda5246d6df869d84d` | 2026-12-19 JST | コンパスの販売設定と表示素材 | 改修済 |
+| `Assets/_Project/SO/Item/ItemCatalog.asset` | `8a52aa92fb1fcedee2e462ea1977379d9bd74ec55ac8ca8b74ba73b217016a0d` | 2026-12-19 JST | 2商品のカタログ登録 | 改修済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyController.cs` | `55198e07c8ee8c52e2e278c1c02b905789a8aed3222cc3c72e506346d00dca50` | 2026-12-19 JST | 探知できる敵の現在位置を取得 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/ExchangePointService.cs` | `9173b199a324ce5bc9d86012439abd28b12cb7c1702a28a5cafe9f22ab731c96` | 2026-12-19 JST | コンパスを1個まで購入可能にする | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | `77839dc78d307ea873394197d4a4fd865b67acd7774d0073a90b0e42402ac66a` | 2026-12-19 JST | コンパスの購入上限を表示へ反映 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `6c08addde46851cd5da29b398374c62f1c2194565f07ce9300e5198c8e8b6285` | 2026-12-19 JST | 通常抽選でアジの重みを3倍にする | 改修済 |
+| `Assets/_Project/Scripts/Inventory/ConsumableEffects.cs` | `e8c243817df44a299a973dd5b7e06ee50faade765d4d2dd7d7ef196d75eea764` | 2026-12-19 JST | 餌の使用、期限と所持数を保存に接続 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `990f6eacd02995cb5428ceaca5e2b20383921ea333d83bbe60e9bc5c319b60bc` | 2026-12-19 JST | 餌の使用、期限と所持数を保存に接続 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/InventoryPresenter.cs` | `1298f86decb72275658da7abbb037fd4b5f3a789854acb797cbacfebcdff6b28` | 2026-12-19 JST | 餌の使用、期限と所持数を保存に接続 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `8c72567b0a64fc89629a50047dfa655eb1739c8527b4d15d6597ee20884b5696` | 2026-12-19 JST | 釣り場Scopeに表示を登録 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `e7ce273d5aa49e4fce86b1c2cf20a626ff33fdf8e8e221c3888bb729a6f5d846` | 2026-12-19 JST | 餌の使用、期限と所持数を保存に接続 | 改修済 |
+| `Assets/_Project/Scripts/View/FishingEquipmentHud.cs` | `528193352b374603aec35d1fdec072fb10404e7f472ead41a8f98556a52f847a` | 2026-12-19 JST | 探知方向と餌の残り時間を表示 | 改修済 |
+| `Assets/_Project/Scripts/View/FishingEquipmentHud.cs.meta` | `c72b423994e1dff431247b6f37446ebfc48ebc6733711863cd07ad323b299643` | 2026-12-19 JST | 探知方向と餌の残り時間を表示 | 改修済 |
+
+対象集合SHA-256: `a73bc950bfad0107aa473e9f1b1e641c0c93fa060d060eaaf6d4c4cc5b4b49d0`
+
+#### 9-2bp. 集魚灯の設置数制限解除
+
+【実装】設置数の上限を解除し、灯りごとに蓄積と回収を管理する　重なりを避けるため既存の灯りから1m未満の設置を拒否する　旧セーブの単一灯を読み込める
+【検証】Unityコンパイル成功　独立したサービスで2本の蓄積、指定灯の回収、保存失敗時の復元を確認した　実シーンの複数設置と入力による通し検証は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialRetryController.cs` | `49d168d8e4cb0499b4399ed47102661311a87d024cbb66a80838872765ff2302` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishLampPlayChecks.cs` | `7b64f96f091243954e22459e3af9b8ca6babed36bdc5ae5ed8ab8e486663ac04` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampPresenter.cs` | `091b17b59097814d478732c7dce0a165ac1314f537bf944020723b83a6e93e7a` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampService.cs` | `21bb7bd5ea53f39c7d774fb7475e5aeadbb856879d06e9d882c40a9107e8906c` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/InventoryPresenter.cs` | `5f920bfef0a26e1110dcebf8f8fd19584125f109fc46ad8df25829efe938cf1e` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `6f5f219274809e9b1755389be9528932a3611e41123ded24f77048a37bdce32d` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `f4d7e91803fc3ac42e62c359380f344cec44db326a4db5e9f12f0466163c5fbc` | 2026-12-19 JST | 複数設置と個別回収・保存復元への対応 | 改修済 |
+
+対象集合SHA-256: `815e4bbe9520e9a3adf8432ecc8b8fbe0d1e62696e5ef164af0750c1c18ca215`
+
+#### 9-2bq. 集魚灯の表示と設置操作
+
+【実装】網と共通の回収札を使用し、足元に設置予告を表示する　釣り場内の接地可能な場所に設置できる　松明の既存画像を商品と設置物に使用し、点光源と集魚範囲を橙色にした
+【検証】Unityコンパイル成功、設置候補の距離境界テスト合格　実シーンでの見た目と入力操作は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/Upgrades/FishLamp.asset` | `77c98396de651aee4c7c912659e65d672c48c4ee4ac8fdad95a5397f2c99c1ca` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Prefab/FishLamp.prefab` | `117db97780a37ffea88ae231b54e05920f124cecd0d7f842b41b6e2f2645db50` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/SO/Item/Gear/SO_Gear_4002_FishLamp.asset` | `e701b39e77c4b8f4b7b8d511ed3fce08f8f741061a92134962fbc25df6b83bc0` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishLampSetup.cs` | `e69114544326b5a3f8daef6f6da1d0b5f966b0b41f2ae79389eda67464fd7f02` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampPlacementRules.cs` | `17ca9558362af0f046d9f3f3e33974c448b105948be7c201de912bf95e33265c` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampPresenter.cs` | `cc71d1e06e3ec5a2805a0fd9f5aee0258f951fbedc8657996b9c0701308d1841` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampService.cs` | `f200e573c2f6a44c650256293999da87850f89d94f0e18ddcc1b19cba9f1332e` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `9d73b1a71d7990b6624941042c41fefa6af76e45d178a5aec27f2b54e92a9297` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+| `Tests/FishLampPlacementChecks.cs` | `57bf2f923b9389e5277c075bdba71abdd8f94fcd450e30d2e010d5e57b7575b1` | 2026-12-19 JST | 設置自由化、網の回収札、松明画像と橙色の光 | 改修済 |
+
+対象集合SHA-256: `c52d6a1104bbce53620364d25c7ba92bc04b416eb8c7670d9f0053739083a44e`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |

@@ -28,6 +28,7 @@ namespace Fishing
         private GameProgress _gameProgress;
         private System.IDisposable _timeSubscription;
         private WeeklyRuleService _rules;
+        private InventoryData.ConsumableEffects _effects;
 
         public FishDefinition FishDefinition => _fishDefinition;
         public IReadOnlyList<FishDefinition> FishCandidates => _fishCandidates;
@@ -90,7 +91,8 @@ namespace Fishing
         /// <param name="gameProgress">現在の時間帯と変更通知を持つゲーム進行</param>
         /// <example>FishingSpotLifetimeScopeに登録したコンポーネントへVContainerが注入する</example>
         [Inject]
-        public void Construct(GameProgress gameProgress, WeeklyRuleService rules = null, QuotaPresenter quota = null)
+        public void Construct(GameProgress gameProgress, WeeklyRuleService rules = null, QuotaPresenter quota = null,
+            InventoryData.ConsumableEffects effects = null)
         {
             _timeSubscription?.Dispose();
             if (_rules != null) _rules.FishAvailabilityChanged -= HandleFishAvailabilityChanged;
@@ -98,6 +100,7 @@ namespace Fishing
             if (_rules != null) _rules.FishAvailabilityChanged += HandleFishAvailabilityChanged;
             _gameProgress = gameProgress;
             _quota = quota;
+            _effects = effects;
 
             // 注入前に魚影が準備されていた場合も実際の時間帯に合わせる
             if (_fishDefinition != null) SelectFish();
@@ -155,7 +158,7 @@ namespace Fishing
             {
                 if (fish != null && fish.ItemId != _rules?.ActiveItem(WeeklyRuleEffect.ExcludeFish)
                     && (allowAbnormal || !fish.IsAbnormal)
-                    && fish.ItemId != _gameProgress?.LastCaughtFishId) candidateCount++;
+                    && fish.ItemId != _gameProgress?.LastCaughtFishId) candidateCount += _effects?.GetFishWeight(fish.ItemId) ?? 1;
             }
 
             if (candidateCount == 0)
@@ -164,14 +167,15 @@ namespace Fishing
                 return;
             }
 
-            // 候補の各要素を等確率で抽選する　同じ魚の重複は意図した出現比率を表す
+            // 既存の候補の重複を保ち、餌の効果中は対象魚の重みを増やす
             int selectedIndex = Random.Range(0, candidateCount);
             foreach (var fish in _fishCandidates)
             {
                 if (fish == null || fish.ItemId == _rules?.ActiveItem(WeeklyRuleEffect.ExcludeFish)
                     || (!allowAbnormal && fish.IsAbnormal)
                     || fish.ItemId == _gameProgress?.LastCaughtFishId) continue;
-                if (selectedIndex-- != 0) continue;
+                selectedIndex -= _effects?.GetFishWeight(fish.ItemId) ?? 1;
+                if (selectedIndex >= 0) continue;
 
                 _fishDefinition = fish;
                 return;
