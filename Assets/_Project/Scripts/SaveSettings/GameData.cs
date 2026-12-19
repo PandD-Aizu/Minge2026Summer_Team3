@@ -7,6 +7,7 @@ namespace SaveSettings
     {
         public bool hasEconomy;
         public int balance;
+        public AutoNetState autoNets;
         public System.Collections.Generic.List<OwnedItemData> ownedItems = new();
         public System.Collections.Generic.List<UpgradeLevelData> upgradeLevels = new();
         public AudioSettingsData audioSettings = new();
@@ -17,6 +18,22 @@ namespace SaveSettings
         public bool hasWeekStart;
         public GameplaySaveData gameplay;
         public GameplaySaveData weekStart;
+    }
+
+    [Serializable]
+    public sealed class AutoNetState
+    {
+        public int level;
+        // 一覧の順番が設置アンカーの番号に対応する
+        public System.Collections.Generic.List<AutoNetData> nets = new();
+    }
+
+    [Serializable]
+    public sealed class AutoNetData
+    {
+        public double origin;
+        public double lastProcessed;
+        public System.Collections.Generic.List<OwnedItemData> fish = new();
     }
 
     [Serializable]
@@ -102,6 +119,8 @@ namespace SaveSettings
     public class EconomySnapshotData
     {
         public int balance;
+        public bool hasAutoNets;
+        public AutoNetState autoNets;
         public System.Collections.Generic.List<OwnedItemData> ownedItems = new();
         public System.Collections.Generic.List<UpgradeLevelData> upgradeLevels = new();
     }

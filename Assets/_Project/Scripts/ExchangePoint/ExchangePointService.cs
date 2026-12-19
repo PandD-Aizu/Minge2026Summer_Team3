@@ -13,16 +13,25 @@ namespace ExchangePoint
         private readonly Inventory _inventory;
         private readonly ItemCatalog _catalog;
         private readonly WeeklyRuleService _rules;
+        public AutoNets.AutoNetService Nets { get; }
         public bool GrassShopActive => _rules?.ActiveItem(WeeklyRuleEffect.GrassShop) != null;
         public Inventory Inventory => _inventory;
         public ItemCatalog Catalog => _catalog;
         /// <summary>魚の売却が保存まで成功したとき、その売上金額を一度だけ通知する</summary>
         public event Action<int> MoneyEarned;
-        /// <summary>共有所持品と正規アイテムのカタログを受け取る</summary>
+        /// <summary>共有所持品と商品定義を受け取り、自動網の設置と掟の判定を取引につなぐ</summary>
         /// <param name="inventory">所持品</param><param name="catalog">商品定義</param>
+        /// <param name="nets">自動網の設置先</param>
+        /// <param name="rules">売買制限と魚の売却記録を管理する掟サービス</param>
         /// <example>Root Scopeから生成する</example>
-        public ExchangePointService(Inventory inventory, ItemCatalog catalog, WeeklyRuleService rules = null)
-        { _inventory = inventory; _catalog = catalog; _rules = rules; }
+        public ExchangePointService(Inventory inventory, ItemCatalog catalog,
+            AutoNets.AutoNetService nets = null, WeeklyRuleService rules = null)
+        {
+            _inventory = inventory;
+            _catalog = catalog;
+            Nets = nets;
+            _rules = rules;
+        }
 
         /// <summary>指定した魚を売却する</summary>
         /// <param name="fish">正規の魚データ</param><param name="quantity">売却数</param><param name="error">失敗理由</param>
@@ -74,8 +83,13 @@ namespace ExchangePoint
                 error = "今日は草だけを購入できる";
                 return false;
             }
-            return item != null && !(item is FishDefinition) && _catalog.FindById(item.ItemId) == item && quantity > 0 && item.PurchasePrice > 0
-                && _inventory.TryChange(item.ItemId, quantity, 0, 0, -(long)item.PurchasePrice * quantity, out error);
+
+            if (item == null || item is FishDefinition || _catalog.FindById(item.ItemId) != item
+                || quantity <= 0 || item.PurchasePrice <= 0) return false;
+
+            // 自動網は購入時に設置し、所持品には加えない
+            if (item.ItemId == AutoNets.AutoNetSettings.NetId) return Nets != null && Nets.TryBuyNet(quantity, out error);
+            return _inventory.TryChange(item.ItemId, quantity, 0, 0, -(long)item.PurchasePrice * quantity, out error);
         }
 
         /// <summary>魚をレシピの報酬へ直接交換する</summary>

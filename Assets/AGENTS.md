@@ -2917,6 +2917,50 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 
 対象集合: 11ファイル、SHA-256 `7d339008b0b46fdc3d842bef9dd219ca535a7c5410b911a81968c32a32b8113f`
 
+#### 9-2bm. 自動網とmainの統合
+
+【実装】4件の競合を解消して両ブランチの登録・シーン参照・取引を統合した　草だけの日は購入枠から自動網を外し、残高と設置数も変更しない　網の抽選は従来の経過日数を使い、週初めへの復帰と新規開始で所持金と網を同時に復元・初期化する
+【検証】2026-12-19 JST、Unity 6000.6.0f1でコンパイルエラー0件　AutoNetChecks、WeeklyRuleChecks、GameSaveCycleChecksが合格　購入枠の制限前・制限中・解除後、FishingStageの保存済み参照、週初めでの網・釣果・残高の復元、旧形式の再開と新規開始を一時データで確認　通常入力によるゲーム全編のプレイとWindowsビルドは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Item/ItemCatalog.asset` | `41b8d56a151e9439ba2dda1fc22d8e8113eb9a8e406b66cffc3eb11b9629d3b3` | 2026-12-19 JST | 32件のGUIDとアイテムIDの一意性を確認 | 改修済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `9b40409b6872567f5bf79f26be11be5e2d11db4299686883d56f64bacedafe32` | 2026-12-19 JST | Unityで自動網4基の設置地点と掟・遭遇・波音の参照を確認 | 改修済 |
+| `Assets/_Project/Scripts/AutoNet/AutoNetService.cs` | `ee12ab0cf296fb112a7d0890bf133befa0280fb1fffd2435a5d55d2383efa9b7` | 2026-12-19 JST | ゲーム開始からの経過日数で抽選し既存の抽選検査が合格 | 改修済 |
+| `Assets/_Project/Scripts/Editor/AutoNetChecks.cs` | `a9814979b542556bf5a7db0c92ed2d63721f1b6dca546d86d423885924c1e94a` | 2026-12-19 JST | 一時セーブの置き換えをロックで失敗させ全自動網検査が合格 | 改修済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | `ee24b9d047e5c69b5565157c369823c8d3298620e921fa878404442390feb536` | 2026-12-19 JST | 既存のセーブと新規開始の検査が合格 | 分析済 |
+| `Assets/_Project/Scripts/Editor/WeeklyRuleChecks.cs` | `6bdf05aa1277638818d3f773e7d970c982776fbbc41c1f546a2cef87f0f73d62` | 2026-12-19 JST | 既存の掟の発動と解除の検査が合格 | 分析済 |
+| `Assets/_Project/Scripts/ExchangePoint/ExchangePointService.cs` | `b0d55e1f8ff8dccf2ecfdf06ff982b886e8c133b80cf32b105dd393634ed0803` | 2026-12-19 JST | 購入時の設置・掟の制限と売上通知を統合 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | `f37dbc7d9068d3594d6e96fce547456e0253455ce6f8e96fb9eb9a18efc23ce0` | 2026-12-19 JST | 草だけの日を前後する購入枠と強化枠をUnityで確認 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `7aed949d18db5b34dd0d0fcd37624624733dd67aa57dfd3b25b0b0ff45a40cd0` | 2026-12-19 JST | 所持金・釣果・自動網を同じ保存点に記録し復元 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `fd2a8a7e1c3cb7907f24427f7d74069cd18cd9127a83fd2f401c4d745d31594c` | 2026-12-19 JST | 釣り場の自動網と掟の依存登録を統合 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `ada022ad9033e09de862f0ac313c33acb7fcaac56c1f84b09c8b0c77d9cdb108` | 2026-12-19 JST | 週初め保存に網の状態を追加し既存セーブとの区別を保持 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `e5380e323286f23110404cde6d7a379a4542983a12b6f12b57973bd095d26c8a` | 2026-12-19 JST | 週初めへの復帰と新規開始で網と所持金を同期 | 改修済 |
+
+対象集合SHA-256: `98ce96511e43d59ce5240f0b9dce297ace6c8417f885611f447a0670ed1b1afc`
+
+
+#### 9-2bn. マージ競合の解消
+
+強化と自動網の参照、交換処理、保存復元を統合した 大型専用魚を網の抽選から除外し、網回収で入力を消費する
+
+対象ファイルの生バイトSHA-256
+
+- Assets/_Project/AddressableAssets/Economy/EconomyAssets.asset 34020466098b139bfcf660a4e0f07ea14cb4f0841c327ce91fbb4f99525ca9fd
+- Assets/_Project/Scenes/FishingStage.unity ef859d989aa16bb8444a3f278dd2b20b4efcdb467805593eb883c758c518ff1d
+- Assets/_Project/Scripts/AutoNet/AutoNetPresenter.cs 3d9deddcace0f54586f6e0828c5cca8f4a697fb003bd98dd2118e4b1f259b3fd
+- Assets/_Project/Scripts/AutoNet/AutoNetService.cs 65e118f87f6e45a772fb5644ba0b96215f410ecebde1ce8e638711dbc0460aa9
+- Assets/_Project/Scripts/Data/Item/Fish/FishDefinition.cs 3cc245736fe611b13a7f058012f023fbde2c89b6c563cc6ca84ff42b23365f9f
+- Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs 0d1986d278315051e53da3cc95f6011efe31b92a969fd4a00f26535a0a89aff0
+- Assets/_Project/Scripts/Input/PlayerInputReader.cs a18d779cffc68638deaa5ffdf1be50011fdf8d90662078cd5016f184a78cc7eb
+- Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs 421c21eb5db3fe657fb8ac79ce2633fc8a689c4a2629cf8a445ccc2130702592
+- Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1026_大型アカエイ.asset bcdde9468ad9182b3e4886e2fddd4b6322626e1563bda15bce44266f17fd96be
+- Assets/_Project/SO/Item/ItemCatalog.asset ee616dabfedeb509bcde91e4f32138a146e61347fd6ab55f28ac2ccb7489a77d
+
+対象集合SHA-256: "1a1d6b268349c9931387de49af025009c4be257ea4b5ffa3e61a84e610048d26"（上記のパスとハッシュをLFで連結）
+
+Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveCycleChecks の Run が完了した シーンは8076オブジェクト、25ルート、重複IDと未解決ルートは0件 カタログは35件 Play操作と配布ビルドは未確認
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -3005,6 +3049,10 @@ AC-01〜AC-12のUnityでの合格は未確認とする
 【影釣り試作計画の文書QA】2026-12-17 JST、9-2beの6ファイルの生バイトSHA-256、対象集合、節番号と文書のgit diff --checkを照合した
 対象集合SHA-256: `0e966a0e373b7da036dc38fbf9ec618ad349771f2ad2041989bf0f8d23114f29`
 9-8より前の本文SHA-256（改行LF・UTF-8）: `039f094ab75b0ccc4a8c708417a3b3686039788b2cafdfe83dddbade20c350c7`
+
+【自動網とmainの統合QA】2026-12-19 JST、9-2bmの12ファイルの生バイトSHA-256と対象集合、節番号および表の整合を確認　既存および一時検査の合格範囲を9-2bmに記録
+対象集合SHA-256: `98ce96511e43d59ce5240f0b9dce297ace6c8417f885611f447a0670ed1b1afc`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `19d74723aca7b6562cc1fdc72b06c5cc22022e6b8547a35dbd985f06c0de7b62`
 
 【12月17日追加計画の実装QA】2026-12-17 JST、9-2bdの59ファイルと対象集合を照合した　Unityの内容チェックと既存チェックは合格し、Play Modeで模擬結果の表示・在庫・ノルマ・保存を確認した　Windowsビルド成功と起動ログを確認したが、Windows版の画面操作は未確認
 対象集合SHA-256: `72a9651613c59926ec3add6f42c9c02c8ac550bfccfa43658bd237629a9a1b39`
@@ -3257,3 +3305,6 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 
 【通常強化20段階の文書QA】2026-12-17 JST、9-2biの11ファイルと対象集合のSHA-256を照合した　Unityの購入・効果検証は9-2biに記録した
 9-8より前の本文SHA-256（改行LF・UTF-8）: `2ced9f6b213eeb5ecdcdefdbe9c25b150e852ad7683420848fc5069796344936`
+
+【マージ競合の文書QA】9-2bnの対象集合を照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: "e3f42267339d38edf48dd132de1a0ed1d21ef74bedead891cd38e1530738701d"

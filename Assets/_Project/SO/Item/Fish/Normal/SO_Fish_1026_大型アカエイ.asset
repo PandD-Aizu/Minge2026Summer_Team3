@@ -42,3 +42,4 @@ MonoBehaviour:
   _difficulty: 0
   _gimmickType: 0
   _sellPrice: 100
+  _specialFishingOnly: 1

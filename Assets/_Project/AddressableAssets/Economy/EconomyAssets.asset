@@ -35,3 +35,4 @@ MonoBehaviour:
   _fishLampPrefab: {fileID: 447907252303423493, guid: 0c82a91f10f630c4588ef089718a0aef, type: 3}
   _seabirdPrefab: {fileID: 2390118215531682329, guid: f868a0fe35cd3334fb4522c1fdfcd1e9, type: 3}
   _fishScoopModel: {fileID: 6101745116359691557, guid: 8fc7632ee17e55f4bb8add0f9d2f7540, type: 3}
+  _autoNetSettings: {fileID: 11400000, guid: 1f9382bb6f10f39498426c93e62819b7, type: 2}

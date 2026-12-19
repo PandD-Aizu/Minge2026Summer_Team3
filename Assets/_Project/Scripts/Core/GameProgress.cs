@@ -99,6 +99,8 @@ namespace _Project.Scripts.Core
         public Observable<TimeOfDay> TimeOfDayChanged => _timeOfDayChanged;
 
         private readonly HashSet<StoryFlag> storyFlags = new();
+        /// <summary>未設定を除いた達成済みストーリーフラグの数</summary>
+        public int CompletedFlagCount => storyFlags.Count - (storyFlags.Contains(StoryFlag.None) ? 1 : 0);
         private bool _captureReturnPending;
         /// <summary>捕獲演出の開始を購読者へ通知する</summary>
         public event System.Action CaptureStarted;
@@ -397,7 +399,7 @@ namespace _Project.Scripts.Core
         /// <param name="hour">0から23のゲーム内時刻</param>
         /// <returns>指定時刻に対応する昼・夕方・夜・明け方</returns>
         /// <example>GetTimeOfDay(19)はTimeOfDay.Nightを返す</example>
-        private static TimeOfDay GetTimeOfDay(int hour)
+        internal static TimeOfDay GetTimeOfDay(int hour)
         {
             if(hour >= 19 || hour < 4) return TimeOfDay.Night;
             if(hour >= 17) return TimeOfDay.Evening;

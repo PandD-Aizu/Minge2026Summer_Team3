@@ -144,6 +144,12 @@ public class PlayerInputReader : MonoBehaviour
     /// <param name="collect">入力を消費した場合trueを返す処理</param>
     public void SetFishLampInteraction(System.Func<bool> collect) => _collectFishLamp = collect;
 
+    private System.Func<bool> _collectAutoNet;
+
+    /// <summary>網の回収処理を登録する</summary>
+    /// <param name="collect">入力を消費した場合trueを返す処理 解除時はnull</param>
+    public void SetAutoNetInteraction(System.Func<bool> collect) => _collectAutoNet = collect;
+
     /// <summary>手持ちアイテムの設置を優先し、同じJで会話や釣りを開始するのを防ぐ</summary>
     /// <example>インベントリを閉じた決定入力はフィールドへ引き継がない</example>
     private void DispatchInteract()
@@ -169,6 +175,8 @@ public class PlayerInputReader : MonoBehaviour
                 return;
             }
         }
+
+        if (CanStartGameplayAction && _collectAutoNet != null && _collectAutoNet()) return;
 
         _interactPressed.OnNext(Unit.Default);
     }
