@@ -3025,6 +3025,37 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合SHA-256: `c52d6a1104bbce53620364d25c7ba92bc04b416eb8c7670d9f0053739083a44e`
 
+#### 9-2br. 敵探知コンパスの本体と針
+
+【実装】夜間に所持中のコンパスを画面右端へ表示する　カメラの向きに合わせて方位盤を回し、赤い針で隠れている敵を含む現在位置の方向を示す　距離制限を解除した
+【検証】Unityコンパイル成功、本体と針のResources読込、商品アイコンの参照を確認した　実プレイの画面配置と隠れ状態での追従は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/EnemyCompass.asset` | `4e6e3c206cdcb20960ab300b5658872166e2a7175bdfcf02a88c0c2082a648a7` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/EnemyCompassIcon.png` | `1c6a806a20db25e305c10e9d95ed7078e04da00bf5b2be06dea6fe726523e7db` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/AddressableAssets/Economy/EnemyCompassIcon.png.meta` | `f6b65ab86edc5c0c450472b31298597962ee4bbbb2bb668210196a9a9d88fcb0` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Resources/Compass.meta` | `b5c783293353c5d450b3ad31233a6e256a4b5ee63e5e7b7c745bedb0d7a62fe7` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Resources/Compass/CompassBody.png` | `731dcbbebb3e17be00ef49eaf2b8bb9ec40dd81d96121304f85ad7e60ff804bf` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Resources/Compass/CompassBody.png.meta` | `c5883e7fcbc8ca109ee72572c2da7e11bb228f0f2860cbe231b95da76b28d527` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Resources/Compass/CompassNeedle.png` | `cea1bc03ca795f84eb99d0d5141fd79f303f835377fe11151d2042d577959d7a` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Resources/Compass/CompassNeedle.png.meta` | `31653ba528665e99f0f2baae382e38f236240034474b9e4cfbd8a8a41dc7ad62` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyController.cs` | `9ac29071ebcb3d9410962d0bd45a1c721460fcc4408bc7777856961feab3d110` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Assets/_Project/Scripts/View/FishingEquipmentHud.cs` | `6c42b3acb109b8733e20a71e000ec1a69a3e69c83ce0c23abd4d0992f4281ec9` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+| `Tools/GenerateEnemyCompassArt.ps1` | `db6c9e1a2765699fe0e54bb0be721980256c8bf0e1776cc3cbe4faf56c671499` | 2026-12-19 JST | コンパスの本体、針、夜間表示と隠れた敵の探知 | 改修済 |
+
+対象集合SHA-256: `c2c1be013dbdd06e139a3123aab808d41aa90ec1596b715b1c398315c0f3d059`
+
+#### 9-2bs. コンパスの位置調整
+
+【実装】魚すくい網のクールタイム表示との重なりを避け、コンパスを164 UI単位上へ移動した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/View/FishingEquipmentHud.cs` | `365b91228e50029b3407e500c8c2c9db64d69ef81826d64a75bb7cf3b572cbd5` | 2026-12-19 JST | HUDの座標を変更 | 改修済 |
+
+対象集合SHA-256: `385c234e7ae971b1b864df957a1ed7ae88f3788364507685c43ed9bf6cd4b8c2`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |

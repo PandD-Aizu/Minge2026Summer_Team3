@@ -10,7 +10,6 @@ namespace _Project.Scripts.View
     /// <summary>釣り場でコンパスの方角と餌の残り時間を表示する</summary>
     public sealed class FishingEquipmentHud : IInitializable, ITickable, System.IDisposable
     {
-        private const float CompassRange = 20f;
         private readonly GameTimeView _clockView;
         private readonly InventoryData.Inventory _inventory;
         private readonly ConsumableEffects _effects;
@@ -18,7 +17,11 @@ namespace _Project.Scripts.View
         private readonly PlayerInputReader _input;
         private readonly EconomyAssets _assets;
         private RectTransform _root;
-        private Image _compass;
+        private RectTransform _compass;
+        private Image _body;
+        private Image _needle;
+        private Sprite _bodySprite;
+        private Sprite _needleSprite;
         private TextMeshProUGUI _bait;
         private int _shownBaitMinutes = -1;
 
@@ -47,18 +50,42 @@ namespace _Project.Scripts.View
             if (canvas == null) return;
             _root = (RectTransform)new GameObject("FishingEquipmentHud", typeof(RectTransform)).transform;
             _root.SetParent(canvas.transform, false);
-            _root.anchorMin = _root.anchorMax = new Vector2(0.5f, 1f);
-            _root.anchoredPosition = new Vector2(0, -66);
-            _root.sizeDelta = new Vector2(260, 92);
-            _compass = new GameObject("Compass", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            _compass.rectTransform.SetParent(_root, false);
-            _compass.rectTransform.anchoredPosition = new Vector2(0f, 18f);
-            _compass.rectTransform.sizeDelta = new Vector2(36f, 36f);
-            _compass.sprite = _assets.Items.FindById(ConsumableEffects.EnemyCompassId)?.ItemImage;
-            _compass.preserveAspect = true;
-            _compass.raycastTarget = false;
-            _bait = AddLabel("AjiBait", 22, -24);
+            _root.anchorMin = Vector2.zero;
+            _root.anchorMax = Vector2.one;
+            _root.offsetMin = _root.offsetMax = Vector2.zero;
+            _compass = (RectTransform)new GameObject("Compass", typeof(RectTransform)).transform;
+            _compass.SetParent(_root, false);
+            _compass.anchorMin = _compass.anchorMax = new Vector2(1f, 0.5f);
+            _compass.anchoredPosition = new Vector2(-100f, 164f);
+            _compass.sizeDelta = new Vector2(164f, 164f);
+            _body = CreateCompassImage("CompassBody", _compass, "Compass/CompassBody");
+            _body.rectTransform.anchorMin = Vector2.zero;
+            _body.rectTransform.anchorMax = Vector2.one;
+            _body.rectTransform.offsetMin = _body.rectTransform.offsetMax = Vector2.zero;
+            _bodySprite = _body.sprite;
+            _needle = CreateCompassImage("CompassNeedle", _compass, "Compass/CompassNeedle");
+            _needle.rectTransform.anchorMin = Vector2.zero;
+            _needle.rectTransform.anchorMax = Vector2.one;
+            _needle.rectTransform.offsetMin = _needle.rectTransform.offsetMax = Vector2.zero;
+            _needleSprite = _needle.sprite;
+            _bait = AddLabel("AjiBait", 22, -90);
+            _bait.rectTransform.anchorMin = _bait.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             Tick();
+        }
+
+        /// <summary>透過画像からHUD用のスプライトを作る</summary>
+        /// <param name="name">表示名</param><param name="parent">配置先</param><param name="path">Resources内の画像パス</param>
+        /// <returns>入力を遮らない画像</returns>
+        private static Image CreateCompassImage(string name, Transform parent, string path)
+        {
+            var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            image.rectTransform.SetParent(parent, false);
+            var texture = Resources.Load<Texture2D>(path);
+            if (texture != null)
+                image.sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            return image;
         }
 
         /// <summary>表示の可否とカメラ基準の方角を更新する</summary>
@@ -74,16 +101,19 @@ namespace _Project.Scripts.View
             bool hasTarget = _enemy.TryGetCompassTarget(out var target);
             Vector3 offset = target - _input.transform.position;
             offset.y = 0f;
-            bool showCompass = hasTarget && camera != null && _compass.sprite != null
-                && _inventory.GetCount(ConsumableEffects.EnemyCompassId) > 0
-                && offset.sqrMagnitude > 0.0001f && offset.sqrMagnitude <= CompassRange * CompassRange;
+            bool showCompass = hasTarget && _bodySprite != null
+                && _inventory.GetCount(ConsumableEffects.EnemyCompassId) > 0;
             _compass.gameObject.SetActive(showCompass);
-            if (showCompass)
+            bool hasDirection = showCompass && camera != null && offset.sqrMagnitude > 0.0001f;
+            _needle.gameObject.SetActive(hasDirection && _needleSprite != null);
+            if (hasDirection)
             {
                 Vector3 right = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
                 Vector3 forward = Vector3.Cross(right, Vector3.up);
+                float heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+                _body.rectTransform.localRotation = Quaternion.Euler(0f, 0f, heading);
                 float angle = Mathf.Atan2(Vector3.Dot(offset, right), Vector3.Dot(offset, forward)) * Mathf.Rad2Deg;
-                _compass.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -angle);
+                _needle.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -angle);
             }
 
             int minutes = Mathf.CeilToInt(_effects.AjiBaitRemaining / 60f);
@@ -115,6 +145,8 @@ namespace _Project.Scripts.View
         public void Dispose()
         {
             if (_root != null) Object.Destroy(_root.gameObject);
+            if (_bodySprite != null) Object.Destroy(_bodySprite);
+            if (_needleSprite != null) Object.Destroy(_needleSprite);
         }
     }
 }

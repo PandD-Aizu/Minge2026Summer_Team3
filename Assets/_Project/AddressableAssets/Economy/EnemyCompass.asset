@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::_Project.Scripts.Data.Tool.ToolDefinition
   itemId: 5001
   itemName: 敵探知コンパス
-  description: 夜の釣り場で20m以内の敵の方角を示す。持っている間は自動で使う
+  description: 夜の釣り場で隠れている敵の方角も示す。持っている間は自動で使う
   _purchasePrice: 150
-  _toolImage: {fileID: 21300000, guid: abd3f93339a8415da734374b3470c700, type: 3}
+  _toolImage: {fileID: 21300000, guid: ee8634785376455d91a710f91f3ac1f2, type: 3}
