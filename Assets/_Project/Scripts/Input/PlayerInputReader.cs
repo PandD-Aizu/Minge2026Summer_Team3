@@ -16,6 +16,7 @@ public class PlayerInputReader : MonoBehaviour
     private Input.MenuInputService _menuInput;
 
     private int _movementBlockCount;
+    private int _dodgeBlockCount;
     private int _gameplayBlockCount;
     private Vector2 _navigationInput;
 
@@ -23,6 +24,9 @@ public class PlayerInputReader : MonoBehaviour
     public bool IsMenuOpen => _menuInput != null && _menuInput.IsOpen;
     public bool CanStartGameplayAction => isActiveAndEnabled && _inputActions != null
         && _inputActions.Player.enabled && !IsGameplayInputBlocked && !IsMenuOpen && _movementBlockCount == 0;
+    public bool CanOpenPauseMenu => CanStartGameplayAction || (isActiveAndEnabled && _inputActions != null
+        && _inputActions.Player.enabled && !IsGameplayInputBlocked && !IsMenuOpen
+        && _dodgeBlockCount == 1 && _movementBlockCount == 1);
     public Vector2 NavigationInput => IsGameplayInputBlocked ? Vector2.zero : _navigationInput;
     public Vector2 MoveInput => _movementBlockCount > 0 || IsMenuOpen ? Vector2.zero : NavigationInput;
 
@@ -33,6 +37,19 @@ public class PlayerInputReader : MonoBehaviour
     {
         _movementBlockCount++;
         return Disposable.Create(() => _movementBlockCount--);
+    }
+
+    /// <summary>回避中の歩行を制限し、ポーズへの切り替えを許可する</summary>
+    /// <returns>回避終了時に解除する操作制限</returns>
+    public System.IDisposable BlockDodgeMovement()
+    {
+        var movement = BlockMovement();
+        _dodgeBlockCount++;
+        return Disposable.Create(() =>
+        {
+            _dodgeBlockCount--;
+            movement.Dispose();
+        });
     }
 
     /// <summary>会話中の歩行とゲーム操作を止め、解除用のオブジェクトを返す</summary>
@@ -53,11 +70,13 @@ public class PlayerInputReader : MonoBehaviour
     private readonly Subject<Unit> _inventoryPressed = new();
     private readonly Subject<Unit> _cancelPressed = new();
     private readonly Subject<Unit> _scoopPressed = new();
+    private readonly Subject<Unit> _dodgePressed = new();
 
     public Observable<Unit> OnInteractPressed => _interactPressed;
     public Observable<Unit> OnInventoryPressed => _inventoryPressed;
     public Observable<Unit> OnCancelPressed => _cancelPressed;
     public Observable<Unit> OnScoopPressed => _scoopPressed;
+    public Observable<Unit> OnDodgePressed => _dodgePressed;
     public bool IsGrounded => _player != null && _player.isGrounded;
 
     /// <summary>共通入力とメニューの状態を受け取り、キー入力を購読する</summary>
@@ -90,6 +109,9 @@ public class PlayerInputReader : MonoBehaviour
         _inputActions.Player.Scoop.OnPerformedAsObservable()
             .Where(_ => CanStartGameplayAction)
             .Subscribe(_ => _scoopPressed.OnNext(Unit.Default)).AddTo(this);
+        _inputActions.Player.Dodge.OnPerformedAsObservable()
+            .Where(_ => CanStartGameplayAction)
+            .Subscribe(_ => _dodgePressed.OnNext(Unit.Default)).AddTo(this);
 
         if (isActiveAndEnabled)
         {
@@ -172,6 +194,7 @@ public class PlayerInputReader : MonoBehaviour
         _inventoryPressed.Dispose();
         _cancelPressed.Dispose();
         _scoopPressed.Dispose();
+        _dodgePressed.Dispose();
     }
 
 }

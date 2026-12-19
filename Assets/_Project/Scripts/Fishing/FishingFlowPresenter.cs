@@ -10,6 +10,12 @@ using Input;
 using MiniGame;
 using R3;
 using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+using Quota;
+using SaveSettings;
+using Upgrades;
+using _Project.Scripts.Data;
 
 namespace _Project.Scripts.Fishing
 {
@@ -28,6 +34,12 @@ namespace _Project.Scripts.Fishing
         private readonly FMODSEService _se;
         private readonly FishingCastView _cast;
         private readonly FirstNightEncounterSequence _firstNightEncounter;
+        private readonly UpgradeService _upgrades;
+        private readonly GameSaveCoordinator _save;
+        private readonly QuotaPresenter _quota;
+        private readonly ClockController _clock;
+        private readonly EconomyAssets _assets;
+        private GameObject _notice;
         private CancellationTokenSource _session;
         private bool _disposed;
         public FishingState State { get; private set; }
@@ -46,12 +58,14 @@ namespace _Project.Scripts.Fishing
         /// <example>FishingSceneLifetimeScopeから生成する</example>
         public FishingFlowPresenter(PlayerInputReader reader, PlayerInputAction input, InputModeService mode,
             FishingBiteController bite, MiniGameFlowPresenter games, MiniGameResultPresenter results,
-            TutorialController tutorial, FMODSEService se, FirstNightEncounterSequence firstNightEncounter)
+            TutorialController tutorial, FMODSEService se, FirstNightEncounterSequence firstNightEncounter,
+            UpgradeService upgrades, GameSaveCoordinator save, QuotaPresenter quota, ClockController clock, EconomyAssets assets)
         {
             _reader = reader; _input = input; _mode = mode; _bite = bite;
             _games = games; _results = results; _tutorial = tutorial; _se = se;
             _cast = reader.GetComponent<FishingCastView>();
             _firstNightEncounter = firstNightEncounter;
+            _upgrades = upgrades; _save = save; _quota = quota; _clock = clock; _assets = assets;
         }
 
         /// <summary>魚影を確保し、操作可能なチュートリアル段階で一回の釣りを開始する</summary>
@@ -64,6 +78,20 @@ namespace _Project.Scripts.Fishing
                 || fish == null || spot == null) return;
             if (_cast == null || !_cast.IsConfigured)
             { Debug.LogError("釣り道具の参照を設定してください"); return; }
+            if (spot.TargetProvider != null && spot.TargetProvider.IsSpecialSpot)
+            {
+                if (!_quota.IsActiveSpecialQuota(fish)) return;
+                if (!_upgrades.LargeFishingGearEnabled)
+                {
+                    ShowGearNotice();
+                    return;
+                }
+                if (!_games.CanPlay(spot.TargetProvider.SpecialFirstGame) || !_games.CanPlay(spot.TargetProvider.SpecialSecondGame))
+                {
+                    Debug.LogError("大型アカエイの専用ゲーム設定が無効");
+                    return;
+                }
+            }
             var reservation = spot.TryReserve();
             if (reservation == null) return;
             _session = CancellationTokenSource.CreateLinkedTokenSource(_reader.GetCancellationTokenOnDestroy(), spot.GetCancellationTokenOnDestroy());
@@ -80,6 +108,9 @@ namespace _Project.Scripts.Fishing
         private async UniTask RunAsync(FishDefinition fish, FishingSpot spot, IDisposable reservation, CancellationTokenSource session, FishingTargetProvider targets)
         {
             var token = session.Token;
+            var specialTargets = spot.TargetProvider;
+            bool special = specialTargets != null && specialTargets.IsSpecialSpot;
+            using var clockPause = special ? _clock.Pause() : null;
             bool fishAdded = false;
             bool wasPlayerEnabled = _input.Player.enabled;
             bool firstNightCast = _tutorial.IsFirstNightCastPending;
@@ -116,11 +147,26 @@ namespace _Project.Scripts.Fishing
                 if (hooked)
                 {
                     State = FishingState.Playing;
-                    result = await _games.PlayAsync(fish, token);
+                    if (special)
+                    {
+                        result = await _games.PlayConfiguredAsync(specialTargets.SpecialFirstGame, fish, token);
+                        token.ThrowIfCancellationRequested();
+                        if (result == MiniGameResult.Good || result == MiniGameResult.Great)
+                            result = await _games.PlayConfiguredAsync(specialTargets.SpecialSecondGame, fish, token);
+                    }
+                    else result = await _games.PlayAsync(fish, token);
                 }
 
                 token.ThrowIfCancellationRequested();
                 State = FishingState.Result;
+                if (special && (result == MiniGameResult.Good || result == MiniGameResult.Great))
+                {
+                    await _cast.PlayRetrieveAsync(fish.ItemImage, token);
+                    token.ThrowIfCancellationRequested();
+                    fishAdded = _save.TrySaveFinalCatch(fish);
+                    if (fishAdded) _quota.CompleteSpecialQuota(fish);
+                    return;
+                }
                 // ゲームのUIはPlayAsyncのfinallyで閉じられている Escだけは結果中も受け付ける
                 fishAdded = await _results.PlayResultAsync(result, fish, token,
                     (count, extras, retrieveToken) => _cast.PlayRetrieveAsync(result == MiniGameResult.Miss ? null : fish.ItemImage, retrieveToken, extras, count),
@@ -154,6 +200,34 @@ namespace _Project.Scripts.Fishing
             if (_disposed) return;
             _disposed = true;
             _session?.Cancel();
+            if (_notice != null) UnityEngine.Object.Destroy(_notice);
+        }
+
+        /// <summary>専用釣り具が必要なことを短く表示する</summary>
+        private void ShowGearNotice()
+        {
+            if (_notice != null) UnityEngine.Object.Destroy(_notice);
+            _notice = new GameObject("Large fishing gear notice", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            var canvas = _notice.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 20;
+            var scaler = _notice.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            var label = new GameObject("Message", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+            label.transform.SetParent(_notice.transform, false);
+            if (_assets.Font != null) label.font = _assets.Font;
+            label.text = "大物用釣り具が必要";
+            label.fontSize = 36;
+            label.color = Color.white;
+            label.outlineWidth = 0.25f;
+            label.alignment = TextAlignmentOptions.Center;
+            label.raycastTarget = false;
+            var rect = label.rectTransform;
+            rect.anchorMin = new Vector2(0.25f, 0.15f);
+            rect.anchorMax = new Vector2(0.75f, 0.23f);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            UnityEngine.Object.Destroy(_notice, 2.5f);
         }
     }
 }

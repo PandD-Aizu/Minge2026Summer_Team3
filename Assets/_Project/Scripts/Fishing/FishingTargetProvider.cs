@@ -4,6 +4,8 @@ using _Project.Scripts.Core;
 using R3;
 using VContainer;
 using System.Collections.Generic;
+using MiniGame;
+using Quota;
 
 namespace Fishing
 {
@@ -13,6 +15,11 @@ namespace Fishing
     public class FishingTargetProvider : MonoBehaviour
     {
         [SerializeField] private FishDefinition[] _fishCandidates;
+        [Header("最終ノルマ専用 任意")]
+        [SerializeField] private FishDefinition _specialFish;
+        [SerializeField] private MiniGameSettings _specialFirstGame;
+        [SerializeField] private MiniGameSettings _specialSecondGame;
+        private QuotaPresenter _quota;
 
         private FishDefinition _fishDefinition;
         internal System.Func<bool> SelectionLocked;
@@ -24,10 +31,15 @@ namespace Fishing
 
         public FishDefinition FishDefinition => _fishDefinition;
         public IReadOnlyList<FishDefinition> FishCandidates => _fishCandidates;
+        public bool IsSpecialSpot => _specialFish != null;
+        public bool IsSpecialAvailable => IsSpecialSpot && _quota != null && _quota.IsActiveSpecialQuota(_specialFish);
+        public MiniGameSettings SpecialFirstGame => _specialFirstGame;
+        public MiniGameSettings SpecialSecondGame => _specialSecondGame;
 
         /// <summary>出現中の魚が現在の時間帯と掟で獲得可能か返す</summary>
         public bool IsCurrentFishAllowed()
         {
+            if (IsSpecialSpot) return IsSpecialAvailable && _fishDefinition == _specialFish;
             if (_fishDefinition == null || _fishDefinition.ItemId == _rules?.ActiveItem(WeeklyRuleEffect.ExcludeFish)) return false;
             if (_rules?.ForcedFish != null && _rules.ForcedFish.ItemId != _fishDefinition.ItemId) return false;
             return !_fishDefinition.IsAbnormal || (_gameProgress != null && _gameProgress.CurrentTimeOfDay == TimeOfDay.Night);
@@ -66,6 +78,7 @@ namespace Fishing
         /// <example>インタラクト時にGetFishForCatch()で魚を受け取る</example>
         public FishDefinition GetFishForCatch()
         {
+            if (IsSpecialSpot) return IsSpecialAvailable ? _specialFish : null;
             // 別の魚影を釣った後は、出現時の抽選結果が古くなっている場合がある
             if (_fishDefinition == null || (_rules?.ForcedFish == null && _fishDefinition.ItemId == _gameProgress?.LastCaughtFishId))
                 SelectFish();
@@ -77,13 +90,14 @@ namespace Fishing
         /// <param name="gameProgress">現在の時間帯と変更通知を持つゲーム進行</param>
         /// <example>FishingSpotLifetimeScopeに登録したコンポーネントへVContainerが注入する</example>
         [Inject]
-        public void Construct(GameProgress gameProgress, WeeklyRuleService rules = null)
+        public void Construct(GameProgress gameProgress, WeeklyRuleService rules = null, QuotaPresenter quota = null)
         {
             _timeSubscription?.Dispose();
             if (_rules != null) _rules.FishAvailabilityChanged -= HandleFishAvailabilityChanged;
             _rules = rules;
             if (_rules != null) _rules.FishAvailabilityChanged += HandleFishAvailabilityChanged;
             _gameProgress = gameProgress;
+            _quota = quota;
 
             // 注入前に魚影が準備されていた場合も実際の時間帯に合わせる
             if (_fishDefinition != null) SelectFish();
@@ -115,6 +129,11 @@ namespace Fishing
         /// <summary>時間帯と掟に合う魚を抽選する</summary>
         private void SelectFishCore()
         {
+            if (IsSpecialSpot)
+            {
+                _fishDefinition = IsSpecialAvailable ? _specialFish : null;
+                return;
+            }
             // 抽選できないときは以前の魚を残さない
             _fishDefinition = null;
             if (_rules?.ForcedFish != null)

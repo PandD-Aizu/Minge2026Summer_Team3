@@ -4,6 +4,7 @@ using VContainer.Unity;
 using Controller;
 using R3;
 using UnityEngine;
+using _Project.Scripts.Data.Fish;
 using SaveSettings;
 
 namespace Quota
@@ -50,6 +51,30 @@ namespace Quota
 
         private double _deadlineSeconds;
         public double DeadlineSeconds => _deadlineSeconds;
+
+        /// <summary>発行中の最終ノルマが指定魚を待っているか返す</summary>
+        /// <param name="fish">専用スポットの魚</param>
+        /// <returns>期限前で未達成ならtrue</returns>
+        public bool IsActiveSpecialQuota(FishDefinition fish)
+            => fish != null && _issuedWeek == 4 && !_isJudged && _currentQuota.Value != null
+                && _currentQuota.Value.Type == QuotaData.QuotaType.CatchSpecialFish
+                && _currentQuota.Value.FishDefinition == fish && _quotaService.Progress < _currentQuota.Value.QuotaAmount
+                && _gameProgress.GameSeconds.CurrentValue < _deadlineSeconds;
+
+        /// <summary>専用魚の保存成功後に最終結果を一度だけ通知する</summary>
+        /// <param name="fish">保存済みの専用魚</param>
+        public void CompleteSpecialQuota(FishDefinition fish)
+        {
+            if (_isJudged || _issuedWeek != 4 || _currentQuota.Value == null
+                || _currentQuota.Value.FishDefinition != fish || _quotaService.Progress < _currentQuota.Value.QuotaAmount) return;
+            _isJudged = true;
+            _isGameOver = false;
+            _awaitingResult = true;
+            _rules?.EndWeek();
+            _quotaView.Hide();
+            _results.OnNext(new QuotaResult(_currentQuota.Value.QuotaExplain,
+                _quotaService.Progress, _currentQuota.Value.QuotaAmount, true, 4));
+        }
         private bool _isJudged;
         private bool _isGameOver;
         private bool _awaitingResult;

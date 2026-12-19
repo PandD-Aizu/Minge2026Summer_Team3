@@ -45,6 +45,8 @@ namespace SaveSettings
     [Serializable]
     public class GameplaySaveData
     {
+        public int specialQuotaVersion;
+        public bool gameCleared;
         public float seabirdNextSeconds;
         public bool hasSeabirdCooldown;
         public float seabirdCooldownRemaining;

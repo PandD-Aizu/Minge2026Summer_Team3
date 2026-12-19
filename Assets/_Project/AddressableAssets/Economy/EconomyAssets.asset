@@ -27,6 +27,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c18b4f69a50d42d29bf9f43ea166bc71, type: 2}
   - {fileID: 11400000, guid: 92b8c915e9434c6a94c6d93a4b71a108, type: 2}
   - {fileID: 11400000, guid: 4e26db8d13f94a7db876ed0ab1329c59, type: 2}
+  - {fileID: 11400000, guid: 564a833f450644d2bb8df503bf5d2471, type: 2}
+  - {fileID: 11400000, guid: 0e2303fc936ab614ba1e6486a112702e, type: 2}
   _font: {fileID: 11400000, guid: 098a83154fed1ad45ae1d17df567b56b, type: 2}
   _shell: {fileID: 21300000, guid: 9239ceb7ad9649b2beeca781318da6c0, type: 3}
   _cooler: {fileID: 21300000, guid: 8f3156457b9b0d345aeb77da8efb570e, type: 3}

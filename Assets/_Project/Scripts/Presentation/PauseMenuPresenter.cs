@@ -182,7 +182,7 @@ namespace Presentation
             // ほかのメニューを閉じた直後は開かない
             if (_menuInput.WasReleasedThisFrame ||
                 _sceneLoader.IsLoading ||
-                !_playerInput.CanStartGameplayAction)
+                !_playerInput.CanOpenPauseMenu)
                 return;
 
             Open();

@@ -26,6 +26,7 @@ namespace SaveSettings
         private readonly QuotaData[] _quotaData;
         private readonly WeeklyRuleService _rules;
         private readonly FishLampService _fishLamp;
+        private readonly Upgrades.UpgradeService _upgrades;
         private IDisposable _nightSubscription;
         private GameplaySaveData _loadedCurrent;
         private GameplaySaveData _weekStartState;
@@ -36,9 +37,10 @@ namespace SaveSettings
         private bool _initialized;
         private bool _disposed;
         private bool _committingFishLamp;
+        private bool _gameCleared;
         public float SeabirdCooldownRemaining { get; private set; } = 30f;
 
-        public bool HasPlayableSave => _loadedCurrent != null;
+        public bool HasPlayableSave => _loadedCurrent != null && !_loadedCurrent.gameCleared;
         public bool HasWeekStartCheckpoint => _weekStartState != null;
         public event Action SessionReset;
 
@@ -55,7 +57,8 @@ namespace SaveSettings
         [Inject]
         public GameSaveCoordinator(SaveService save, GameProgress progress, TutorialController tutorial,
             DayStartController dayStart, Inventory inventory, ConsumableEffects effects,
-            QuotaService quota, QuotaData[] quotaData, WeeklyRuleService rules = null, FishLampService fishLamp = null)
+            QuotaService quota, QuotaData[] quotaData, WeeklyRuleService rules = null, FishLampService fishLamp = null,
+            Upgrades.UpgradeService upgrades = null)
         {
             _save = save;
             _progress = progress;
@@ -67,6 +70,7 @@ namespace SaveSettings
             _quotaData = quotaData;
             _rules = rules;
             _fishLamp = fishLamp;
+            _upgrades = upgrades;
         }
 
         /// <summary>起動時に保存済みの朝を復元し、以後の朝確認を自動保存へ接続する</summary>
@@ -86,6 +90,8 @@ namespace SaveSettings
             }
             else
             {
+                MigrateSpecialQuota(data.gameplay);
+                MigrateSpecialQuota(data.weekStart);
                 _weekStartState = data.hasWeekStart ? Clone(data.weekStart) : null;
                 if (data.hasGameplay && data.gameplay != null)
                 {
@@ -336,6 +342,54 @@ namespace SaveSettings
             });
         }
 
+        /// <summary>最終ノルマの専用魚とクリア状態を一度の保存で確定する</summary>
+        /// <param name="fish">専用スポットで釣り上げた魚</param>
+        /// <returns>期限内に保存できた場合true</returns>
+        public bool TrySaveFinalCatch(_Project.Scripts.Data.Fish.FishDefinition fish)
+        {
+            if (_disposed || _gameCleared || _upgrades?.LargeFishingGearEnabled != true || fish == null || !_hasQuota || _quotaWeek != 4
+                || _quota.CurrentQuota == null || _quota.CurrentQuota.Type != QuotaData.QuotaType.CatchSpecialFish
+                || _quota.CurrentQuota.FishDefinition != fish || _quota.Progress >= _quota.CurrentQuota.QuotaAmount
+                || _progress.GameSeconds.CurrentValue >= _quotaDeadline) return false;
+
+            var progress = _progress.CreateSnapshot();
+            var quota = _quota.CurrentQuota;
+            int previous = _quota.Progress;
+            var rules = _rules?.Capture();
+            return _inventory.TryAddCatch(new Dictionary<int, int> { [fish.ItemId] = 1 }, () =>
+            {
+                bool committed = false;
+                try
+                {
+                    _committingFishLamp = true;
+                    _gameCleared = true;
+                    _progress.DiscoverFish(fish.ItemId);
+                    _progress.RecordFishCaught(fish.ItemId);
+                    return committed = SaveCurrent();
+                }
+                finally
+                {
+                    _committingFishLamp = false;
+                    if (!committed)
+                    {
+                        _gameCleared = false;
+                        _progress.RestoreSnapshot(progress);
+                        _quota.TryRestoreProgress(quota, previous);
+                        if (rules != null) _rules.Restore(rules);
+                    }
+                }
+            });
+        }
+
+        /// <summary>旧4週目の進捗を新しい専用魚の条件へ移行する</summary>
+        private static void MigrateSpecialQuota(GameplaySaveData data)
+        {
+            if (data == null || data.specialQuotaVersion >= 1) return;
+            if (data.hasQuota && data.quotaWeek == 4) data.quotaProgress = 0;
+            data.specialQuotaVersion = 1;
+            data.gameCleared = false;
+        }
+
         /// <summary>朝のラジオ確認が終わった時点を自動保存する</summary>
         /// <param name="morningId">確認した朝を示すDayStartControllerの番号</param>
         /// <example>DayStartController.MorningConfirmedから呼ばれる</example>
@@ -491,6 +545,7 @@ namespace SaveSettings
             _quotaDeadline = 0f;
             _weekStartState = null;
             _loadedCurrent = null;
+            _gameCleared = false;
             SeabirdCooldownRemaining = 30f;
             SessionReset?.Invoke();
             return true;
@@ -577,6 +632,7 @@ namespace SaveSettings
             }
 
             _hasQuota = data.hasQuota;
+            _gameCleared = data.gameCleared;
             _quotaWeek = data.hasQuota ? data.quotaWeek : -1;
             _quotaDeadline = data.hasQuota ? data.quotaDeadlineSeconds : 0f;
             error = null;
@@ -624,6 +680,8 @@ namespace SaveSettings
         {
             var data = new GameplaySaveData
             {
+                specialQuotaVersion = 1,
+                gameCleared = _gameCleared,
                 progress = _progress.CapturePersistentData(),
                 tutorial = _tutorial.CapturePersistentData(),
                 economy = _inventory.CapturePersistentData(),

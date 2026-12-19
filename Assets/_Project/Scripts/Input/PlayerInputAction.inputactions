@@ -47,6 +47,16 @@
                     "priority": 0
                 },
                 {
+                    "name": "Dodge",
+                    "type": "Button",
+                    "id": "72a05b9d-6987-43d3-91ae-6ca7896c95ed",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
                     "name": "Cancel",
                     "type": "Button",
                     "id": "60c3bccb-c101-40c8-bd4a-6386614a9d80",
@@ -143,6 +153,17 @@
                     "processors": "",
                     "groups": "",
                     "action": "Interact",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "15070fc2-4ac5-4693-866b-1faed53a3121",
+                    "path": "<Keyboard>/space",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Dodge",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

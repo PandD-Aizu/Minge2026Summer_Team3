@@ -89,15 +89,16 @@ namespace _Project.Scripts.Fishing
 
         /// <summary>現在のチュートリアル段階と接近状態から魚影を操作できるかを返す</summary>
         public bool IsFishAvailable => isActiveAndEnabled && _isAvailable && _tutorial != null
-            && _tutorial.CanCast && _shadow != null && _shadow.gameObject.activeInHierarchy;
+            && _tutorial.CanCast && _shadow != null && _shadow.gameObject.activeInHierarchy
+            && (_targetProvider == null || !_targetProvider.IsSpecialSpot || _targetProvider.IsSpecialAvailable);
 
         public bool CanInteractShadow => IsFishAvailable && (!_isReserved || _isShadowReserved)
             && _currentTarget != null && _currentTarget.CanInteract;
 
-        public bool CanReserveForScoop => IsFishAvailable && (!_isReserved || _isShadowReserved);
+        public bool CanReserveForScoop => IsFishAvailable && !_targetProvider.IsSpecialSpot && (!_isReserved || _isShadowReserved);
 
         public FishingTargetProvider TargetProvider => _targetProvider;
-        public bool CanReserveForShadow => IsFishAvailable && !_isReserved
+        public bool CanReserveForShadow => IsFishAvailable && !_targetProvider.IsSpecialSpot && !_isReserved
             && _targetProvider != null && _targetProvider.FishDefinition != null;
 
         /// <summary>影の予約が主人公の割り込みやシーン終了で失効したかを確認する</summary>
@@ -125,7 +126,7 @@ namespace _Project.Scripts.Fishing
         /// <returns>予約、確保できなければnull</returns>
         public ShadowReservation TryReserveForShadow()
         {
-            if (!IsFishAvailable || _isReserved) return null;
+            if (!CanReserveForShadow) return null;
             _isReserved = true;
             _isShadowReserved = true;
             _returningToCenter = false;
@@ -136,7 +137,7 @@ namespace _Project.Scripts.Fishing
         /// <returns>確保できた予約、失敗時はnull</returns>
         public ShadowReservation TryReserveForScoop()
         {
-            if (!IsFishAvailable || (_isReserved && !_isShadowReserved)) return null;
+            if (!CanReserveForScoop) return null;
             _isReserved = true;
             _isShadowReserved = false;
             _returningToCenter = false;
@@ -357,6 +358,8 @@ namespace _Project.Scripts.Fishing
 
             do
             {
+                if (_targetProvider.IsSpecialSpot)
+                    await UniTask.WaitUntil(() => _targetProvider.IsSpecialAvailable, cancellationToken: cancellationToken);
                 bool isFirstCatch = _firstCatchSpot && _tutorial.IsFirstFishingPending;
                 _scooped = false;
                 PrepareShadow(isFirstCatch);
@@ -374,6 +377,8 @@ namespace _Project.Scripts.Fishing
                 // ミスやキャンセルでは進行が変わらないので、同じ位置で何度でも挑戦できる
                 if (isFirstCatch)
                     await UniTask.WaitUntil(() => !_tutorial.IsFirstFishingPending, cancellationToken: cancellationToken);
+                else if (_targetProvider.IsSpecialSpot)
+                    await UniTask.WaitUntil(() => !_targetProvider.IsSpecialAvailable, cancellationToken: cancellationToken);
                 else
                 {
                     float remaining = SampleSeconds(_visibleDuration, 0.01f);
@@ -408,7 +413,8 @@ namespace _Project.Scripts.Fishing
         {
             if (_shadow == null) return;
             var fish = _targetProvider != null ? _targetProvider.FishDefinition : null;
-            Sprite image = fish != null && _upgrades != null && _upgrades.FishVisibilityEnabled
+            Sprite image = _targetProvider != null && _targetProvider.IsSpecialSpot ? fish?.ItemImage
+                : fish != null && _upgrades != null && _upgrades.FishVisibilityEnabled
                 && _progress != null && _progress.IsFishDiscovered(fish.ItemId) ? fish.ItemImage : null;
             _shadow.SetFishImage(image);
         }
@@ -444,7 +450,7 @@ namespace _Project.Scripts.Fishing
             _distanceSinceRipple = 0f;
             _shadow.transform.position = transform.TransformPoint(localPoint) + Vector3.up * _surfaceOffset;
             _shadow.Configure(isBig ? _bigSprite : _smallSprite,
-                isBig ? _bigWidth : _smallWidth, _aspectCorrection,
+                (isBig ? _bigWidth : _smallWidth) * (_targetProvider.IsSpecialSpot ? 10f : 1f), _aspectCorrection,
                 Random.Range(Mathf.Min(_headingRange.x, _headingRange.y), Mathf.Max(_headingRange.x, _headingRange.y)));
             UpdateFishVisual();
             _movementTarget = PickSwimTarget();

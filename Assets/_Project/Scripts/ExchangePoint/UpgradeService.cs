@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DodgeLogic;
 using InventoryData;
 using UnityEngine;
 using VContainer;
@@ -20,6 +21,23 @@ namespace Upgrades
         /// <summary>発見済み魚の表示を解放しているか返す</summary>
         public bool FishVisibilityEnabled => GetEffectLevel(UpgradeEffect.FishVisibility) > 0;
         public bool FishScoopEnabled => GetEffectLevel(UpgradeEffect.FishScoop) > 0;
+        public bool DodgeStepEnabled => GetEffectLevel(UpgradeEffect.DodgeStep) > 0;
+        public bool LargeFishingGearEnabled => GetEffectLevel(UpgradeEffect.LargeFishingGear) > 0;
+        /// <summary>現在の購入段階の回避設定を取得する</summary>
+        /// <param name="parameters">開始時に固定する回避設定</param>
+        /// <returns>購入済みで設定が有効ならtrue</returns>
+        /// <example>Space入力を受けた時に呼ぶ</example>
+        public bool TryGetDodgeParameters(out DodgeStepParameters parameters)
+        {
+            foreach (var definition in _definitions)
+            {
+                if (definition.Effect != UpgradeEffect.DodgeStep) continue;
+                parameters = definition.GetDodgeParameters(GetLevel(definition));
+                return parameters.IsValid;
+            }
+            parameters = default;
+            return false;
+        }
         public bool ShadowFishingEnabled => GetEffectLevel(UpgradeEffect.ShadowFishing) > 0;
         public int ShadowFishingLevel => GetEffectLevel(UpgradeEffect.ShadowFishing);
         public float ShadowFishingWaitSeconds => GetShadowWaitSeconds(ShadowFishingLevel);

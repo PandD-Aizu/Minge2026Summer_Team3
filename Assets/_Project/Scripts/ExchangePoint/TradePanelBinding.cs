@@ -376,7 +376,11 @@ namespace ExchangePoint
             var next = upgrade.GetNextStage(_displayedLevel);
             float current = upgrade.GetTotalEffect(_displayedLevel);
             bool catchUpgrade = upgrade.Effect == UpgradeEffect.MultiHook || upgrade.Effect == UpgradeEffect.SplitRod;
-            string EffectText(int level) => upgrade.Effect == UpgradeEffect.FishVisibility
+            string EffectText(int level) => upgrade.Effect == UpgradeEffect.LargeFishingGear
+                ? (level == 0 ? "未解放" : "大型アカエイを釣れる")
+                : upgrade.Effect == UpgradeEffect.DodgeStep
+                ? (level == 0 ? "未解放" : DodgeEffectText(upgrade, level))
+                : upgrade.Effect == UpgradeEffect.FishVisibility
                 ? (level == 0 ? "未解放" : "発見済み魚を表示")
                 : upgrade.Effect == UpgradeEffect.FishScoop
                 ? (level == 0 ? "未解放" : "Kで使用可能")
@@ -393,7 +397,7 @@ namespace ExchangePoint
             _receivedPicture.enabled = true;
             _receivedAmount.text = next == null ? "上限" : $"{next.Price:N0}";
             _detail.text = $"{upgrade.DisplayName}\n{upgrade.Description}\n"
-                + (catchUpgrade || upgrade.Effect == UpgradeEffect.FishVisibility || upgrade.Effect == UpgradeEffect.FishScoop || upgrade.Effect == UpgradeEffect.Seabirds || upgrade.Effect == UpgradeEffect.ShadowFishing || upgrade.Effect == UpgradeEffect.FishLamp ? EffectText(_displayedLevel) + (next == null ? "" : " → " + EffectText(_displayedLevel + 1))
+                + (catchUpgrade || upgrade.Effect == UpgradeEffect.LargeFishingGear || upgrade.Effect == UpgradeEffect.DodgeStep || upgrade.Effect == UpgradeEffect.FishVisibility || upgrade.Effect == UpgradeEffect.FishScoop || upgrade.Effect == UpgradeEffect.Seabirds || upgrade.Effect == UpgradeEffect.ShadowFishing || upgrade.Effect == UpgradeEffect.FishLamp ? EffectText(_displayedLevel) + (next == null ? "" : " → " + EffectText(_displayedLevel + 1))
                     : next == null ? $"累積効果 +{current:P0}" : $"累積効果 +{current:P0} → +{current + next.EffectAmount:P0}");
             _givenAmount.text = upgrade.Effect == UpgradeEffect.ShadowFishing
                 ? (_displayedLevel == 0 ? "未解放" : $"強化 {_displayedLevel - 1} / 5")
@@ -403,6 +407,17 @@ namespace ExchangePoint
                 : !string.IsNullOrEmpty(_result) ? _result : "購入すると即反映";
             _walletLabel.text = _service.Inventory.Balance.ToString("N0");
             _confirm.interactable = Maximum() == 1;
+        }
+
+        /// <summary>回避の距離と再使用までの秒数を交換所用に表示する</summary>
+        /// <param name="upgrade">回避の強化定義</param>
+        /// <param name="level">購入段階</param>
+        /// <returns>距離と待機時間の表示</returns>
+        /// <example>1段階目なら2.5m / 6秒</example>
+        private static string DodgeEffectText(UpgradeDefinition upgrade, int level)
+        {
+            var parameters = upgrade.GetDodgeParameters(level);
+            return $"{parameters.Distance:0.##}m / {parameters.Cooldown:0.##}秒";
         }
 
         /// <summary>現在の商品を一度確定し、成功時だけ進行を通知する</summary>

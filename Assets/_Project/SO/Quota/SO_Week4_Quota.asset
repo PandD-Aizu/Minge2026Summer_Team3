@@ -14,5 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::QuotaData
   _type: 3
   _quotaAmount: 1
-  _fishDefinition: {fileID: 11400000, guid: 52f879a9a10f04746b7a2de678a74227, type: 2}
-  _quotaExplain: "EnemyFish\u30921\u5339\u91E3\u308B"
+  _fishDefinition: {fileID: 11400000, guid: fd747f586b61c474993a710ad6929ac2, type: 2}
+  _quotaExplain: "\u5927\u578B\u30A2\u30AB\u30A8\u30A4\u30921\u5339\u91E3\u308B"

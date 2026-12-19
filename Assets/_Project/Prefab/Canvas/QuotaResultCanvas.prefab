@@ -573,8 +573,17 @@ MonoBehaviour:
   _dialogueText: {fileID: 695859919599607993}
   _successDialogue: {fileID: 11400000, guid: b11706e0ca96a3d42a58f620633c136c, type: 2}
   _failureDialogue: {fileID: 11400000, guid: 4d0156c497e4a8d4a9b9adde0ad91f8f, type: 2}
+  _endingWhistle:
+    Guid:
+      Data1: 0
+      Data2: 0
+      Data3: 0
+      Data4: 0
+    Path:
+  _endingWhistleFallback: {fileID: 8300000, guid: 29f868d7015936547b4e9be99b7d0da5, type: 3}
   _gameOverWindow: {fileID: 5701781998476308528}
   _fadeDuration: 0.35
+  _retryDelay: 2
 --- !u!1 &4056702946100224429
 GameObject:
   m_ObjectHideFlags: 0
