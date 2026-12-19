@@ -90,6 +90,7 @@ namespace LifetimeScopes
             builder.Register<InventoryData.StagePlacements>(Lifetime.Singleton);
             builder.Register<InventoryData.ConsumableEffects>(Lifetime.Singleton);
             builder.Register<InventoryData.Inventory>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<AutoNets.AutoNetService>(Lifetime.Singleton).AsSelf();
             builder.Register<Upgrades.UpgradeService>(Lifetime.Singleton);
             builder.Register<ExchangePoint.Wallet>(Lifetime.Singleton);
             builder.Register<ExchangePoint.ExchangePointService>(Lifetime.Singleton);

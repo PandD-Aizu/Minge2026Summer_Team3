@@ -17,6 +17,9 @@ namespace _Project.Scripts.Data
         [SerializeField] private Sprite _shell;
         [SerializeField] private Sprite _cooler;
 
+        [SerializeField] private AutoNets.AutoNetSettings _autoNetSettings;
+        public AutoNets.AutoNetSettings AutoNetSettings => _autoNetSettings;
+
         public ItemCatalog Items => _items;
         public ExchangeRecipeDefinition[] Recipes => _recipes;
         public UpgradeDefinition[] Upgrades => _upgrades;

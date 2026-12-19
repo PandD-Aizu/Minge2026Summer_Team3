@@ -17,6 +17,7 @@ namespace LifetimeScopes
 {
     public class FishingSceneLifetimeScope : LifetimeScope
     {
+        [SerializeField] private AutoNets.AutoNetAnchorGroup _autoNetAnchors;
         [SerializeField] private PlayerInputReader _playerInputReader;
         [SerializeField] private RotationMiniGameView _rotationMiniGameView;
         [SerializeField] private GaugeMiniGameView _gaugeMiniGameView;
@@ -75,6 +76,13 @@ namespace LifetimeScopes
 
             // 入力の受付
             builder.RegisterComponent(_playerInputReader);
+
+            // 網を設置する釣り場だけで入力と表示を購読する
+            if (_autoNetAnchors != null)
+            {
+                builder.RegisterComponent(_autoNetAnchors);
+                builder.RegisterEntryPoint<AutoNets.AutoNetPresenter>();
+            }
 
             // 初回夜に決めた掟を再到着後もルール画面から確認できるよう登録する
             var rulePanel = FindRuleListPanel();

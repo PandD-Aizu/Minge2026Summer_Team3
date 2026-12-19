@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using _Project.Scripts.Data;
 using _Project.Scripts.Data.Fish;
 using _Project.Scripts.Data.Item;
+using AutoNets;
 using Controller;
 using ItemMenus;
 using TMPro;
@@ -20,6 +21,7 @@ namespace ExchangePoint
             public ItemDefinition Item;
             public ExchangeRecipeDefinition Recipe;
             public UpgradeDefinition Upgrade;
+            public bool NetUpgrade;
             public int Mode;
             public TMP_Text Label;
         }
@@ -103,6 +105,11 @@ namespace ExchangePoint
                 {
                     foreach (var upgrade in _upgrades.Definitions)
                         AddOffer(content, new Offer { Upgrade = upgrade, Mode = 3 }, open);
+
+                    // 素材で強化する網も同じタブの操作対象にする
+                    var net = service.Catalog.FindById(AutoNetSettings.NetId);
+                    if (net != null && service.Nets?.Settings != null)
+                        AddOffer(content, new Offer { Item = net, NetUpgrade = true, Mode = 3 }, open);
                 }
             }
             Refresh();
@@ -164,17 +171,25 @@ namespace ExchangePoint
                         + (next == null ? "強化上限" : $"次の強化 {next.Price:N0}");
                     continue;
                 }
-                int count = _service.Inventory.GetCount(offer.Item.ItemId);
-                offer.Label.text = offer.Item.ItemName + "\n所持 " + count;
 
+                // 自動網も購入タブでは草だけの日の表示制限を適用する
                 if (offer.Mode == 1)
                 {
                     bool purchaseVisible = _service.GrassShopActive
                         ? offer.Item.ItemId == WeeklyRuleService.GrassItemId
                         : offer.Item.ItemId != WeeklyRuleService.GrassItemId;
                     pair.Key.gameObject.SetActive(purchaseVisible);
+                    if (!purchaseVisible) continue;
+                }
+
+                if (offer.Item.ItemId == AutoNetSettings.NetId && _service.Nets != null)
+                {
+                    offer.Label.text = offer.NetUpgrade ? $"自動網の強化\nLv {_service.Nets.Level} / {AutoNetSettings.MaxLevel}"
+                        : $"自動網\n設置数 {_service.Nets.Count} / {_service.Nets.Settings.MaxNets}";
                     continue;
                 }
+                int count = _service.Inventory.GetCount(offer.Item.ItemId);
+                offer.Label.text = offer.Item.ItemName + "\n所持 " + count;
 
                 // 売却一覧は所持中の魚だけを表示し、再入手時には同じ枠を再表示する
                 if (offer.Mode != 0) continue;
@@ -274,6 +289,15 @@ namespace ExchangePoint
         private int Maximum()
         {
             if (_selected == null) return 0;
+            if (_selected.NetUpgrade)
+            {
+                var nets = _service.Nets;
+                var stage = nets.Settings.GetStage(nets.Level + 1);
+                return nets.Count > 0 && stage != null && _service.Inventory.GetCount(AutoNetSettings.WoodId) >= stage.wood
+                    && _service.Inventory.GetCount(AutoNetSettings.StoneId) >= stage.stone ? 1 : 0;
+            }
+            if (_selected.Mode == 1 && _selected.Item.ItemId == AutoNetSettings.NetId && _service.Nets != null)
+                return Math.Min(_service.Nets.Settings.MaxNets - _service.Nets.Count, _service.Inventory.Balance / _selected.Item.PurchasePrice);
             if (_selected.Upgrade != null)
             {
                 var stage = _selected.Upgrade.GetNextStage(_upgrades.GetLevel(_selected.Upgrade));
@@ -288,7 +312,7 @@ namespace ExchangePoint
         /// <param name="delta">増減方向</param><example>＋ボタンは1を渡す</example>
         private void ChangeQuantity(int delta)
         {
-            if (_selected?.Upgrade != null) return;
+            if (_selected?.Mode == 3) return;
             _quantity = (int)Math.Max(1L, Math.Min(Math.Max(1, Maximum()), (long)_quantity + delta));
             _result = ""; UpdateDetail();
         }
@@ -298,7 +322,7 @@ namespace ExchangePoint
         private void UpdateDetail()
         {
             if (_detail == null || _selected == null) return;
-            bool upgrading = _selected.Upgrade != null;
+            bool upgrading = _selected.Mode == 3;
             _decrease.gameObject.SetActive(!upgrading);
             _increase.gameObject.SetActive(!upgrading);
             _quantityLabel.gameObject.SetActive(!upgrading);
@@ -310,6 +334,7 @@ namespace ExchangePoint
             _controls.text = upgrading ? "J  強化購入     Esc  戻る" : "A / D  数量変更     Esc  戻る";
             _detail.rectTransform.anchorMin = upgrading ? new Vector2(0.06f, 0.40f) : new Vector2(0.22f, 0.48f);
             _detail.rectTransform.anchorMax = upgrading ? new Vector2(0.94f, 0.70f) : new Vector2(0.78f, 0.61f);
+            if (_selected.NetUpgrade) { UpdateNetUpgradeDetail(); return; }
             if (upgrading) { UpdateUpgradeDetail(); return; }
             var item = _selected.Item;
             bool exchange = _selected.Mode == 2;
@@ -322,6 +347,8 @@ namespace ExchangePoint
             _tradeTitle.text = exchange ? "交換・調合" : buying ? "購入" : "売却";
             _fishPicture.sprite = source.ItemImage;
             _fishLabel.text = $"{source.ItemName}\n所持 × {_service.Inventory.GetCount(source.ItemId)}";
+            if (buying && source.ItemId == AutoNetSettings.NetId && _service.Nets != null)
+                _fishLabel.text = $"自動網\n設置数 {_service.Nets.Count} / {_service.Nets.Settings.MaxNets}";
             _receivedPicture.sprite = exchange ? item.ItemImage : _assets.Shell;
             _receivedPicture.enabled = _receivedPicture.sprite != null;
             _receivedAmount.text = $"× {received:N0}";
@@ -333,7 +360,29 @@ namespace ExchangePoint
             _giveArrow.Configure(!buying, false);
             _stationLabel.text = "集荷場";
             _detail.text = string.IsNullOrEmpty(_result) && exchange ? $"完成品：{item.ItemName}" : _result;
-            _confirm.interactable = Maximum() >= _quantity;
+            _confirm.interactable = (buying && item.ItemId == AutoNetSettings.NetId) || Maximum() >= _quantity;
+        }
+
+        /// <summary>網の強化に必要な素材、所持数と追加効果を表示する</summary>
+        /// <example>強化タブで自動網を選択した時に呼ぶ</example>
+        private void UpdateNetUpgradeDetail()
+        {
+            var nets = _service.Nets;
+            _displayedLevel = nets.Level;
+            var stage = nets.Settings.GetStage(_displayedLevel + 1);
+            _tradeTitle.text = "自動網の強化";
+            _givenAmount.text = $"Lv {_displayedLevel} / {AutoNetSettings.MaxLevel}";
+            _receivedPicture.enabled = false;
+            _receivedAmount.text = "";
+            _walletLabel.text = _service.Inventory.Balance.ToString("N0");
+
+            // 素材の必要数と所持数を同じ順番で示す
+            _detail.text = stage == null ? "最大まで強化済み" :
+                $"木材 {stage.wood}（所持 {_service.Inventory.GetCount(AutoNetSettings.WoodId)}）　石ころ {stage.stone}（所持 {_service.Inventory.GetCount(AutoNetSettings.StoneId)}）\n"
+                + $"価値ボーナス +{stage.valueBonus}　周期ごとの捕獲数 +{stage.extraCatch}";
+            _confirm.interactable = Maximum() == 1;
+            _maximumLabel.text = !string.IsNullOrEmpty(_result) ? _result : nets.Count == 0 ? "先に自動網を設置する"
+                : stage != null && !_confirm.interactable ? "素材が不足している" : "";
         }
 
         /// <summary>強化の累積効果と次の価格、購入できない理由を表示する</summary>
@@ -365,7 +414,8 @@ namespace ExchangePoint
             _lastFrame = Time.frameCount;
             int balanceBefore = _service.Inventory.Balance;
             string error;
-            bool success = _selected.Upgrade != null ? _upgrades.TryBuy(_selected.Upgrade, _displayedLevel, out error)
+            bool success = _selected.NetUpgrade ? _service.Nets.TryUpgrade(_displayedLevel, out error)
+                : _selected.Upgrade != null ? _upgrades.TryBuy(_selected.Upgrade, _displayedLevel, out error)
                 : _selected.Mode == 0 ? _service.TrySell((FishDefinition)_selected.Item, _quantity, out error)
                 : _selected.Mode == 1 ? _service.TryBuy(_selected.Item, _quantity, out error)
                 : _service.TryExchange(_selected.Recipe, _quantity, out error);

@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using SaveSettings;
+using AutoNets;
+using _Project.Scripts.Data;
+using _Project.Scripts.Data.Fish;
+using UnityEngine;
 using VContainer;
 
 namespace InventoryData
@@ -9,26 +13,33 @@ namespace InventoryData
     /// <summary>所持品と残高を同一スナップショットで保存する</summary>
     public class Inventory
     {
-        /// <summary>夜釣り開始時の所持数・所持金・強化段階を独立したコピーで保持する</summary>
+        /// <summary>夜釣り開始時の所持数・所持金・強化段階・網を保持する</summary>
         public sealed class Snapshot
         {
             internal readonly Dictionary<int, int> Items;
             internal readonly Dictionary<int, int> Levels;
             internal readonly int Balance;
+            internal readonly AutoNetState Nets;
 
-            /// <summary>現在の辞書をコピーし、後の釣果や取引から保存点を分離する</summary>
-            internal Snapshot(Dictionary<int, int> items, Dictionary<int, int> levels, int balance)
+            /// <summary>現在の所持品と網のコピーを保存点に記録する</summary>
+            /// <param name="items">所持品</param><param name="levels">強化段階</param>
+            /// <param name="balance">残高</param><param name="nets">設置済みの網</param>
+            /// <example>CreateSnapshotから現在の状態を渡す</example>
+            internal Snapshot(Dictionary<int, int> items, Dictionary<int, int> levels, int balance, AutoNetState nets)
             {
                 Items = new Dictionary<int, int>(items);
                 Levels = new Dictionary<int, int>(levels);
                 Balance = balance;
+                Nets = CopyNets(nets);
             }
         }
 
         private Dictionary<int, int> _items = new();
         // 強化はアイテム所持数と分離し、残高と同じスナップショットで保存する
         private Dictionary<int, int> _upgradeLevels = new();
+        internal AutoNetState Nets { get; private set; } = new();
         private readonly SaveService _save;
+        private readonly EconomyAssets _economy;
         private readonly bool _loadFailed;
         public IReadOnlyDictionary<int, int> Items => new ReadOnlyDictionary<int, int>(_items);
         public int Balance { get; private set; } = 100;
@@ -38,23 +49,15 @@ namespace InventoryData
         /// <example>new Inventory()でメモリ上だけの検証を行う</example>
         public Inventory() { }
 
-        /// <summary>再挑戦で戻す所持品・所持金・強化の保存点を作る</summary>
+        /// <summary>再挑戦で戻す所持品・所持金・強化・網の保存点を作る</summary>
         /// <returns>現在の状態をコピーした保存点</returns>
         /// <example>夜釣りへ出発する段階で一度だけ呼ぶ</example>
-        public Snapshot CreateSnapshot() => new(_items, _upgradeLevels, Balance);
+        public Snapshot CreateSnapshot() => new(_items, _upgradeLevels, Balance, Nets);
 
-        /// <summary>所持品、残高、強化を週開始の保存形式へ写す</summary>
-        /// <returns>独立したアイテム・強化リストを持つ保存データ</returns>
+        /// <summary>所持品、残高、強化、網を週開始の保存形式へ写す</summary>
+        /// <returns>独立した経済状態のコピー</returns>
         /// <example>GameSaveCoordinatorが週の開始と毎朝に取得する</example>
-        public EconomySnapshotData CapturePersistentData()
-        {
-            var data = new EconomySnapshotData { balance = Balance };
-            foreach (var pair in _items)
-                data.ownedItems.Add(new OwnedItemData { itemId = pair.Key, count = pair.Value });
-            foreach (var pair in _upgradeLevels)
-                data.upgradeLevels.Add(new UpgradeLevelData { upgradeId = pair.Key, level = pair.Value });
-            return data;
-        }
+        public EconomySnapshotData CapturePersistentData() => CaptureEconomy(_items, _upgradeLevels, Balance, CopyNets(Nets));
 
         /// <summary>保存された経済状態を検証して所持品へ反映する</summary>
         /// <param name="data">CapturePersistentDataで取得した値</param>
@@ -64,7 +67,7 @@ namespace InventoryData
         public bool TryRestorePersistentData(EconomySnapshotData data, out string error)
         {
             error = "保存された所持品データが無効";
-            if (_loadFailed || !IsValidPersistentData(data)) return false;
+            if (!CanRestoreEconomy(data)) return false;
 
             var items = new Dictionary<int, int>();
             foreach (var item in data.ownedItems)
@@ -76,9 +79,18 @@ namespace InventoryData
             _items = items;
             _upgradeLevels = levels;
             Balance = data.balance;
+            // 網が記録されていない旧形式は既存の状態を引き継ぐ
+            if (data.hasAutoNets) Nets = CopyNets(data.autoNets);
             error = null;
             return true;
         }
+
+        /// <summary>所持品と網の保存状態をまとめて検査する</summary>
+        /// <param name="data">復元する経済状態</param>
+        /// <returns>現在の設定で復元可能ならtrue</returns>
+        /// <example>週初めへ復元するデータを保存前に確認する</example>
+        internal bool CanRestoreEconomy(EconomySnapshotData data) => !_loadFailed && IsValidPersistentData(data)
+            && (!data.hasAutoNets || (data.autoNets != null && ValidNets(data.autoNets, _economy)));
 
         /// <summary>経済データの数量、ID、重複、強化上限を変更前に検査する</summary>
         /// <param name="data">検査する保存状態</param>
@@ -91,7 +103,8 @@ namespace InventoryData
 
             var itemIds = new HashSet<int>();
             foreach (var item in data.ownedItems)
-                if (item == null || item.itemId <= 0 || item.count <= 0 || !itemIds.Add(item.itemId))
+                if (item == null || item.itemId <= 0 || item.itemId == AutoNetSettings.NetId
+                    || item.count <= 0 || !itemIds.Add(item.itemId))
                     return false;
 
             var upgradeIds = new HashSet<int>();
@@ -104,7 +117,7 @@ namespace InventoryData
             return true;
         }
 
-        /// <summary>新規開始用に所持品、残高、強化を初期値へ戻す</summary>
+        /// <summary>新規開始用に所持品、残高、強化、網を初期値へ戻す</summary>
         /// <returns>既存セーブを安全に扱える場合はtrue</returns>
         /// <example>GameSaveCoordinatorがタイトルの新規開始前に呼ぶ</example>
         public bool ResetForNewGame()
@@ -112,11 +125,12 @@ namespace InventoryData
             if (_loadFailed) return false;
             _items = new Dictionary<int, int>();
             _upgradeLevels = new Dictionary<int, int>();
+            Nets = new AutoNetState();
             Balance = 100;
             return true;
         }
 
-        /// <summary>保存成功を確認してから保存点の所持品・所持金・強化へ戻す</summary>
+        /// <summary>保存成功を確認してから保存点の所持品・所持金・強化・網へ戻す</summary>
         /// <param name="snapshot">同じセッションで取得した保存点</param>
         /// <param name="error">復元に失敗した理由</param>
         /// <returns>ファイルとメモリの両方へ復元できた場合はtrue</returns>
@@ -125,16 +139,18 @@ namespace InventoryData
         {
             if (snapshot == null) { error = "夜釣りの保存点がない"; return false; }
             return TryCommit(new Dictionary<int, int>(snapshot.Items), snapshot.Balance,
-                new Dictionary<int, int>(snapshot.Levels), out error);
+                new Dictionary<int, int>(snapshot.Levels), out error, CopyNets(snapshot.Nets));
         }
 
         /// <summary>既存セーブから所持品と残高を復元する</summary>
         /// <param name="save">共有するセーブサービス</param>
+        /// <param name="economy">設置上限と魚IDの検証元</param>
         /// <example>Root Scopeから生成する</example>
         [Inject]
-        public Inventory(SaveService save)
+        public Inventory(SaveService save, EconomyAssets economy = null)
         {
             _save = save;
+            _economy = economy;
             var data = save.LoadSaveData();
             _loadFailed = data == null && save.Exists;
             var restoredLevels = new Dictionary<int, int>();
@@ -148,9 +164,14 @@ namespace InventoryData
                     restoredLevels.Add(upgrade.upgradeId, upgrade.level);
                 }
             }
+
+            // 網の検証も終わるまで所持品と残高を公開しない
+            if (data?.autoNets != null && !ValidNets(data.autoNets, economy))
+            { _loadFailed = true; return; }
+
             if (data?.hasEconomy != true)
             {
-                if (restoredLevels.Count > 0) _loadFailed = true;
+                if (restoredLevels.Count > 0 || data?.autoNets?.nets.Count > 0) _loadFailed = true;
                 return;
             }
 
@@ -159,13 +180,61 @@ namespace InventoryData
             var restored = new Dictionary<int, int>();
             foreach (var item in data.ownedItems)
             {
-                if (item == null || item.itemId <= 0 || item.count <= 0 || restored.ContainsKey(item.itemId))
+                if (item == null || item.itemId <= 0 || item.itemId == AutoNetSettings.NetId
+                    || item.count <= 0 || restored.ContainsKey(item.itemId))
                 { _loadFailed = true; return; }
                 restored.Add(item.itemId, item.count);
             }
+            Nets = data.autoNets ?? new AutoNetState();
             _items = restored;
             _upgradeLevels = restoredLevels;
             Balance = data.balance;
+        }
+
+        /// <summary>全網の段階・時刻・魚の種類と数量を検証する</summary>
+        /// <param name="state">復元候補</param><param name="economy">正規の設定とカタログ</param>
+        /// <returns>全網を復元できればtrue</returns><example>所持品の読み込み時に使用する</example>
+        private static bool ValidNets(AutoNetState state, EconomyAssets economy)
+        {
+            // 旧セーブや網の購入前はカタログがなくても復元できる
+            if (state.nets == null || state.level < 0 || state.level > AutoNetSettings.MaxLevel) return false;
+            if (state.nets.Count == 0) return state.level == 0;
+            if (economy == null || economy.AutoNetSettings == null || state.nets.Count > economy.AutoNetSettings.MaxNets) return false;
+
+            // 名前や配列順の変更に依存せず魚IDで検証する
+            foreach (var net in state.nets)
+            {
+                if (net == null || !(net.origin >= 0 && net.lastProcessed >= net.origin)
+                    || double.IsInfinity(net.lastProcessed) || net.fish == null) return false;
+                var ids = new HashSet<int>();
+                long total = 0;
+                foreach (var fish in net.fish)
+                {
+                    if (fish == null || fish.itemId <= 0 || fish.count <= 0 || !ids.Add(fish.itemId)
+                        || !(economy.Items.FindById(fish.itemId) is FishDefinition)) return false;
+                    total += fish.count;
+                }
+                if (total > int.MaxValue) return false;
+            }
+            return true;
+        }
+
+        /// <summary>網の更新と素材や釣果の増減を同じ保存にまとめる</summary>
+        /// <param name="state">確定予定の全網</param><param name="changes">所持数の差分</param>
+        /// <param name="payment">支払う貝</param><param name="error">失敗理由</param>
+        /// <returns>保存成功時だけtrue</returns><example>回収時は空の網と釣果をまとめて渡す</example>
+        internal bool TryCommitNets(AutoNetState state, Dictionary<int, int> changes, long payment, out string error)
+        {
+            var next = _items;
+            if (changes != null)
+            {
+                // 差分の途中で不足しても元の所持品を維持する
+                next = new Dictionary<int, int>(_items);
+                foreach (var pair in changes)
+                    if (!Apply(next, pair.Key, pair.Value))
+                    { error = "素材が不足しているか、所持数が上限を超えている"; return false; }
+            }
+            return TryCommit(next, Balance - payment, _upgradeLevels, out error, state);
         }
 
         /// <summary>指定したアイテムの所持数を返す</summary>
@@ -234,7 +303,8 @@ namespace InventoryData
         /// <param name="next">確定予定の所持数</param><param name="balance">確定予定の残高</param>
         /// <param name="levels">確定予定の強化段階</param><param name="error">失敗理由</param>
         /// <returns>保存できた場合true</returns><example>購入と調合の共通確定処理に使う</example>
-        private bool TryCommit(Dictionary<int, int> next, long balance, Dictionary<int, int> levels, out string error)
+        /// <param name="nets">変更後の網、未指定なら現在の状態を保持する</param>
+        private bool TryCommit(Dictionary<int, int> next, long balance, Dictionary<int, int> levels, out string error, AutoNetState nets = null)
         {
             error = "保存データを読み込めない";
             if (_loadFailed) return false;
@@ -247,6 +317,7 @@ namespace InventoryData
                 var data = _save.LoadSaveData();
                 if (data == null && _save.Exists) return false;
                 data ??= new GameData { useDefaultAudioSettings = true };
+                data.autoNets = nets ?? Nets;
                 data.hasEconomy = true;
                 data.balance = (int)balance;
                 data.ownedItems = new List<OwnedItemData>();
@@ -254,9 +325,10 @@ namespace InventoryData
                 data.upgradeLevels = new List<UpgradeLevelData>();
                 foreach (var pair in levels) data.upgradeLevels.Add(new UpgradeLevelData { upgradeId = pair.Key, level = pair.Value });
                 if (data.hasGameplay && data.gameplay != null)
-                    CopyEconomyToGameplay(data.gameplay, next, (int)balance, levels);
+                    data.gameplay.economy = CaptureEconomy(next, levels, (int)balance, data.autoNets);
                 if (!_save.WriteSaveData(data)) { error = "保存に失敗したため取引を中止した"; return false; }
             }
+            Nets = nets ?? Nets;
             _items = next;
             _upgradeLevels = levels;
             Balance = (int)balance;
@@ -264,21 +336,27 @@ namespace InventoryData
             return true;
         }
 
-        /// <summary>既存の進行セーブにも取引後の経済状態を同じ書込みで反映する</summary>
-        /// <param name="gameplay">ゲーム進行・ノルマ・経済の保存状態</param>
-        /// <param name="items">更新後の所持品</param>
-        /// <param name="balance">更新後の所持金</param>
-        /// <param name="levels">更新後の強化段階</param>
-        private static void CopyEconomyToGameplay(GameplaySaveData gameplay,
-            Dictionary<int, int> items, int balance, Dictionary<int, int> levels)
+        /// <summary>経済状態を進行セーブの形式へ写す</summary>
+        /// <param name="items">所持品</param><param name="levels">強化段階</param>
+        /// <param name="balance">所持金</param><param name="nets">同じ時点の網</param>
+        /// <returns>進行保存用の経済状態</returns>
+        /// <example>週初めの保存や取引を確定するときに使う</example>
+        private static EconomySnapshotData CaptureEconomy(Dictionary<int, int> items, Dictionary<int, int> levels,
+            int balance, AutoNetState nets)
         {
-            var economy = new EconomySnapshotData { balance = balance };
+            var economy = new EconomySnapshotData { balance = balance, hasAutoNets = true, autoNets = nets };
             foreach (var pair in items)
                 economy.ownedItems.Add(new OwnedItemData { itemId = pair.Key, count = pair.Value });
             foreach (var pair in levels)
                 economy.upgradeLevels.Add(new UpgradeLevelData { upgradeId = pair.Key, level = pair.Value });
-            gameplay.economy = economy;
+            return economy;
         }
+
+        /// <summary>保存点の網と釣果を現在の状態から分離する</summary>
+        /// <param name="state">複製元の網</param>
+        /// <returns>独立した網と釣果のコピー</returns>
+        /// <example>保存点を作るときに現在の網を渡す</example>
+        private static AutoNetState CopyNets(AutoNetState state) => JsonUtility.FromJson<AutoNetState>(JsonUtility.ToJson(state));
 
         /// <summary>作業用コピーへ数量変更を適用する</summary>
         /// <param name="items">作業用所持品</param><param name="id">対象ID</param><param name="delta">増減量</param>
@@ -287,7 +365,7 @@ namespace InventoryData
         private static bool Apply(Dictionary<int, int> items, int id, long delta)
         {
             if (delta == 0) return true;
-            if (id <= 0) return false;
+            if (id <= 0 || id == AutoNetSettings.NetId) return false;
             long count = (items.TryGetValue(id, out var current) ? current : 0) + delta;
             if (count < 0 || count > int.MaxValue) return false;
             if (count == 0) items.Remove(id);

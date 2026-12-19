@@ -2725,6 +2725,28 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 
 対象集合SHA-256: `72a9651613c59926ec3add6f42c9c02c8ac550bfccfa43658bd237629a9a1b39`
 
+#### 9-2be. 自動網とmainの統合
+
+【実装】4件の競合を解消して両ブランチの登録・シーン参照・取引を統合した　草だけの日は購入枠から自動網を外し、残高と設置数も変更しない　網の抽選は従来の経過日数を使い、週初めへの復帰と新規開始で所持金と網を同時に復元・初期化する
+【検証】2026-12-19 JST、Unity 6000.6.0f1でコンパイルエラー0件　AutoNetChecks、WeeklyRuleChecks、GameSaveCycleChecksが合格　購入枠の制限前・制限中・解除後、FishingStageの保存済み参照、週初めでの網・釣果・残高の復元、旧形式の再開と新規開始を一時データで確認　通常入力によるゲーム全編のプレイとWindowsビルドは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Item/ItemCatalog.asset` | `41b8d56a151e9439ba2dda1fc22d8e8113eb9a8e406b66cffc3eb11b9629d3b3` | 2026-12-19 JST | 32件のGUIDとアイテムIDの一意性を確認 | 改修済 |
+| `Assets/_Project/Scenes/FishingStage.unity` | `9b40409b6872567f5bf79f26be11be5e2d11db4299686883d56f64bacedafe32` | 2026-12-19 JST | Unityで自動網4基の設置地点と掟・遭遇・波音の参照を確認 | 改修済 |
+| `Assets/_Project/Scripts/AutoNet/AutoNetService.cs` | `ee12ab0cf296fb112a7d0890bf133befa0280fb1fffd2435a5d55d2383efa9b7` | 2026-12-19 JST | ゲーム開始からの経過日数で抽選し既存の抽選検査が合格 | 改修済 |
+| `Assets/_Project/Scripts/Editor/AutoNetChecks.cs` | `a9814979b542556bf5a7db0c92ed2d63721f1b6dca546d86d423885924c1e94a` | 2026-12-19 JST | 一時セーブの置き換えをロックで失敗させ全自動網検査が合格 | 改修済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | `ee24b9d047e5c69b5565157c369823c8d3298620e921fa878404442390feb536` | 2026-12-19 JST | 既存のセーブと新規開始の検査が合格 | 分析済 |
+| `Assets/_Project/Scripts/Editor/WeeklyRuleChecks.cs` | `6bdf05aa1277638818d3f773e7d970c982776fbbc41c1f546a2cef87f0f73d62` | 2026-12-19 JST | 既存の掟の発動と解除の検査が合格 | 分析済 |
+| `Assets/_Project/Scripts/ExchangePoint/ExchangePointService.cs` | `b0d55e1f8ff8dccf2ecfdf06ff982b886e8c133b80cf32b105dd393634ed0803` | 2026-12-19 JST | 購入時の設置・掟の制限と売上通知を統合 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | `f37dbc7d9068d3594d6e96fce547456e0253455ce6f8e96fb9eb9a18efc23ce0` | 2026-12-19 JST | 草だけの日を前後する購入枠と強化枠をUnityで確認 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `7aed949d18db5b34dd0d0fcd37624624733dd67aa57dfd3b25b0b0ff45a40cd0` | 2026-12-19 JST | 所持金・釣果・自動網を同じ保存点に記録し復元 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `fd2a8a7e1c3cb7907f24427f7d74069cd18cd9127a83fd2f401c4d745d31594c` | 2026-12-19 JST | 釣り場の自動網と掟の依存登録を統合 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `ada022ad9033e09de862f0ac313c33acb7fcaac56c1f84b09c8b0c77d9cdb108` | 2026-12-19 JST | 週初め保存に網の状態を追加し既存セーブとの区別を保持 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `e5380e323286f23110404cde6d7a379a4542983a12b6f12b57973bd095d26c8a` | 2026-12-19 JST | 週初めへの復帰と新規開始で網と所持金を同期 | 改修済 |
+
+対象集合SHA-256: `98ce96511e43d59ce5240f0b9dce297ace6c8417f885611f447a0670ed1b1afc`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -2794,6 +2816,10 @@ AC-01〜AC-12のUnityでの合格は未確認とする
 | Unity Pipeline | manifestでは0.7.0-exp.1 | 既存参照あり　SRC-007では今回の接続に未使用と報告されている |
 
 ### 9-8. 文書検証・最終レビューの判断
+
+【自動網とmainの統合QA】2026-12-19 JST、9-2beの12ファイルの生バイトSHA-256と対象集合、節番号および表の整合を確認　既存および一時検査の合格範囲を9-2beに記録
+対象集合SHA-256: `98ce96511e43d59ce5240f0b9dce297ace6c8417f885611f447a0670ed1b1afc`
+9-8より前の本文SHA-256（改行LF・UTF-8）: `19d74723aca7b6562cc1fdc72b06c5cc22022e6b8547a35dbd985f06c0de7b62`
 
 【12月17日追加計画の実装QA】2026-12-17 JST、9-2bdの59ファイルと対象集合を照合した　Unityの内容チェックと既存チェックは合格し、Play Modeで模擬結果の表示・在庫・ノルマ・保存を確認した　Windowsビルド成功と起動ログを確認したが、Windows版の画面操作は未確認
 対象集合SHA-256: `72a9651613c59926ec3add6f42c9c02c8ac550bfccfa43658bd237629a9a1b39`

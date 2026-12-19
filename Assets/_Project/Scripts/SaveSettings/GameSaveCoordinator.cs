@@ -251,6 +251,7 @@ namespace SaveSettings
             data ??= new GameData { useDefaultAudioSettings = true };
             data.hasEconomy = true;
             data.balance = 100;
+            data.autoNets = null;
             data.ownedItems = new System.Collections.Generic.List<OwnedItemData>();
             data.upgradeLevels = new System.Collections.Generic.List<UpgradeLevelData>();
             data.gameplay = null;
@@ -315,9 +316,10 @@ namespace SaveSettings
         {
             if (!IsValidSnapshot(data, out error)) return false;
 
+            // 時計が変わる前に保存点の網へ戻して、捕獲処理に復元前の網を渡さない
+            if (!_inventory.TryRestorePersistentData(data.economy, out error)) return false;
             if (!_progress.TryRestorePersistentData(data.progress, out error)) return false;
             if (!_tutorial.TryRestorePersistentData(data.tutorial, false, out error)) return false;
-            if (!_inventory.TryRestorePersistentData(data.economy, out error)) return false;
             if (!_effects.TryRestorePersistentData(data))
             {
                 error = "消耗品の保存値が無効";
@@ -368,7 +370,7 @@ namespace SaveSettings
             error = "保存されたゲーム状態が無効";
             if (data == null || !GameProgress.IsValidPersistentData(data.progress)
                 || !TutorialController.IsValidPersistentData(data.tutorial)
-                || !_inventory.CanRestorePersistentData || !Inventory.IsValidPersistentData(data.economy)
+                || !_inventory.CanRestoreEconomy(data.economy)
                 || !ConsumableEffects.IsValidPersistentData(data))
                 return false;
 
@@ -409,7 +411,7 @@ namespace SaveSettings
             return data;
         }
 
-        /// <summary>経済保存領域と同じ所持品・残高・強化をGameDataへ反映する</summary>
+        /// <summary>経済保存領域と同じ所持品・残高・強化・網をGameDataへ反映する</summary>
         /// <param name="data">既存音量と会話履歴を含むGameData</param>
         /// <param name="economy">一つの保存時点の経済状態</param>
         /// <example>保存状態を書き込む直前に呼ぶ</example>
@@ -417,6 +419,7 @@ namespace SaveSettings
         {
             data.hasEconomy = true;
             data.balance = economy.balance;
+            if (economy.hasAutoNets) data.autoNets = economy.autoNets;
             data.ownedItems = new System.Collections.Generic.List<OwnedItemData>();
             foreach (var item in economy.ownedItems)
                 data.ownedItems.Add(new OwnedItemData { itemId = item.itemId, count = item.count });
