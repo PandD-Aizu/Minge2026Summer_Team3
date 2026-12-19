@@ -46,6 +46,8 @@ namespace SaveSettings
     public class GameplaySaveData
     {
         public float seabirdNextSeconds;
+        public bool hasSeabirdCooldown;
+        public float seabirdCooldownRemaining;
         public bool hasFishLamp;
         public FishLampSaveData fishLamp;
         public WeeklyRuleSaveData weeklyRules;
@@ -81,6 +83,7 @@ namespace SaveSettings
         public int mainStartDay;
         public System.Collections.Generic.List<int> storyFlags = new();
         public int lastCaughtFishId = -1;
+        public System.Collections.Generic.List<int> discoveredFishIds = new();
         public bool captureReturnPending;
     }
 

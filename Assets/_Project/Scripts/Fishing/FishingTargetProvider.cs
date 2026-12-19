@@ -15,6 +15,9 @@ namespace Fishing
         [SerializeField] private FishDefinition[] _fishCandidates;
 
         private FishDefinition _fishDefinition;
+        internal System.Func<bool> SelectionLocked;
+        private bool _selectionPending;
+        internal event System.Action FishChanged;
         private GameProgress _gameProgress;
         private System.IDisposable _timeSubscription;
         private WeeklyRuleService _rules;
@@ -96,6 +99,21 @@ namespace Fishing
         /// </summary>
         /// <example>FishingSpotで魚影を準備するときにSelectFish()を呼ぶ</example>
         public void SelectFish()
+        {
+            if (SelectionLocked?.Invoke() == true) { _selectionPending = true; return; }
+            _selectionPending = false;
+            SelectFishCore();
+            FishChanged?.Invoke();
+        }
+
+        /// <summary>予約解除後に保留した魚種更新を反映する</summary>
+        internal void RefreshPendingSelection()
+        {
+            if (_selectionPending) SelectFish();
+        }
+
+        /// <summary>時間帯と掟に合う魚を抽選する</summary>
+        private void SelectFishCore()
         {
             // 抽選できないときは以前の魚を残さない
             _fishDefinition = null;

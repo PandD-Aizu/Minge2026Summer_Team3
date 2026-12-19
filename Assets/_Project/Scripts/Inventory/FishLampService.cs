@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using _Project.Scripts.Core;
 using _Project.Scripts.Data.Item;
+using _Project.Scripts.Data;
 using _Project.Scripts.Data.Fish;
 using Fishing;
 using R3;
@@ -21,6 +22,7 @@ namespace InventoryData
         private readonly UpgradeService _upgrades;
         private readonly ItemCatalog _items;
         private readonly WeeklyRuleService _rules;
+        private readonly EconomyAssets _assets;
         private readonly IDisposable _clock;
         private FishLampSaveData _state;
         public bool Armed { get; private set; }
@@ -35,12 +37,14 @@ namespace InventoryData
         /// <param name="upgrades">解放状態</param>
         /// <param name="items">保存した魚IDの定義</param>
         /// <param name="rules">魚種の制限</param>
-        public FishLampService(GameProgress progress, UpgradeService upgrades, ItemCatalog items, WeeklyRuleService rules)
+        public FishLampService(GameProgress progress, UpgradeService upgrades, ItemCatalog items, WeeklyRuleService rules,
+            EconomyAssets assets)
         {
             _progress = progress;
             _upgrades = upgrades;
             _items = items;
             _rules = rules;
+            _assets = assets;
             _clock = progress.GameSeconds.Subscribe(Advance);
         }
 
@@ -95,7 +99,7 @@ namespace InventoryData
         /// <returns>保存まで成功した場合true</returns>
         public bool TryPlace(string spotId, Pose pose, Vector3 water, List<int> candidates, Func<bool> save)
         {
-            if (!Armed || !Unlocked || Placed || save == null) return false;
+            if (!Armed || !Unlocked || Placed || save == null || _assets == null || _assets.FishLampPrefab == null) return false;
             var p = pose.position;
             var next = new FishLampSaveData
             {
@@ -165,7 +169,11 @@ namespace InventoryData
             return candidates.Count == 0 ? null : candidates[UnityEngine.Random.Range(0, candidates.Count)];
         }
 
-        private bool IsFish(int id) => id > 0 && _items.FindById(id) is FishDefinition;
+        /// <summary>保存できる登録済みの魚IDか返す</summary>
+        /// <param name="id">魚のアイテムID</param>
+        /// <returns>魚として登録済みならtrue</returns>
+        /// <example>設置候補の魚一覧を作る際に使う</example>
+        public bool IsFish(int id) => id > 0 && _items.FindById(id) is FishDefinition;
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         private static bool VectorValid(float[] v) => v != null && v.Length == 3 && Finite(v[0]) && Finite(v[1]) && Finite(v[2]);
 

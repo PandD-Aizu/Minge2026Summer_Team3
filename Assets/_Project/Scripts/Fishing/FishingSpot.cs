@@ -51,16 +51,20 @@ namespace _Project.Scripts.Fishing
         [SerializeField, Tooltip("初回の固定魚を獲得するまで、このスポットの通常出現を待つ")]
         private bool _waitForFirstCatch;
         private TutorialController _tutorial;
+        private _Project.Scripts.Core.GameProgress _progress;
+        private Upgrades.UpgradeService _upgrades;
         private System.IDisposable _tutorialStepSubscription;
 
         /// <summary>初回釣果と段階別の釣り可否を受け取り、魚影の出現・接近判定を切り替える</summary>
         /// <param name="tutorial">シーンをまたいで共有する進行状態</param>
         /// <example>FishingSpotLifetimeScopeから注入する</example>
         [Inject]
-        public void Construct(TutorialController tutorial)
+        public void Construct(TutorialController tutorial, _Project.Scripts.Core.GameProgress progress, Upgrades.UpgradeService upgrades)
         {
             _tutorialStepSubscription?.Dispose();
             _tutorial = tutorial;
+            _progress = progress;
+            _upgrades = upgrades;
             _tutorialStepSubscription = tutorial.OnStepChanged.Subscribe(_ => UpdateInteractionAvailability());
             UpdateInteractionAvailability();
         }
@@ -172,6 +176,7 @@ namespace _Project.Scripts.Fishing
             if (this == null || version != _reservationVersion) return;
             _isReserved = false;
             _isShadowReserved = false;
+            _targetProvider?.RefreshPendingSelection();
             if (!isActiveAndEnabled || _shadow == null || !_shadow.gameObject.activeSelf) return;
             _returningToCenter = _fixedPosition;
             _movementTarget = _fixedPosition ? Vector3.zero : PickSwimTarget();
@@ -320,6 +325,11 @@ namespace _Project.Scripts.Fishing
         private void OnEnable()
         {
             _targetProvider = GetComponent<FishingTargetProvider>();
+            if (_targetProvider != null)
+            {
+                _targetProvider.SelectionLocked = () => _isReserved;
+                _targetProvider.FishChanged += UpdateFishVisual;
+            }
 
             if (_shadowPrefab == null || _bigSprite == null || _smallSprite == null || _targetProvider == null)
             {
@@ -393,6 +403,19 @@ namespace _Project.Scripts.Fishing
             } while (isActiveAndEnabled);
         }
 
+        /// <summary>購入状態と発見履歴に応じて現在の魚の表示を更新する</summary>
+        private void UpdateFishVisual()
+        {
+            if (_shadow == null) return;
+            var fish = _targetProvider != null ? _targetProvider.FishDefinition : null;
+            Sprite image = fish != null && _upgrades != null && _upgrades.FishVisibilityEnabled
+                && _progress != null && _progress.IsFishDiscovered(fish.ItemId) ? fish.ItemImage : null;
+            _shadow.SetFishImage(image);
+        }
+
+        /// <summary>獲得後や購入後も出現中の魚の表示を更新する</summary>
+        private void LateUpdate() => UpdateFishVisual();
+
         /// <summary>再利用する魚影の外観と範囲内の遊泳経路を準備する</summary>
         /// <param name="fixedPosition">初回の魚をスポット中央へ固定する場合はtrue</param>
         /// <example>各出現サイクルのフェードイン前に呼ぶ</example>
@@ -423,6 +446,7 @@ namespace _Project.Scripts.Fishing
             _shadow.Configure(isBig ? _bigSprite : _smallSprite,
                 isBig ? _bigWidth : _smallWidth, _aspectCorrection,
                 Random.Range(Mathf.Min(_headingRange.x, _headingRange.y), Mathf.Max(_headingRange.x, _headingRange.y)));
+            UpdateFishVisual();
             _movementTarget = PickSwimTarget();
         }
 
@@ -476,6 +500,11 @@ namespace _Project.Scripts.Fishing
         {
             _tutorialStepSubscription?.Dispose();
             _tutorialStepSubscription = null;
+            if (_targetProvider != null)
+            {
+                _targetProvider.FishChanged -= UpdateFishVisual;
+                _targetProvider.SelectionLocked = null;
+            }
         }
 
         /// <summary>選択中のスポットの出現範囲をSceneビューに表示する</summary>

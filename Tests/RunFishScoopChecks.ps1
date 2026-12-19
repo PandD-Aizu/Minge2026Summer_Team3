@@ -24,5 +24,7 @@ foreach ($match in [regex]::Matches($prefab, '\{fileID: (\d+)\}')) {
     $id = $match.Groups[1].Value
     if ($id -ne '0' -and $ids -notcontains $id) { throw "Broken prefab reference $id" }
 }
-if ($economy -notmatch '2f8937e14dc14bb9a04c7d2a15a4e108') { throw 'Scoop prefab not registered' }
+$modelMeta = Get-Content "$root/Assets/_Project/Models/CoastalFishing/NetGame.prefab.meta" -Raw
+$modelGuid = [regex]::Match($modelMeta, '(?m)^guid: (\w+)').Groups[1].Value
+if (!$modelGuid -or $economy -notmatch "_fishScoopModel:.*guid: $modelGuid") { throw 'Current scoop prefab not registered' }
 Write-Output 'PASS: FishScoop rules, session, J/K bindings'

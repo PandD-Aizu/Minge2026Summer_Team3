@@ -17,6 +17,8 @@ using SceneLoadServices;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using Upgrades;
 using VContainer;
 
@@ -42,6 +44,7 @@ public static class FishLampPlayChecks
     private static int _quotaBefore;
     private static int _ruleBefore;
     private static bool _ruleWasViolated;
+    private static Keyboard _keyboard;
     private static List<int> _collected;
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
@@ -72,7 +75,7 @@ public static class FishLampPlayChecks
         var definition = upgrades.Definitions.Single(x => x.Effect == UpgradeEffect.FishLamp);
         Check(!_lamp.TryArm(), "未購入の装備を拒否");
         Check(upgrades.TryBuy(definition, 0, out _), "購入");
-        Check(_lamp.TryArm(), "装備");
+        Check(!_lamp.Armed, "購入だけでは装備しない");
         var rules = _root.Resolve<WeeklyRuleService>();
         var catalog = _root.Resolve<RuleData[]>();
         var mustCatch = catalog.Single(x => x.ruleType == RuleType.MustCatchFish);
@@ -98,7 +101,8 @@ public static class FishLampPlayChecks
         Check(_save.CaptureWeekStart(), "週初め保存");
         _placementAttempt = 0;
         _load = _scenes.LoadSceneAsync("FisshingStage").AsTask();
-        SetPhase(1);
+        _keyboard = InputSystem.AddDevice<Keyboard>();
+        SetPhase(20);
         EditorApplication.update += Tick;
     }
 
@@ -125,7 +129,34 @@ public static class FishLampPlayChecks
             }
             switch (_phase)
             {
+                case 20:
+                    if (UnityEngine.Object.FindFirstObjectByType<PlayerInputReader>() == null) return;
+                    QueueKey(Key.F);
+                    SetPhase(21);
+                    break;
+                case 21:
+                    if (EditorApplication.timeSinceStartup < _settleUntil) return;
+                    QueueKey();
+                    var view = UnityEngine.Object.FindFirstObjectByType<InventoryView>();
+                    Check(view != null && view.gameObject.activeInHierarchy, "F入力で道具画面を開く");
+                    view.Navigation.SelectTab(0);
+                    view.Navigation.SelectFirst();
+                    Check(view.Navigation.SelectedItem != null, "集魚灯の表示枠を選択");
+                    SetPhase(22);
+                    break;
+                case 22:
+                    if (EditorApplication.timeSinceStartup < _settleUntil) return;
+                    QueueKey(Key.J);
+                    SetPhase(23);
+                    break;
+                case 23:
+                    if (EditorApplication.timeSinceStartup < _settleUntil) return;
+                    QueueKey();
+                    Check(_lamp.Armed && !_lamp.Placed, "道具選択で装備し同じJでは設置しない");
+                    SetPhase(1);
+                    break;
                 case 1:
+                    if (EditorApplication.timeSinceStartup < _settleUntil) return;
                     var player = UnityEngine.Object.FindFirstObjectByType<PlayerInputReader>();
                     if (player == null || player.IsMenuOpen) return;
                     var providers = UnityEngine.Object.FindObjectsByType<FishingTargetProvider>(FindObjectsSortMode.None);
@@ -147,14 +178,20 @@ public static class FishLampPlayChecks
                     if (EditorApplication.timeSinceStartup < _settleUntil) return;
                     var currentPlayer = UnityEngine.Object.FindFirstObjectByType<PlayerInputReader>();
                     if (!currentPlayer.CanStartGameplayAction) return;
-                    Dispatch(currentPlayer);
+                    QueueKey(Key.J);
+                    SetPhase(12);
+                    break;
+                case 12:
+                    if (EditorApplication.timeSinceStartup < _settleUntil) return;
+                    QueueKey();
+                    var placedPlayer = UnityEngine.Object.FindFirstObjectByType<PlayerInputReader>();
                     if (!_lamp.Placed)
                     {
                         SetPhase(1);
                         return;
                     }
                     Check(_lamp.Placed && _lamp.Count == 0, "岸への設置");
-                    Check(!_save.TryPlaceFishLamp(currentPlayer.GetComponent<CharacterController>()) && !_lamp.TryArm(), "二台目を拒否");
+                    Check(!_save.TryPlaceFishLamp(placedPlayer.GetComponent<CharacterController>()) && !_lamp.TryArm(), "二台目を拒否");
                     _placed = _lamp.Capture();
                     _progress.AdvanceGameTimeSeconds(FishLampService.Interval);
                     Check(_lamp.Count == 1, "最初の期限");
@@ -261,6 +298,15 @@ public static class FishLampPlayChecks
     private static IDisposable _pause;
     private static double _settleUntil;
 
+    /// <summary>検証用キーボードからキーの押下または解放を入力システムへ送る</summary>
+    /// <param name="keys">押下中のキー 解放時は空</param>
+    /// <example>Jを押した後の段階で空配列を送る</example>
+    private static void QueueKey(params Key[] keys)
+    {
+        InputSystem.QueueStateEvent(_keyboard, new KeyboardState(keys));
+        _settleUntil = EditorApplication.timeSinceStartup + 0.35;
+    }
+
     /// <summary>通常の調べる操作を呼び、釣り開始通知へ流れないことを確認する</summary>
     private static void Dispatch(PlayerInputReader player)
     {
@@ -281,6 +327,8 @@ public static class FishLampPlayChecks
     {
         EditorApplication.update -= Tick;
         _pause?.Dispose(); _pause = null;
+        if (_keyboard != null && _keyboard.added) InputSystem.RemoveDevice(_keyboard);
+        _keyboard = null;
         _phase = 0;
         Debug.Log("集魚灯検証 " + result);
     }

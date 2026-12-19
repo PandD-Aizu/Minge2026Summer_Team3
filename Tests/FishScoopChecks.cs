@@ -13,10 +13,12 @@ public static class FishScoopChecks
         Check(!FishScoopRules.CanStart(true, true, true, true, false, false), "竿の操作中を拒否する");
         Check(!FishScoopRules.CanStart(true, true, true, false, true, false), "網の連打を拒否する");
         Check(!FishScoopRules.CanStart(true, true, true, false, false, true), "メニュー中を拒否する");
-        Check(FishScoopRules.InReach(2.5f, 1f, 2.5f, 1f), "射程境界を含む");
-        Check(!FishScoopRules.InReach(2.51f, 0f, 2.5f, 1f), "水平射程外を拒否する");
-        Check(!FishScoopRules.InReach(1f, 1.01f, 2.5f, 1f), "高低差を超える対象を拒否する");
-        Check(!FishScoopRules.InReach(float.NaN, 0f, 2.5f, 1f), "無効な距離を拒否する");
+        Check(FishScoopRules.IsBetterTarget(true, true, false, 16f, 25f), "竿で接近可能なら独自射程外でも選ぶ");
+        Check(!FishScoopRules.IsBetterTarget(false, true, false, 1f, 25f), "竿で接近できない魚を拒否する");
+        Check(!FishScoopRules.IsBetterTarget(true, false, false, 1f, 25f), "獲得できない魚を拒否する");
+        Check(!FishScoopRules.IsBetterTarget(true, true, true, 1f, 25f), "異形魚を拒否する");
+        Check(!FishScoopRules.IsBetterTarget(true, true, false, 26f, 25f), "遠い魚を選ばない");
+        Check(!FishScoopRules.IsBetterTarget(true, true, false, float.NaN, 25f), "無効な距離を拒否する");
         var session = new ScoopSession();
         Check(session.TryBegin(), "最初の操作を受理する");
         Check(!session.TryBegin(), "振り中の連打を拒否する");

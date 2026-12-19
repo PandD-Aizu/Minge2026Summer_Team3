@@ -635,9 +635,10 @@ SRC-008の厳密TDD・全ソース台帳・既存資料統合の原則は、こ�
 
 チーム向けの受け入れ条件REL-01〜REL-12と日別の作業順は [作業計画](../Docs/GameLoopMockup/WorkPlan.md) を参照する
 追加の必須内容はユーザーからの追記を反映し、既存の確定仕様・暫定経路を根拠なく置き換えない
-最終週の結末、進行の永続化、本編の再挑戦、掟の接続を優先し、素材やミニゲームの追加は完成条件の達成後に判断する
+最終週の結末、進行の永続化、本編の再挑戦、掟の接続を優先する　大型アカエイの連続ミニゲームと汽笛は最終週の完成条件に含める
 
-【判断：END-01】最終週は本編4週目とし、その期限判定が成功した場合だけ、既存の結果画面に簡潔な契約終了を表示する　途中週・練習ノルマの成功や最終週の失敗をエンディングへ扱わない
+【確定：END-01】ユーザーの追加指定により、本編4週目の最終ノルマは通常の魚のおよそ10倍の大きさのアカエイとする　専用の釣り具でミニゲームを連続クリアして釣果が確定すると、直後に画面が暗転し、汽笛が鳴ってゲームクリアへ進む
+4週目に未達成で期限を迎えた場合は、既存の失敗・週初め再挑戦へ進む　暫定値と検証順は [作業計画の追加計画](../Docs/GameLoopMockup/WorkPlan.md#追加計画魚すくい網集魚灯の操作と最終ノルマ) を参照する
 終了画面ではゲーム時間と探索入力を停止し、確認操作でアプリを終了する　Editor上の確認ではPlayを終了する
 船による脱出や物語上の正体の断定は追加せず、タイトル帰還と新規開始の状態初期化は別の作業で確認する
 
@@ -2894,6 +2895,28 @@ CinemachineBrainにFollowPlayerCameraとTargetEnemyCamera間だけ0.55秒のブ�
 
 対象集合: 11ファイル、SHA-256 `d4965d0ba2f39441587055644391ae63ec0a956cc23dbb7db2e7cea3f0d02346`
 
+#### 9-2bl. 釣った魚の姿が見える強化の引き継ぎ計画
+
+【出所】2026-12-18 JST、ユーザーが釣ったことのある魚の遊泳姿を表示する強化を依頼し、既存の魚イラスト、主人公の竿・網のみを対象、旧セーブは発見済み0種を選んだ。別セッションで実装するため作業計画への追記を指定した
+【合意】主人公が自分で取った魚種を発見済みにし、強化購入後の遊泳表示に既存の魚イラストを使う。影釣り・集魚灯・海鳥から入手しただけの魚種は魚影で表示する
+【引き継ぎ】主人公の釣果確定と保存、魚影の表示、出現中の魚種更新を調査し、進行への記録、表示と実際の魚種の一致、通常カメラでの合格条件を作業計画へ記録した。今回は文書計画
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Core/GameProgress.cs` | `1f4e4439a0dde2f8da955b8dd2a4ba191c2b744473840aaeb3ed0296b38ca80c` | 2026-12-18 JST | 保存と再挑戦に用いる進行スナップショットおよび直近魚IDを確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/Item/Fish/FishDefinition.cs` | `f2c64609d4489b6599171cc0fea4f79c5a9de46dc410e0351c6ceb26850ad41e` | 2026-12-18 JST | 既存イラストを取得するItemImageを確認 | 分析済 |
+| `Assets/_Project/Scripts/Data/UpgradeDefinition.cs` | `db04b890b3f4adfe92a9fe8fee5b6bc1e0cdf052db27e64576db896974744def` | 2026-12-18 JST | 現在の強化効果の登録先を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishScoopPresenter.cs` | `3e87e6c92894a1885e8896254a92c4f42d200cbccf21be1afd925593f91a5766` | 2026-12-18 JST | 主人公の網の獲得確定を共通の保存へ渡す場所を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishShadow.cs` | `41f376a70bf935a689d8ea81e354bee9046cb93e5c2d53a3302764eed65ad38c` | 2026-12-18 JST | 遊泳の向き、フェード、食いつき用の位置を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | `37e7fe45b8ff5eb366e17beb43c1457fbfbd5556dc6a0e353d219505a86580b4` | 2026-12-18 JST | 魚影の出現と予約の境界を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `9830d69e99439a5bcde947b261b521f8fa9296896f8590184d6154efe4b2fa47` | 2026-12-18 JST | 捕獲開始・時間帯・掟を反映する魚種の更新を確認 | 分析済 |
+| `Assets/_Project/Scripts/MiniGame/MiniGameResultPresenter.cs` | `857b50d7ecdcdef796b96ab19c6e45e1972f706ca460b2cae0f37836bc54caeb` | 2026-12-18 JST | 主人公の竿の一括獲得と進行通知の順序を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameData.cs` | `84447161f30f43d8d66f3a77d4db73ca7ed849a674476724ed7f3cf9fe2f9d1e` | 2026-12-18 JST | 現行セーブの直近魚IDと追加状態の保存先を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `0d10f14237a84a113153b95bf1be6868fa14cfb9dcc21797d40971df14c0888d` | 2026-12-18 JST | 網と影の共通保存および週初め復元の経路を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | `b5998df3dabde597bfaf9cf54e97fa3abc93d8d4a93a696b223117bf9a0a2710` | 2026-12-18 JST | 合意した仕様、既存コードへの接続先、別セッションへの合格条件を追記 | 改修済 |
+
+対象集合: 11ファイル、SHA-256 `7d339008b0b46fdc3d842bef9dd219ca535a7c5410b911a81968c32a32b8113f`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -2963,6 +2986,9 @@ AC-01〜AC-12のUnityでの合格は未確認とする
 | Unity Pipeline | manifestでは0.7.0-exp.1 | 既存参照あり　SRC-007では今回の接続に未使用と報告されている |
 
 ### 9-8. 文書検証・最終レビューの判断
+
+【釣った魚の姿が見える強化の計画QA】2026-12-18 JST、9-2blの11ファイルの生バイトSHA-256、対象集合、作業計画の見出し、git diff --checkを照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `3e2ece25aec91b35b97d481355047c8cb3b7b6e01f03035c45acab28e2552722`
 
 【魚すくい網の引き継ぎ計画の文書QA】2026-12-18 JST、9-2bkの11ファイルの生バイトSHA-256、対象集合、作業計画の見出し、git diff --checkを照合した
 9-8より前の本文SHA-256（改行LF・UTF-8）: `a3a05f54c9bed5407e9f071588b6fbd767fb0290a508d315a987355b14ce0b44`

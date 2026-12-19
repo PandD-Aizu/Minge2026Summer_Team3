@@ -28,7 +28,6 @@ namespace _Project.Scripts.Fishing
         private readonly FMODSEService _se;
         private readonly FishingCastView _cast;
         private readonly FirstNightEncounterSequence _firstNightEncounter;
-        private readonly SeabirdFlight _seabirds;
         private CancellationTokenSource _session;
         private bool _disposed;
         public FishingState State { get; private set; }
@@ -47,13 +46,12 @@ namespace _Project.Scripts.Fishing
         /// <example>FishingSceneLifetimeScopeから生成する</example>
         public FishingFlowPresenter(PlayerInputReader reader, PlayerInputAction input, InputModeService mode,
             FishingBiteController bite, MiniGameFlowPresenter games, MiniGameResultPresenter results,
-            TutorialController tutorial, FMODSEService se, FirstNightEncounterSequence firstNightEncounter, SeabirdFlight seabirds)
+            TutorialController tutorial, FMODSEService se, FirstNightEncounterSequence firstNightEncounter)
         {
             _reader = reader; _input = input; _mode = mode; _bite = bite;
             _games = games; _results = results; _tutorial = tutorial; _se = se;
             _cast = reader.GetComponent<FishingCastView>();
             _firstNightEncounter = firstNightEncounter;
-            _seabirds = seabirds;
         }
 
         /// <summary>魚影を確保し、操作可能なチュートリアル段階で一回の釣りを開始する</summary>
@@ -128,9 +126,6 @@ namespace _Project.Scripts.Fishing
                     (count, extras, retrieveToken) => _cast.PlayRetrieveAsync(result == MiniGameResult.Miss ? null : fish.ItemImage, retrieveToken, extras, count),
                     targets,
                     _tutorial.CurrentStep == TutorialStep.CatchDayFish);
-                if (fishAdded && !token.IsCancellationRequested && _tutorial.IsCompleted && targets != null
-                    && (result == MiniGameResult.Good || result == MiniGameResult.Great))
-                    _seabirds.TryStart(targets, castPosition);
             }
             catch (OperationCanceledException) { }
             catch (Exception exception) { Debug.LogException(exception); }

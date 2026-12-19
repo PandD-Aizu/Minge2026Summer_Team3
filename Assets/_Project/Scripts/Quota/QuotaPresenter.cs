@@ -165,7 +165,7 @@ namespace Quota
             int previous = _quotaService.Progress;
             _quotaService.CheckCanApplyQuotaProgress(fishId, 1);
             if (_quotaService.Progress > previous)
-                _quotaView.BounceProgress(_quotaService.Progress);
+                _quotaView.BounceProgress();
         }
 
 

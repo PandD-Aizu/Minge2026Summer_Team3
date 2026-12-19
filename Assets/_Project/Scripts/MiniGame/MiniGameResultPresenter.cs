@@ -17,11 +17,10 @@ using Upgrades;
 public class MiniGameResultPresenter
 {
     private readonly MiniGameResultView _view;
-    private readonly Inventory _inventory;
+    private readonly SaveSettings.GameSaveCoordinator _save;
     private readonly FMODSEService _se;
     private readonly IPlayerPosition _player;
     private readonly PlayerInputReader _input;
-    private readonly GameProgress _progress;
     private readonly UpgradeService _upgrades;
     private readonly WeeklyRuleService _rules;
 
@@ -31,11 +30,12 @@ public class MiniGameResultPresenter
     /// <param name="se">結果音</param>
     /// <param name="player">頭上表示の基準</param>
     /// <param name="input">外部イベントの操作制限</param>
-    /// <param name="progress">釣果の記録先</param>
+    /// <param name="upgrades">針と分裂竿の購入段階</param>
+    /// <param name="save">釣果と発見履歴の保存先</param>
     /// <example>FishingSceneLifetimeScopeから生成する</example>
     public MiniGameResultPresenter(MiniGameResultView view, Inventory inventory, FMODSEService se,
-        IPlayerPosition player, PlayerInputReader input, GameProgress progress, UpgradeService upgrades, WeeklyRuleService rules = null)
-    { _view = view; _inventory = inventory; _se = se; _player = player; _input = input; _progress = progress; _upgrades = upgrades; _rules = rules; }
+        IPlayerPosition player, PlayerInputReader input, UpgradeService upgrades, SaveSettings.GameSaveCoordinator save, WeeklyRuleService rules = null)
+    { _view = view; _save = save; _se = se; _player = player; _input = input; _upgrades = upgrades; _rules = rules; }
 
     /// <summary>成績と針の段階からメイン魚の匹数を求める</summary>
     /// <param name="result">釣りの成績</param>
@@ -102,11 +102,9 @@ public class MiniGameResultPresenter
                     if (!firstDayCatch && targets != null) extras = targets.SelectExtras(fish, _upgrades.SplitRodLevel);
                     var items = new Dictionary<int, int> { [fish.ItemId] = mainCount };
                     foreach (var extra in extras) items.Add(extra.ItemId, 1);
-                    if (_inventory.TryAddCatch(items))
+                    if (_save.TrySaveRodCatch(items, fish.ItemId, extras.ConvertAll(extra => extra.ItemId)))
                     {
-                        // 保存後に全匹を通知し、最後の魚影判定にはメイン魚を残す
-                        foreach (var extra in extras) _progress.RecordFishCaught(extra.ItemId);
-                        for (int i = 0; i < mainCount; i++) _progress.RecordFishCaught(fish.ItemId);
+                        // 保存と進行通知は共通の保存処理で確定済み
                         fishAdded = true;
                     }
                     else

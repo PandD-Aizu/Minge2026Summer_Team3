@@ -23,6 +23,8 @@ namespace Quota
         private bool _exchangeVisible;
         private bool _hasPanel;
         private Coroutine _bounce;
+        private int _pendingBounces;
+        private Vector2 _bounceOrigin;
 
         /// <summary>中央表示中のゲーム操作を制限する共有サービスを受け取る</summary>
         /// <param name="menuInput">メニュー入力の所有権を管理するサービス</param>
@@ -132,50 +134,51 @@ namespace Quota
             _progressSlider.normalizedValue = Mathf.Clamp01((float)current / target);
         }
 
-        /// <summary>右上の進捗を現在の匹数と同じ回数だけ弾ませる</summary>
-        /// <param name="count">現在のノルマに加算された累計匹数</param>
-        /// <example>魚の進捗更新後にBounceProgress(current)を呼ぶ</example>
-        public void BounceProgress(int count)
+        /// <summary>魚1匹の進捗加算につき弾みを1回予約する</summary>
+        /// <example>魚の進捗が1増えたときにBounceProgress()を呼ぶ</example>
+        public void BounceProgress()
         {
-            if (count <= 0 || !_hasPanel || _awaitingConfirmation || !_canvas.enabled
+            if (!_hasPanel || _awaitingConfirmation || !_canvas.enabled
                 || !_progressPanel.activeInHierarchy || !isActiveAndEnabled) return;
 
-            StopBounce();
-            _bounce = StartCoroutine(PlayProgressBounce(count));
+            _pendingBounces++;
+            if (_bounce != null) return;
+            _bounceOrigin = _panelRectTransform.anchoredPosition;
+            _bounce = StartCoroutine(PlayProgressBounce());
         }
 
-        /// <summary>匹数が多いほど一回の弾みを短くし、各回を最後まで再生する</summary>
-        /// <param name="count">再生する弾みの回数</param>
+        /// <summary>予約された弾みを一定の長さで順番に再生する</summary>
         /// <returns>各フレームの表示更新を待つ列挙子</returns>
-        private IEnumerator PlayProgressBounce(int count)
+        private IEnumerator PlayProgressBounce()
         {
-            Vector2 origin = _panelRectTransform.anchoredPosition;
-            float duration = 0.38f / (1f + 0.45f * Mathf.Log(count));
-
-            for (int i = 0; i < count; i++)
+            const float duration = 0.38f;
+            while (_pendingBounces > 0)
             {
+                _pendingBounces--;
                 float elapsed = 0f;
                 while (elapsed < duration)
                 {
                     // フレーム落ちでも弾みの途中を表示できるように進行量を制限する
                     elapsed += Mathf.Min(Time.unscaledDeltaTime, duration * 0.25f);
                     float height = Mathf.Sin(Mathf.Clamp01(elapsed / duration) * Mathf.PI);
-                    _panelRectTransform.anchoredPosition = origin + Vector2.up * (28f * height);
+                    _panelRectTransform.anchoredPosition = _bounceOrigin + Vector2.up * (28f * height);
                     yield return null;
                 }
+                _panelRectTransform.anchoredPosition = _bounceOrigin;
+                yield return null;
             }
 
-            _panelRectTransform.anchoredPosition = origin;
             _bounce = null;
         }
 
         /// <summary>再生中の弾みを止めて右上の通常位置へ戻す</summary>
         private void StopBounce()
         {
+            _pendingBounces = 0;
             if (_bounce == null) return;
             StopCoroutine(_bounce);
             _bounce = null;
-            _panelRectTransform.anchoredPosition = new Vector2(-32, -32);
+            _panelRectTransform.anchoredPosition = _bounceOrigin;
         }
 
         /// <summary>現在のノルマ表示を閉じる</summary>

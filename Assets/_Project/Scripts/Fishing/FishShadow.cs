@@ -17,6 +17,8 @@ namespace _Project.Scripts.Fishing
         private Vector2 _headPoint = new(0.95f, 0.5f);
 
         private float _rippleSize;
+        private SpriteRenderer _fishVisual;
+        private Sprite _currentFishImage;
 
         public bool IsPlayerNearby => _connector.IsPlayerNearby;
 
@@ -118,6 +120,42 @@ namespace _Project.Scripts.Fishing
             SetOpacity(opacity);
         }
 
+        /// <summary>魚影の判定を保ち、発見済み魚の絵だけを表示する</summary>
+        /// <param name="image">表示する魚の絵、nullなら魚影へ戻す</param>
+        /// <example>SetFishImage(fish.ItemImage)で魚の絵を表示する</example>
+        public void SetFishImage(Sprite image)
+        {
+            if (_visual == null || _visual.sprite == null || _currentFishImage == image) return;
+            _currentFishImage = image;
+            if (_fishVisual == null)
+            {
+                var child = new GameObject("FishIllustration");
+                child.transform.SetParent(_visual.transform, false);
+                _fishVisual = child.AddComponent<SpriteRenderer>();
+            }
+
+            _visual.forceRenderingOff = image != null;
+            _fishVisual.enabled = image != null;
+            if (image == null) return;
+
+            // 魚の絵の頭を魚影の頭方向へ反転し、縦横比を保つ
+            _fishVisual.sprite = image;
+            _fishVisual.flipX = true;
+            Bounds shadowBounds = _visual.sprite.bounds;
+            Bounds imageBounds = image.bounds;
+            float scale = shadowBounds.size.x * 0.95f / Mathf.Max(0.001f, imageBounds.size.x);
+            Vector3 parentScale = _visual.transform.localScale;
+            _fishVisual.transform.localScale = new Vector3(scale,
+                scale * Mathf.Abs(parentScale.x) / Mathf.Max(0.001f, Mathf.Abs(parentScale.y)), 1f);
+            Vector3 center = imageBounds.center;
+            center.x = -center.x;
+            _fishVisual.transform.localPosition = shadowBounds.center -
+                Vector3.Scale(center, _fishVisual.transform.localScale);
+            _fishVisual.sortingLayerID = _visual.sortingLayerID;
+            _fishVisual.sortingOrder = _visual.sortingOrder;
+            _fishVisual.color = _visual.color;
+        }
+
         /// <summary>画像の色を保ったまま透明度を設定する</summary>
         /// <param name="opacity">不透明度、0〜1に制限して適用する</param>
         /// <example>出現前にSetOpacity(0f)で透明にする</example>
@@ -127,6 +165,7 @@ namespace _Project.Scripts.Fishing
             Color color = _visual.color;
             color.a = Mathf.Clamp01(opacity);
             _visual.color = color;
+            if (_fishVisual != null) _fishVisual.color = color;
             if (_ripples != null) _ripples.SetOpacity(opacity);
         }
 
@@ -147,6 +186,7 @@ namespace _Project.Scripts.Fishing
         public void Configure(Sprite sprite, float width, Vector2 aspectCorrection, float heading)
         {
             if (_visual == null || sprite == null) return;
+            SetFishImage(null);
 
             // Spriteの元の縦横比を保ちつつ、カメラによるつぶれを補正する
             _visual.sprite = sprite;

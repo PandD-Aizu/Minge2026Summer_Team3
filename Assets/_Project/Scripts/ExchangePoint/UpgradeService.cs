@@ -17,6 +17,8 @@ namespace Upgrades
         public int MultiHookLevel => GetEffectLevel(UpgradeEffect.MultiHook);
         public int SplitRodLevel => GetEffectLevel(UpgradeEffect.SplitRod);
         public int SeabirdLevel => GetEffectLevel(UpgradeEffect.Seabirds);
+        /// <summary>発見済み魚の表示を解放しているか返す</summary>
+        public bool FishVisibilityEnabled => GetEffectLevel(UpgradeEffect.FishVisibility) > 0;
         public bool FishScoopEnabled => GetEffectLevel(UpgradeEffect.FishScoop) > 0;
         public bool ShadowFishingEnabled => GetEffectLevel(UpgradeEffect.ShadowFishing) > 0;
         public int ShadowFishingLevel => GetEffectLevel(UpgradeEffect.ShadowFishing);

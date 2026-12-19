@@ -9,6 +9,7 @@ using VContainer;
 using VContainer.Unity;
 using System.Collections.Generic;
 using Fishing;
+using FishLampLogic;
 
 namespace SaveSettings
 {
@@ -35,7 +36,7 @@ namespace SaveSettings
         private bool _initialized;
         private bool _disposed;
         private bool _committingFishLamp;
-        public float SeabirdNextSeconds { get; private set; }
+        public float SeabirdCooldownRemaining { get; private set; } = 30f;
 
         public bool HasPlayableSave => _loadedCurrent != null;
         public bool HasWeekStartCheckpoint => _weekStartState != null;
@@ -130,7 +131,7 @@ namespace SaveSettings
         /// <returns>設置と保存に成功した場合true</returns>
         public bool TryPlaceFishLamp(CharacterController player)
         {
-            if (_fishLamp == null || !_fishLamp.Armed || player == null
+            if (_fishLamp == null || !_fishLamp.Armed || player == null || !player.isGrounded
                 || !StagePlacements.TryGetGroundPose(player, out var pose)) return false;
             var scene = player.gameObject.scene;
             var scope = UnityEngine.Object.FindFirstObjectByType<LifetimeScopes.FishingSceneLifetimeScope>();
@@ -139,18 +140,26 @@ namespace SaveSettings
             FishingTargetProvider nearest = null;
             Vector3 water = default;
             float best = 12f * 12f;
+            List<int> ids = null;
             foreach (var provider in UnityEngine.Object.FindObjectsByType<FishingTargetProvider>(FindObjectsSortMode.None))
             {
                 if (provider.gameObject.scene != scene || provider.FishCandidates == null) continue;
                 var spot = provider.GetComponent<_Project.Scripts.Fishing.FishingSpot>();
-                Vector3 point = spot != null ? spot.CastPosition : provider.transform.position;
+                if (spot == null) continue;
+                // 泳いでいる魚影の位置に左右されないようスポットの固定中心を使う
+                Vector3 point = spot.transform.position;
                 Vector3 delta = point - pose.position;
-                if (Mathf.Abs(delta.y) > 5f) continue;
+                if (!FishLampPlacementRules.IsCloserCandidate(delta.x, delta.y, delta.z, best)) continue;
+                var candidates = new List<int>();
+                foreach (var fish in provider.FishCandidates)
+                    if (fish != null && _fishLamp.IsFish(fish.ItemId) && !candidates.Contains(fish.ItemId))
+                        candidates.Add(fish.ItemId);
+                if (candidates.Count == 0) continue;
                 float distance = delta.x * delta.x + delta.z * delta.z;
-                if (distance >= best) continue;
                 best = distance;
                 nearest = provider;
                 water = point;
+                ids = candidates;
             }
 
             if (nearest == null) return false;
@@ -164,9 +173,6 @@ namespace SaveSettings
                 water.y = surface.transform.position.y + 0.16f;
                 break;
             }
-            var ids = new List<int>();
-            foreach (var fish in nearest.FishCandidates) if (fish != null) ids.Add(fish.ItemId);
-            if (ids.Count == 0) return false;
             string id = scene.path;
             for (var t = nearest.transform; t != null; t = t.parent) id += "/" + t.GetSiblingIndex();
             return _fishLamp.TryPlace(id, pose, water, ids, SaveCurrent);
@@ -214,28 +220,34 @@ namespace SaveSettings
             if (!SaveCurrent()) Debug.LogError("集魚灯の蓄積を保存できない");
         }
 
-        /// <summary>海鳥の次回出発時刻を保存する</summary>
-        public void SetSeabirdNext(float seconds)
+        /// <summary>海鳥の残り時間を更新し、次の通常保存に含める</summary>
+        /// <param name="seconds">次の出発までの実時間秒数</param>
+        /// <example>FishingStageの更新から呼ぶ</example>
+        public void SetSeabirdCooldown(float seconds)
         {
-            SeabirdNextSeconds = seconds;
-            if (!SaveCurrent()) Debug.LogError("海鳥の出発時刻を保存できない");
+            if (float.IsNaN(seconds) || float.IsInfinity(seconds)) return;
+            SeabirdCooldownRemaining = Mathf.Clamp(seconds, 0f, 30f);
         }
 
-        /// <summary>海鳥の配達を所持品と進行へ一括反映する</summary>
-        public bool TryDeliverSeabirds(int fishId, int count)
+        /// <summary>海鳥の運搬物と魚の進行を一括保存する</summary>
+        /// <param name="items">魚と空き缶のID別個数</param>
+        /// <param name="fishIds">魚だけのIDを獲得数分含む一覧</param>
+        /// <returns>保存まで成功した場合true</returns>
+        /// <example>出発時に確定した運搬物を渡す</example>
+        public bool TryDeliverSeabirds(IReadOnlyDictionary<int, int> items, IReadOnlyList<int> fishIds)
         {
-            if (_disposed || fishId <= 0 || count <= 0) return false;
+            if (_disposed || items == null || fishIds == null) return false;
             var progress = _progress.CreateSnapshot();
             var quota = _quota.CurrentQuota;
             int quotaProgress = _quota.Progress;
             var rules = _rules?.Capture();
-            return _inventory.TryAddCatch(new Dictionary<int, int> { [fishId] = count }, () =>
+            return _inventory.TryAddCatch(items, () =>
             {
                 bool committed = false;
                 try
                 {
                     _committingFishLamp = true;
-                    for (int i = 0; i < count; i++) _progress.RecordFishCaught(fishId);
+                    foreach (int fishId in fishIds) _progress.RecordFishCaught(fishId);
                     return committed = SaveCurrent();
                 }
                 finally
@@ -256,10 +268,43 @@ namespace SaveSettings
         /// <returns>すべて保存できた場合true</returns>
         public bool TrySaveShadowCatch(int fishId) => TrySaveSingleCatch(fishId);
 
+        /// <summary>主人公の竿の釣果と発見履歴をまとめて保存する</summary>
+        public bool TrySaveRodCatch(IReadOnlyDictionary<int, int> items, int mainId, IEnumerable<int> extras)
+        {
+            if (_disposed) return false;
+            var progress = _progress.CreateSnapshot();
+            var quota = _quota.CurrentQuota;
+            int quotaProgress = _quota.Progress;
+            var rules = _rules?.Capture();
+            return _inventory.TryAddCatch(items, () =>
+            {
+                bool committed = false;
+                try
+                {
+                    _committingFishLamp = true;
+                    _progress.DiscoverFish(mainId);
+                    foreach (int id in extras) _progress.DiscoverFish(id);
+                    foreach (int id in extras) _progress.RecordFishCaught(id);
+                    for (int i = 0; i < items[mainId]; i++) _progress.RecordFishCaught(mainId);
+                    return committed = SaveCurrent();
+                }
+                finally
+                {
+                    _committingFishLamp = false;
+                    if (!committed)
+                    {
+                        _progress.RestoreSnapshot(progress);
+                        if (quota != null) _quota.TryRestoreProgress(quota, quotaProgress);
+                        if (rules != null) _rules.Restore(rules);
+                    }
+                }
+            });
+        }
+
         /// <summary>補助釣果1匹を所持品・ノルマ・掟と一緒に保存する</summary>
         /// <param name="fishId">獲得した魚のID</param>
         /// <returns>保存成功時はtrue</returns>
-        public bool TrySaveSingleCatch(int fishId)
+        public bool TrySaveSingleCatch(int fishId, bool discover = false)
         {
             if (_disposed || fishId <= 0) return false;
             var progress = _progress.CreateSnapshot();
@@ -272,12 +317,15 @@ namespace SaveSettings
                 bool committed = false;
                 try
                 {
+                    _committingFishLamp = true;
                     // 購読先の進行更新を含む状態を一度に書き込む
+                    if (discover) _progress.DiscoverFish(fishId);
                     _progress.RecordFishCaught(fishId);
                     return committed = SaveCurrent();
                 }
                 finally
                 {
+                    _committingFishLamp = false;
                     if (!committed)
                     {
                         _progress.RestoreSnapshot(progress);
@@ -443,6 +491,7 @@ namespace SaveSettings
             _quotaDeadline = 0f;
             _weekStartState = null;
             _loadedCurrent = null;
+            SeabirdCooldownRemaining = 30f;
             SessionReset?.Invoke();
             return true;
         }
@@ -497,7 +546,7 @@ namespace SaveSettings
                 error = "消耗品の保存値が無効";
                 return false;
             }
-            SeabirdNextSeconds = data.seabirdNextSeconds;
+            SeabirdCooldownRemaining = data.hasSeabirdCooldown ? data.seabirdCooldownRemaining : 30f;
             _fishLamp?.Restore(data.hasFishLamp ? data.fishLamp : null);
 
             if (_rules != null)
@@ -547,6 +596,9 @@ namespace SaveSettings
                 || !_inventory.CanRestorePersistentData || !Inventory.IsValidPersistentData(data.economy)
                 || !ConsumableEffects.IsValidPersistentData(data))
                 return false;
+            if (data.hasSeabirdCooldown && (float.IsNaN(data.seabirdCooldownRemaining)
+                || float.IsInfinity(data.seabirdCooldownRemaining)
+                || data.seabirdCooldownRemaining < 0f || data.seabirdCooldownRemaining > 30f)) return false;
             if (data.hasFishLamp && (data.fishLamp == null || _fishLamp == null || !_fishLamp.IsValid(data.fishLamp))) return false;
 
             if (data.hasQuota)
@@ -581,7 +633,8 @@ namespace SaveSettings
                 quotaProgress = _hasQuota ? _quota.Progress : 0,
                 quotaDeadlineSeconds = _hasQuota ? _quotaDeadline : 0f
             };
-            data.seabirdNextSeconds = SeabirdNextSeconds;
+            data.hasSeabirdCooldown = true;
+            data.seabirdCooldownRemaining = SeabirdCooldownRemaining;
             data.weeklyRules = _rules?.Capture();
             data.fishLamp = _fishLamp?.Capture();
             data.hasFishLamp = data.fishLamp != null;

@@ -14,14 +14,48 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Upgrades.UpgradeDefinition
   _id: 7
   _displayName: "\u6D77\u9CE5\u306E\u7FA4\u308C"
-  _description: "\u91E3\u308A\u4E0A\u3052\u5F8C\u306B\u6D77\u9CE5\u304C\u9B5A\u3092\u5C4A\u3051\u308B"
+  _description: "海鳥が自動で魚や空き缶を運ぶ"
   _effect: 6
   _icon: {fileID: 0}
-  _maxLevel: 3
+  _maxLevel: 20
   _stages:
-  - _price: 100
+  - _price: 500
     _effectAmount: 0
-  - _price: 300
+  - _price: 1000
     _effectAmount: 0
-  - _price: 600
+  - _price: 1500
+    _effectAmount: 0
+  - _price: 2000
+    _effectAmount: 0
+  - _price: 2500
+    _effectAmount: 0
+  - _price: 3000
+    _effectAmount: 0
+  - _price: 3500
+    _effectAmount: 0
+  - _price: 4000
+    _effectAmount: 0
+  - _price: 4500
+    _effectAmount: 0
+  - _price: 5000
+    _effectAmount: 0
+  - _price: 5500
+    _effectAmount: 0
+  - _price: 6000
+    _effectAmount: 0
+  - _price: 6500
+    _effectAmount: 0
+  - _price: 7000
+    _effectAmount: 0
+  - _price: 7500
+    _effectAmount: 0
+  - _price: 8000
+    _effectAmount: 0
+  - _price: 8500
+    _effectAmount: 0
+  - _price: 9000
+    _effectAmount: 0
+  - _price: 9500
+    _effectAmount: 0
+  - _price: 10000
     _effectAmount: 0

@@ -8,6 +8,7 @@ using R3;
 using SaveSettings;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using Upgrades;
 using VContainer.Unity;
 using _Project.Scripts.Data;
@@ -18,6 +19,8 @@ namespace _Project.Scripts.Fishing
     /// <summary>購入済みの網で岸近くの魚影を一匹ずつすくう</summary>
     public sealed class FishScoopPresenter : IStartable, ITickable, IDisposable
     {
+        private const float HandHeight = 1.25f;
+        private const float CooldownSeconds = 10f;
         private readonly PlayerInputReader _player;
         private readonly FishingFlowPresenter _fishing;
         private readonly UpgradeService _upgrades;
@@ -26,13 +29,17 @@ namespace _Project.Scripts.Fishing
         private readonly GameSaveCoordinator _save;
         private readonly EconomyAssets _assets;
         private readonly ScoopSession _session = new();
-        private readonly RaycastHit[] _hits = new RaycastHit[16];
         private FishingSpot[] _spots = Array.Empty<FishingSpot>();
         private IDisposable _input;
         private CancellationTokenSource _operation;
         private GameObject _model;
         private GameObject _ui;
         private TextMeshProUGUI _label;
+        private GameObject _cooldownUi;
+        private TextMeshProUGUI _cooldownText;
+        private Image _cooldownFill;
+        private float _cooldownRemaining;
+        private int _displayedCooldownSeconds = -1;
         private float _noticeUntil;
         private bool _disposed;
 
@@ -55,6 +62,10 @@ namespace _Project.Scripts.Fishing
         public void Tick()
         {
             if (_disposed) return;
+            // ポーズや会話で時計が停止している間は待機時間を減らさない
+            if (!_clock.IsPaused && _cooldownRemaining > 0f)
+                _cooldownRemaining = Mathf.Max(0f, _cooldownRemaining - Time.deltaTime);
+            UpdateCooldownUi();
             if (_noticeUntil > Time.unscaledTime) return;
             bool available = CanStart() && FindNearest() != null;
             if (available) SetLabel("[K] 網ですくう");
@@ -62,12 +73,13 @@ namespace _Project.Scripts.Fishing
         }
 
         /// <summary>購入、接地、入力と釣りの状態を確認する</summary>
-        private bool CanStart() => !_disposed && _tutorial.IsCompleted &&
+        private bool CanStart() => !_disposed && _cooldownRemaining <= 0f && _tutorial.IsCompleted &&
             FishScoopRules.CanStart(_upgrades.FishScoopEnabled, _player.IsGrounded,
                 _player.CanStartGameplayAction && !_clock.IsPaused, _fishing.IsFishing,
                 _operation != null, _player.IsMenuOpen);
 
-        /// <summary>射程内で遮蔽物のない最寄りの通常魚を探す</summary>
+        /// <summary>竿と同じ接近条件で最寄りの通常魚を探す</summary>
+        /// <returns>接近可能な魚影、候補がなければnull</returns>
         private FishingSpot FindNearest()
         {
             FishingSpot nearest = null;
@@ -75,34 +87,17 @@ namespace _Project.Scripts.Fishing
             Vector3 origin = _player.transform.position;
             foreach (var spot in _spots)
             {
-                if (spot == null || spot.gameObject.scene != _player.gameObject.scene || !spot.CanReserveForScoop) continue;
+                if (spot == null || spot.gameObject.scene != _player.gameObject.scene || !spot.CanInteractShadow) continue;
                 var provider = spot.TargetProvider;
-                if (provider == null || !provider.IsCurrentFishAllowed() || provider.FishDefinition.IsAbnormal) continue;
+                if (provider == null || provider.FishDefinition == null) continue;
                 Vector3 delta = spot.CastPosition - origin;
-                float horizontal = new Vector2(delta.x, delta.z).magnitude;
-                if (!FishScoopRules.InReach(horizontal, Mathf.Abs(delta.y), 2.5f, 1f) || horizontal >= best) continue;
-                if (!HasClearPath(origin + Vector3.up * 0.8f, spot.CastPosition + Vector3.up * 0.15f, spot)) continue;
+                float horizontal = delta.x * delta.x + delta.z * delta.z;
+                if (!FishScoopRules.IsBetterTarget(spot.CanInteractShadow, provider.IsCurrentFishAllowed(),
+                    provider.FishDefinition.IsAbnormal, horizontal, best)) continue;
                 best = horizontal;
                 nearest = spot;
             }
             return nearest;
-        }
-
-        /// <summary>手元と魚影の間に地形などがないことを確認する</summary>
-        private bool HasClearPath(Vector3 from, Vector3 to, FishingSpot spot)
-        {
-            Vector3 direction = to - from;
-            float distance = direction.magnitude;
-            if (distance < 0.01f) return true;
-            int count = Physics.RaycastNonAlloc(from, direction / distance, _hits, distance,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            if (count == _hits.Length) return false;
-            for (int i = 0; i < count; i++)
-            {
-                var hit = _hits[i].transform;
-                if (hit != null && !hit.IsChildOf(_player.transform) && !hit.IsChildOf(spot.transform)) return false;
-            }
-            return true;
         }
 
         /// <summary>K押下時に対象を再確認して予約する</summary>
@@ -134,7 +129,7 @@ namespace _Project.Scripts.Fishing
                     if (_player == null || !_player.isActiveAndEnabled || _player.IsGameplayInputBlocked ||
                         _player.IsMenuOpen || spot == null || !reservation.IsValid) return;
                     if (!_clock.IsPaused) elapsed += Time.deltaTime;
-                    Vector3 hand = _player.transform.position + Vector3.up * 1.25f;
+                    Vector3 hand = _player.transform.position + Vector3.up * HandHeight;
                     Vector3 target = spot.CastPosition - hand;
                     Vector3 forward = target;
                     forward.y = 0f;
@@ -142,14 +137,15 @@ namespace _Project.Scripts.Fishing
                     float targetPitch = Mathf.Atan2(-target.y, Mathf.Max(0.01f, new Vector2(target.x, target.z).magnitude)) * Mathf.Rad2Deg;
                     float pitch = Mathf.Lerp(-35f, targetPitch, Mathf.Sin(Mathf.Clamp01(elapsed / 0.5f) * Mathf.PI));
                     _model.transform.SetPositionAndRotation(hand, Quaternion.LookRotation(forward) * Quaternion.Euler(pitch, 0, 0));
-                    _model.transform.localScale = new Vector3(1f, 1f, target.magnitude / 1.2f);
+                    _model.transform.localScale = new Vector3(1f, 1f, target.magnitude / 0.94f);
                     await UniTask.Yield(PlayerLoopTiming.Update, operation.Token);
                 }
 
                 if (spot != null && _player.IsGrounded && reservation.IsValid && spot.TargetProvider.IsCurrentFishAllowed() &&
                     spot.TargetProvider.FishDefinition == fish &&
-                    _session.TryCommit(() => _save.TrySaveSingleCatch(fish.ItemId)))
+                    _session.TryCommit(() => _save.TrySaveSingleCatch(fish.ItemId, true)))
                 {
+                    _cooldownRemaining = CooldownSeconds;
                     spot.ConsumeScoop(reservation);
                     SetLabel($"{fish.ItemName} ×1");
                     _noticeUntil = Time.unscaledTime + 2f;
@@ -193,6 +189,100 @@ namespace _Project.Scripts.Fishing
             _label.text = text;
         }
 
+        /// <summary>購入済みの網の待機時間を画面右端に表示する</summary>
+        private void UpdateCooldownUi()
+        {
+            bool visible = _tutorial.IsCompleted && _upgrades.FishScoopEnabled &&
+                !_player.IsMenuOpen && !_player.IsGameplayInputBlocked;
+            if (!visible)
+            {
+                if (_cooldownUi != null) _cooldownUi.SetActive(false);
+                return;
+            }
+
+            if (_cooldownUi == null) CreateCooldownUi();
+            _cooldownUi.SetActive(true);
+            bool ready = _cooldownRemaining <= 0f;
+            int seconds = Mathf.CeilToInt(_cooldownRemaining);
+            if (_displayedCooldownSeconds != seconds)
+            {
+                _displayedCooldownSeconds = seconds;
+                _cooldownText.text = ready ? "使用可能 [K]" : $"残り {seconds}秒";
+                _cooldownFill.color = ready ? new Color(0.35f, 0.85f, 0.72f) : new Color(0.35f, 0.67f, 0.8f);
+            }
+            _cooldownFill.rectTransform.anchorMax = new Vector2(
+                1f - Mathf.Clamp01(_cooldownRemaining / CooldownSeconds), 1f);
+        }
+
+        /// <summary>右端に網の状態、残り秒数、回復ゲージを作成する</summary>
+        private void CreateCooldownUi()
+        {
+            _cooldownUi = new GameObject("Fish scoop cooldown", typeof(RectTransform));
+            var canvas = _cooldownUi.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 20;
+            var scaler = _cooldownUi.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            var panel = CreateUiRect("Panel", _cooldownUi.transform);
+            panel.anchorMin = panel.anchorMax = new Vector2(1f, 0.5f);
+            panel.pivot = new Vector2(1f, 0.5f);
+            panel.anchoredPosition = new Vector2(-16f, 0f);
+            panel.sizeDelta = new Vector2(180f, 94f);
+            var background = panel.gameObject.AddComponent<Image>();
+            background.color = new Color(0.08f, 0.15f, 0.19f, 0.86f);
+            background.raycastTarget = false;
+
+            var title = CreateUiRect("Title", panel);
+            title.anchorMin = new Vector2(0f, 0.57f);
+            title.anchorMax = new Vector2(1f, 1f);
+            title.offsetMin = title.offsetMax = Vector2.zero;
+            SetCooldownTextStyle(title.gameObject.AddComponent<TextMeshProUGUI>(), "魚すくい網", 21);
+
+            var status = CreateUiRect("Status", panel);
+            status.anchorMin = new Vector2(0f, 0.24f);
+            status.anchorMax = new Vector2(1f, 0.60f);
+            status.offsetMin = status.offsetMax = Vector2.zero;
+            _cooldownText = status.gameObject.AddComponent<TextMeshProUGUI>();
+            SetCooldownTextStyle(_cooldownText, "", 19);
+
+            var track = CreateUiRect("Track", panel);
+            track.anchorMin = new Vector2(0f, 0f);
+            track.anchorMax = new Vector2(1f, 0.18f);
+            track.offsetMin = new Vector2(12f, 7f);
+            track.offsetMax = new Vector2(-12f, 0f);
+            var trackImage = track.gameObject.AddComponent<Image>();
+            trackImage.color = new Color(0.22f, 0.30f, 0.34f);
+            trackImage.raycastTarget = false;
+            var fill = CreateUiRect("Fill", track);
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = Vector2.one;
+            fill.offsetMin = fill.offsetMax = Vector2.zero;
+            _cooldownFill = fill.gameObject.AddComponent<Image>();
+            _cooldownFill.raycastTarget = false;
+        }
+
+        /// <summary>指定した親に表示用の矩形を作って返す</summary>
+        private static RectTransform CreateUiRect(string name, Transform parent)
+        {
+            var obj = new GameObject(name, typeof(RectTransform));
+            obj.transform.SetParent(parent, false);
+            return (RectTransform)obj.transform;
+        }
+
+        /// <summary>網の状態表示に既存フォントと文字の配置を適用する</summary>
+        private void SetCooldownTextStyle(TextMeshProUGUI text, string content, float size)
+        {
+            if (_assets.Font != null) text.font = _assets.Font;
+            text.text = content;
+            text.fontSize = size;
+            text.alignment = TextAlignmentOptions.Center;
+            text.color = Color.white;
+            text.raycastTarget = false;
+        }
+
         /// <summary>離脱時に入力、予約、モデルと表示を解放する</summary>
         public void Dispose()
         {
@@ -200,6 +290,7 @@ namespace _Project.Scripts.Fishing
             _input?.Dispose();
             _operation?.Cancel();
             if (_ui != null) UnityEngine.Object.Destroy(_ui);
+            if (_cooldownUi != null) UnityEngine.Object.Destroy(_cooldownUi);
         }
     }
 }

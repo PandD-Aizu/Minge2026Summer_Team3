@@ -7,9 +7,16 @@ namespace FishScoopLogic
         public static bool CanStart(bool purchased, bool grounded, bool inputAllowed, bool fishing, bool scooping, bool menuOpen)
             => purchased && grounded && inputAllowed && !fishing && !scooping && !menuOpen;
 
-        /// <summary>水平距離と高低差がそれぞれの上限以内か返す</summary>
-        public static bool InReach(float horizontal, float vertical, float reach, float height)
-            => horizontal >= 0f && vertical >= 0f && horizontal <= reach && vertical <= height;
+        /// <summary>竿で接近可能な通常魚が現在の候補より近いか返す</summary>
+        /// <param name="canInteract">魚影の接近と予約の判定</param>
+        /// <param name="allowed">現在の魚を獲得できるか</param>
+        /// <param name="abnormal">異形魚か</param>
+        /// <param name="distanceSquared">水平距離の二乗</param>
+        /// <param name="bestSquared">現在の最短水平距離の二乗</param>
+        /// <returns>候補を更新できる場合true</returns>
+        /// <example>各スポットを調べる際に最短の魚影を選ぶ</example>
+        public static bool IsBetterTarget(bool canInteract, bool allowed, bool abnormal, float distanceSquared, float bestSquared)
+            => canInteract && allowed && !abnormal && distanceSquared >= 0f && distanceSquared < bestSquared;
     }
 
     /// <summary>一振りにつき一度だけ保存を試みる操作状態</summary>

@@ -31,6 +31,14 @@ namespace ItemMenus
         /// <example>ショップを開くたびに呼ぶ</example>
         public void SelectFirst()
         {
+            SelectItem(null);
+        }
+
+        /// <summary>表示中の商品枠を再収集し、指定枠があれば選択を維持する</summary>
+        /// <param name="preferred">優先する商品枠、無効なら先頭を選ぶ</param>
+        /// <example>売却後に次の商品枠へ移るときに呼ぶ</example>
+        public void SelectItem(RectTransform preferred)
+        {
             ClearSelection();
             _items.Clear();
             if (_scrollRect == null || _scrollRect.content == null) return;
@@ -45,7 +53,11 @@ namespace ItemMenus
             }
 
             Canvas.ForceUpdateCanvases();
-            if (_items.Count > 0) Select(0);
+            if (_items.Count > 0)
+            {
+                int index = preferred != null ? _items.IndexOf(preferred) : -1;
+                Select(index >= 0 ? index : 0);
+            }
         }
 
         /// <summary>同じ行または列の隣接する商品枠へ移動する</summary>

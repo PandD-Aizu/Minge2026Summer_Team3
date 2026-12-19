@@ -2,6 +2,7 @@ using System;
 using _Project.Scripts.Data;
 using _Project.Scripts.Data.Fish;
 using _Project.Scripts.Data.Item;
+using _Project.Scripts.Data.Material;
 using InventoryData;
 
 namespace ExchangePoint
@@ -43,6 +44,22 @@ namespace ExchangePoint
 
             MoneyEarned?.Invoke((int)revenue);
             _rules?.RecordFishSold(fish.ItemId);
+            return true;
+        }
+
+        /// <summary>売却価格を持つ素材を集荷所で売る</summary>
+        /// <param name="item">カタログに登録された素材</param><param name="quantity">売却個数</param>
+        /// <param name="error">失敗理由</param><returns>保存できた場合true</returns>
+        /// <example>空き缶を売るときに呼ぶ</example>
+        public bool TrySell(MaterialDefinition item, int quantity, out string error)
+        {
+            error = "売却対象または数量が不正";
+            if (item == null || _catalog.FindById(item.ItemId) != item || quantity <= 0 || item.SellPrice <= 0)
+                return false;
+
+            long revenue = (long)item.SellPrice * quantity;
+            if (!_inventory.TryChange(item.ItemId, -(long)quantity, 0, 0, revenue, out error)) return false;
+            MoneyEarned?.Invoke((int)revenue);
             return true;
         }
 

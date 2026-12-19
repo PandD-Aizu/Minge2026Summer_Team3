@@ -68,7 +68,7 @@ namespace LifetimeScopes
             builder.Register<MiniGameRegistry>(Lifetime.Singleton);
             builder.Register<MiniGameSelector>(Lifetime.Singleton);
             builder.Register<FishingBiteController>(Lifetime.Singleton);
-            builder.Register<SeabirdFlight>(Lifetime.Scoped);
+            builder.RegisterEntryPoint<SeabirdFlight>().AsSelf();
             builder.RegisterEntryPoint<FishScoopPresenter>();
             builder.Register<FishingFlowPresenter>(Lifetime.Singleton);
 
