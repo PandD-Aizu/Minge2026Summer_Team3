@@ -11,7 +11,9 @@ public sealed class DodgeCooldownService : IInitializable, ITickable, IDisposabl
     private readonly DodgeCooldown _state = new();
     private readonly ClockController _clock;
     private readonly GameSaveCoordinator _save;
+    private float _duration;
     public float Remaining => _state.Remaining;
+    public float RecoveryProgress => _duration > 0f ? Mathf.Clamp01(1f - Remaining / _duration) : 1f;
 
     /// <summary>時計と新規開始通知を受け取る</summary>
     /// <param name="clock">停止中の判定に使う時計</param>
@@ -37,10 +39,18 @@ public sealed class DodgeCooldownService : IInitializable, ITickable, IDisposabl
     /// <returns>開始できた場合true</returns>
     /// <example>Spaceの押下時に呼ぶ</example>
     public bool TryStart(bool purchased, bool grounded, bool allowed, bool dodging, DodgeStepParameters parameters)
-        => _state.TryStart(purchased, grounded, allowed, _clock.IsPaused, dodging, parameters);
+    {
+        if (!_state.TryStart(purchased, grounded, allowed, _clock.IsPaused, dodging, parameters)) return false;
+        _duration = parameters.Cooldown;
+        return true;
+    }
 
     /// <summary>新規ゲームで待機を解除する</summary>
-    private void Reset() => _state.Reset();
+    private void Reset()
+    {
+        _state.Reset();
+        _duration = 0f;
+    }
 
     /// <summary>新規ゲームの購読を解除する</summary>
     public void Dispose() => _save.SessionReset -= Reset;

@@ -3056,6 +3056,31 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合SHA-256: `385c234e7ae971b1b864df957a1ed7ae88f3788364507685c43ed9bf6cd4b8c2`
 
+#### 9-2bt. 回避のクールタイム表示
+
+【実装】魚すくい網の表示の下に靴とSpace回避の残り秒数を表示する　使用可能時は金色、待機中は灰色にする
+【検証】Unityコンパイル成功　実画面での配置確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/View/DodgeBootIcon.cs` | `1a325cecfd1acc3af0e734d70f2a3f11094daa42e998ed00c73cde4868a346bf` | 2026-12-19 JST | 回避の靴アイコンと待機時間表示 | 改修済 |
+| `Assets/_Project/Scripts/View/DodgeBootIcon.cs.meta` | `759aa70fbf987d3ea9d4e45d6618258f2a7c946a24cf0d2ef300e6798a2f22eb` | 2026-12-19 JST | 回避の靴アイコンと待機時間表示 | 改修済 |
+| `Assets/_Project/Scripts/View/GameTimeView.cs` | `c1e4ceeaa5aeb65fb490ca41b79b84cb29dfe1f9ff1fbc37845e6f2584dd5788` | 2026-12-19 JST | 回避の靴アイコンと待機時間表示 | 改修済 |
+
+対象集合SHA-256: `0893f102a7ec3e521e453ef170d41f69f26541e5f3689855a5231489f219744d`
+
+#### 9-2bu. 回避クールタイムのゲージ
+
+【実装】魚すくい網と同じ色と位置のバーで回避の回復進捗を表示する　開始時の強化設定の待機時間を使う
+【検証】Unityコンパイル成功、実画面は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Movement/DodgeCooldownService.cs` | `a59b00b2a86c2ac1d20e50ff0ae7b8d7e335163f13737a0b95dd5fa28ecaa14e` | 2026-12-19 JST | 回避の回復ゲージと開始時の待機時間 | 改修済 |
+| `Assets/_Project/Scripts/View/GameTimeView.cs` | `cfc0751d94066759f57e0dd37a84cb85108be4883dd26ecf103fb885eabfcd43` | 2026-12-19 JST | 回避の回復ゲージと開始時の待機時間 | 改修済 |
+
+対象集合SHA-256: `f8e690d4261c78515cbb04d69678dddc00641647eae94ee77cf8e4633633852b`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
