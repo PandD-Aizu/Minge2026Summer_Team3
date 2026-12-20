@@ -27794,8 +27794,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fishing.FishingTargetProvider
   _fishCandidates: []
   _specialFish: {fileID: 11400000, guid: fd747f586b61c474993a710ad6929ac2, type: 2}
-  _specialFirstGame: {fileID: 11400000, guid: c13a5a30f96e5ed48a8865bc7305b3b3, type: 2}
-  _specialSecondGame: {fileID: 11400000, guid: 9f6794b6512b43139ac20873eaf343d6, type: 2}
+  _specialGames:
+  - {fileID: 11400000, guid: 042d6b8879c971b4298a9f27de569cee, type: 2}
+  - {fileID: 11400000, guid: 73cb50fc82b34c34e878a18ad9654a8d, type: 2}
+  - {fileID: 11400000, guid: 9f6794b6512b43139ac20873eaf343d6, type: 2}
+  - {fileID: 11400000, guid: f3d237331fd74304afc438da51f69229, type: 2}
 --- !u!114 &267114986
 MonoBehaviour:
   m_ObjectHideFlags: 0

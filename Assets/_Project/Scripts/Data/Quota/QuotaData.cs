@@ -18,11 +18,15 @@ public class QuotaData : ScriptableObject
     [Tooltip("CatchSpecialFishの対象となる魚　未設定の場合は釣果を加算しない")]
     [SerializeField] private FishDefinition _fishDefinition;
     [SerializeField] private string _quotaExplain;
+    [SerializeField] private Dialogue.DialogueData _firstDayRadio;
+    [SerializeField] private Dialogue.DialogueData _endingDialogue;
 
 
     public QuotaType Type => _type;
     public int QuotaAmount => _quotaAmount;
     public string QuotaExplain => _quotaExplain;
     public FishDefinition FishDefinition => _fishDefinition;
+    public Dialogue.DialogueData FirstDayRadio => _firstDayRadio;
+    public Dialogue.DialogueData EndingDialogue => _endingDialogue;
 
 }

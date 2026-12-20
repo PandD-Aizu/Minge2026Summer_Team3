@@ -15,4 +15,6 @@ MonoBehaviour:
   _type: 3
   _quotaAmount: 1
   _fishDefinition: {fileID: 11400000, guid: fd747f586b61c474993a710ad6929ac2, type: 2}
-  _quotaExplain: "\u5927\u578B\u30A2\u30AB\u30A8\u30A4\u30921\u5339\u91E3\u308B"
+  _quotaExplain: 赤ゑいを1匹釣る
+  _firstDayRadio: {fileID: 11400000, guid: 2d7b467b5d484f519995a1cf37ce2fc6, type: 2}
+  _endingDialogue: {fileID: 11400000, guid: 6bf5cab986f5437893ad638cf76b9aaa, type: 2}

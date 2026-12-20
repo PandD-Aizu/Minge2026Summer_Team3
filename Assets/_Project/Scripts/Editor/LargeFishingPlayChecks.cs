@@ -88,10 +88,18 @@ public static class LargeFishingPlayChecks
             var provider = spot.TargetProvider;
             var fish = provider.GetFishForCatch();
             Check(fish != null && fish.ItemId == 1026 && _quota.IsActiveSpecialQuota(fish), "専用魚");
+            Check(fish.ItemImage != null && fish.ItemImage.name == "aka_ei_2", "赤ゑいの引き上げ画像");
+            Check(_quota.CurrentQuota.Value.FirstDayRadio != null && _quota.CurrentQuota.Value.EndingDialogue != null,
+                "最終週の会話");
             Check(!spot.CanReserveForScoop && !spot.CanReserveForShadow, "補助釣りの除外");
             var scope = UnityEngine.Object.FindFirstObjectByType<FishingSceneLifetimeScope>().Container;
             var games = scope.Resolve<MiniGameFlowPresenter>();
-            Check(games.CanPlay(provider.SpecialFirstGame) && games.CanPlay(provider.SpecialSecondGame), "固定ゲーム");
+            Check(provider.SpecialGames.Count == 4 && provider.SpecialGames.All(games.CanPlay)
+                && provider.SpecialGames.Select(x => x.GameType).SequenceEqual(new[]
+                {
+                    _Project.Scripts.Data.Enum.MiniGameType.Rotation, _Project.Scripts.Data.Enum.MiniGameType.Gauge,
+                    _Project.Scripts.Data.Enum.MiniGameType.TidalRoute, _Project.Scripts.Data.Enum.MiniGameType.Ripple
+                }), "固定ゲームの順序");
             Check(!_save.TrySaveFinalCatch(fish), "未購入を拒否");
             var gear = _exchange.Catalog.FindById(UpgradeService.LargeFishingGearItemId);
             Check(gear != null && gear.PurchasePrice == 100000 && _exchange.TryBuy(gear, 1, out _), "購入");

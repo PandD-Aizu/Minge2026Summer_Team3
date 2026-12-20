@@ -34,7 +34,15 @@ namespace MiniGame
         public bool CanPlay(MiniGameSettings settings) => settings is RouteMiniGameSettings route && route.IsPlayable();
 
         /// <inheritdoc />
-        public async UniTask<MiniGameResult> PlayAsync(MiniGameSettings settings, FishDefinition fish, CancellationToken cancellation)
+        public UniTask<MiniGameResult> PlayAsync(MiniGameSettings settings, FishDefinition fish, CancellationToken cancellation)
+            => PlayWithDifficultyAsync(settings, fish, fish.Difficulty, cancellation);
+
+        /// <summary>指定難易度で潮路を開始する</summary>
+        /// <param name="settings">海図設定</param><param name="fish">対象魚</param>
+        /// <param name="difficulty">逃走数と時間の難易度</param><param name="cancellation">中断トークン</param>
+        /// <returns>一戦の成績</returns><example>専用戦ではHardを渡す</example>
+        public async UniTask<MiniGameResult> PlayWithDifficultyAsync(MiniGameSettings settings, FishDefinition fish,
+            _Project.Scripts.MiniGame.Difficulty difficulty, CancellationToken cancellation)
         {
             cancellation.ThrowIfCancellationRequested();
             if (!CanPlay(settings)) throw new ArgumentException("海図の設定を確認する", nameof(settings));
@@ -43,7 +51,7 @@ namespace MiniGame
             try
             {
                 var view = screen.AddComponent<RouteMiniGameView>();
-                var round = new RouteRound(chart, fish.Difficulty, _upgrades.FishingGainMultiplier);
+                var round = new RouteRound(chart, difficulty, _upgrades.FishingGainMultiplier);
                 view.Open(chart, fish, round, _progress?.CurrentTimeOfDay ?? TimeOfDay.Night);
                 int openFrame = Time.frameCount;
 

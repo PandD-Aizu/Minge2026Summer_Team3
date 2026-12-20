@@ -83,6 +83,8 @@ namespace Dialogue
         private bool _legacyCompleted;
         private TutorialGuideController _tutorialGuideController;
         private DayStartController _dayStart;
+        private Quota.QuotaPresenter _quota;
+        private _Project.Scripts.Core.GameProgress _progress;
 
         /// <summary>チュートリアル段階に対応するラジオ会話を一度だけ追加する</summary>
         /// <param name="requiredStep">会話の再生条件にする段階</param>
@@ -144,6 +146,8 @@ namespace Dialogue
             // 操作案内を配置しない通常シーンでは未登録を許容する
             resolver.TryResolve(out _tutorialGuideController);
             resolver.TryResolve(out _dayStart);
+            resolver.TryResolve(out _quota);
+            resolver.TryResolve(out _progress);
 
             _subscription?.Dispose();
 
@@ -168,6 +172,14 @@ namespace Dialogue
             _playCancellation = cancellation;
             try
             {
+                // 4週目初日の朝は専用の案内を先に再生する
+                var finalIntro = _quota?.CurrentQuota.Value?.FirstDayRadio;
+                if (_startsMorningClock && _dayStart?.NeedsMorningRadio == true
+                    && _progress != null && _progress.CurrentDay.CurrentValue == 22 && finalIntro != null)
+                {
+                    await PlayDialogueAsync(finalIntro, cancellation.Token);
+                    return;
+                }
                 if (await TryPlayEventDialogue(cancellation.Token)) return;
 
                 // セーブ済みの会話履歴にかかわらず、毎朝の確認は繰り返せる

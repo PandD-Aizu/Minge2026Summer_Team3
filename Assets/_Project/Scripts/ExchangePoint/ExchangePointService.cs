@@ -124,9 +124,10 @@ namespace ExchangePoint
         public bool TryBuy(ItemDefinition item, int quantity, out string error)
         {
             error = "購入対象または数量が不正";
-            if (GrassShopActive && (item == null || item.ItemId != WeeklyRuleService.GrassItemId))
+            if (GrassShopActive && (item == null || item.ItemId != WeeklyRuleService.GrassItemId
+                && item.ItemId != Upgrades.UpgradeService.LargeFishingGearItemId))
             {
-                error = "今日は草だけを購入できる";
+                error = "今日は草と大物用釣り具を購入できる";
                 return false;
             }
 

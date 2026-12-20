@@ -46,5 +46,22 @@ namespace MiniGame
             if (!_registry.TryGet(settings, out var controller)) throw new System.InvalidOperationException("専用ゲームの設定が無効");
             return controller.PlayAsync(settings, fish, cancellation);
         }
+
+        /// <summary>専用戦の潮路と波紋にHardを適用して一戦を実行する</summary>
+        /// <param name="settings">専用戦の設定</param><param name="fish">対象魚</param>
+        /// <param name="hard">潮路と波紋をHardにする場合true</param><param name="cancellation">中断トークン</param>
+        /// <returns>一戦の成績</returns><example>最終ノルマの第3戦でhardをtrueにする</example>
+        public UniTask<MiniGameResult> PlaySpecialAsync(MiniGameSettings settings, FishDefinition fish,
+            bool hard, CancellationToken cancellation)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (!_registry.TryGet(settings, out var controller))
+                throw new System.InvalidOperationException("専用ゲームの設定が無効");
+            if (hard && controller is RouteMiniGameController route)
+                return route.PlayWithDifficultyAsync(settings, fish, _Project.Scripts.MiniGame.Difficulty.Hard, cancellation);
+            if (hard && controller is RippleMiniGameController ripple)
+                return ripple.PlayWithDifficultyAsync(settings, fish, _Project.Scripts.MiniGame.Difficulty.Hard, cancellation);
+            return controller.PlayAsync(settings, fish, cancellation);
+        }
     }
 }

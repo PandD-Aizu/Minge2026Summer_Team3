@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SO_Gear_4005_LargeFishingGear
   m_EditorClassIdentifier: Assembly-CSharp::_Project.Scripts.Data.Gear.GearDefinition
   itemId: 4005
-  itemName: 大物用釣り具
-  description: 大型アカエイを釣るための専用釣り具
+  itemName: 赤ゑいの専用竿
+  description: 赤ゑいを釣るための専用竿
   _purchasePrice: 100000
   _gearImage: {fileID: 0}

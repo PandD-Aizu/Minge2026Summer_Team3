@@ -209,6 +209,7 @@ namespace ExchangePoint
                 {
                     bool purchaseVisible = _service.GrassShopActive
                         ? offer.Item.ItemId == WeeklyRuleService.GrassItemId
+                            || offer.Item.ItemId == UpgradeService.LargeFishingGearItemId
                         : offer.Item.ItemId != WeeklyRuleService.GrassItemId;
                     pair.Key.gameObject.SetActive(purchaseVisible);
                     if (!purchaseVisible) continue;

@@ -1,0 +1,156 @@
+{
+    "hasEconomy": true,
+    "balance": 150000,
+    "autoNets": {
+        "level": 0,
+        "nets": []
+    },
+    "ownedItems": [],
+    "upgradeLevels": [],
+    "audioSettings": {
+        "masterVolume": 0.0,
+        "bgmVolume": 0.0,
+        "seVolume": 0.0,
+        "environmentVolume": 0.0
+    },
+    "useDefaultAudioSettings": true,
+    "shownDialogueIds": [],
+    "hasGameplay": true,
+    "hasWeekStart": true,
+    "gameplay": {
+        "specialQuotaVersion": 1,
+        "gameCleared": false,
+        "seabirdNextSeconds": 0.0,
+        "hasSeabirdCooldown": true,
+        "seabirdCooldownRemaining": 30.0,
+        "hasFishLamp": false,
+        "fishLamp": {
+            "spotId": "",
+            "position": [],
+            "yaw": 0.0,
+            "waterPosition": [],
+            "candidateIds": [],
+            "fishIds": [],
+            "nextSeconds": 0.0
+        },
+        "fishLamps": [],
+        "weeklyRules": {
+            "week": 4,
+            "candidates": [
+                "a347ec14e502bf040ad9cc4f9148be81",
+                "7656e87a69ed0c74a9a8590101caea47",
+                "bba5ec2166f6e6d41985b59da5cc8299"
+            ],
+            "selectedId": "",
+            "fishCount": 0,
+            "misses": 0,
+            "violated": false,
+            "effects": []
+        },
+        "progress": {
+            "gameSeconds": 1839600.0,
+            "hasMainStartDay": true,
+            "mainStartDay": 0,
+            "storyFlags": [
+                0,
+                2,
+                5
+            ],
+            "lastCaughtFishId": -1,
+            "discoveredFishIds": [],
+            "captureReturnPending": false
+        },
+        "tutorial": {
+            "step": 11,
+            "firstCollectionAccessed": false,
+            "nightFishingQuotaProgress": 0,
+            "nightFishingQuotaTarget": 0
+        },
+        "economy": {
+            "balance": 150000,
+            "hasAutoNets": true,
+            "autoNets": {
+                "level": 0,
+                "nets": []
+            },
+            "ownedItems": [],
+            "upgradeLevels": []
+        },
+        "confirmedMorning": 21,
+        "hasQuota": true,
+        "quotaWeek": 4,
+        "quotaProgress": 0,
+        "quotaDeadlineSeconds": 2444400.0,
+        "torchRemaining": 0.0,
+        "cloakUntil": 0.0,
+        "ajiBaitUntil": 0.0
+    },
+    "weekStart": {
+        "specialQuotaVersion": 1,
+        "gameCleared": false,
+        "seabirdNextSeconds": 0.0,
+        "hasSeabirdCooldown": true,
+        "seabirdCooldownRemaining": 30.0,
+        "hasFishLamp": false,
+        "fishLamp": {
+            "spotId": "",
+            "position": [],
+            "yaw": 0.0,
+            "waterPosition": [],
+            "candidateIds": [],
+            "fishIds": [],
+            "nextSeconds": 0.0
+        },
+        "fishLamps": [],
+        "weeklyRules": {
+            "week": 4,
+            "candidates": [
+                "a347ec14e502bf040ad9cc4f9148be81",
+                "7656e87a69ed0c74a9a8590101caea47",
+                "bba5ec2166f6e6d41985b59da5cc8299"
+            ],
+            "selectedId": "",
+            "fishCount": 0,
+            "misses": 0,
+            "violated": false,
+            "effects": []
+        },
+        "progress": {
+            "gameSeconds": 1839600.0,
+            "hasMainStartDay": true,
+            "mainStartDay": 0,
+            "storyFlags": [
+                0,
+                2,
+                5
+            ],
+            "lastCaughtFishId": -1,
+            "discoveredFishIds": [],
+            "captureReturnPending": false
+        },
+        "tutorial": {
+            "step": 11,
+            "firstCollectionAccessed": false,
+            "nightFishingQuotaProgress": 0,
+            "nightFishingQuotaTarget": 0
+        },
+        "economy": {
+            "balance": 150000,
+            "hasAutoNets": true,
+            "autoNets": {
+                "level": 0,
+                "nets": []
+            },
+            "ownedItems": [],
+            "upgradeLevels": []
+        },
+        "confirmedMorning": 21,
+        "hasQuota": true,
+        "quotaWeek": 4,
+        "quotaProgress": 0,
+        "quotaDeadlineSeconds": 2444400.0,
+        "torchRemaining": 0.0,
+        "cloakUntil": 0.0,
+        "ajiBaitUntil": 0.0
+    }
+}

@@ -96,7 +96,7 @@ namespace Quota
             _dialoguePresenter.Initialize();
             _dialogue.CurrentLine.Subscribe(line =>
             {
-                if (line != null) _dialogueView.SetName("ラジオ");
+                if (line != null && !_pendingResult.IsFinalWeek) _dialogueView.SetName("ラジオ");
                 _glitchActive = line != null && !_pendingResult.Succeeded
                     && ReferenceEquals(line, _failureDialogue.GetLine(_failureDialogue.Count - 1));
             }).AddTo(this);
@@ -152,7 +152,8 @@ namespace Quota
                 if (_pendingResult.Succeeded && _pendingResult.IsFinalWeek)
                 {
                     PlayEndingWhistle();
-                    ShowSuccess(true);
+                    _dialogueCancellation = new CancellationTokenSource();
+                    PlayEndingDialogueAsync(_dialogueCancellation.Token).Forget();
                     return;
                 }
                 _dialogueCancellation = new CancellationTokenSource();
@@ -184,6 +185,21 @@ namespace Quota
             source.playOnAwake = false;
             source.spatialBlend = 0f;
             source.PlayOneShot(_endingWhistleFallback, _volume.GetMasterVolume() * _volume.GetSeVolume());
+        }
+
+        /// <summary>汽笛のあとに主人公の台詞を再生してクリア画面へ進む</summary>
+        /// <param name="cancellation">結果画面の中断トークン</param>
+        /// <returns>会話とクリア表示の完了までの待機</returns><example>最終週の暗転後に呼ぶ</example>
+        private async UniTask PlayEndingDialogueAsync(CancellationToken cancellation)
+        {
+            try
+            {
+                await UniTask.Delay(1500, ignoreTimeScale: true, cancellationToken: cancellation);
+                var data = _quota.CurrentQuota.Value?.EndingDialogue;
+                if (data != null) await _dialogue.PlayAsync(data, cancellation);
+                if (!cancellation.IsCancellationRequested && _open) ShowSuccess(true);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         }
 
         /// <summary>暗転後にラジオの確認と判定台詞を読み、達成画面かGAME OVERへ進む</summary>

@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69f1088660344b09a282e35d86447062, type: 3}
+  m_Name: SO_FinalWeekRadio
+  m_EditorClassIdentifier: Assembly-CSharp::Dialogue.DialogueData
+  _lines:
+  - _speaker: 1
+    _text: '最後のノルマは赤ゑいを1匹釣ることです。無人集荷所で専用竿を購入し、釣り場の専用地点へ向かってください。'
+  _playOncePerSave: 0
+  _saveId: 2d7b467b5d484f519995a1cf37ce2fc6

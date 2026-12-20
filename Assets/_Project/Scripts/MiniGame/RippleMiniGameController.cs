@@ -28,7 +28,15 @@ namespace MiniGame
         public bool CanPlay(MiniGameSettings settings) => settings is RippleMiniGameSettings ripple && ripple.IsPlayable;
 
         /// <inheritdoc />
-        public async UniTask<MiniGameResult> PlayAsync(MiniGameSettings settings, FishDefinition fish, CancellationToken cancellation)
+        public UniTask<MiniGameResult> PlayAsync(MiniGameSettings settings, FishDefinition fish, CancellationToken cancellation)
+            => PlayWithDifficultyAsync(settings, fish, fish.Difficulty, cancellation);
+
+        /// <summary>指定難易度で波紋合わせを開始する</summary>
+        /// <param name="settings">波紋設定</param><param name="fish">対象魚</param>
+        /// <param name="difficulty">円の個数の難易度</param><param name="cancellation">中断トークン</param>
+        /// <returns>一戦の成績</returns><example>専用戦ではHardを渡す</example>
+        public async UniTask<MiniGameResult> PlayWithDifficultyAsync(MiniGameSettings settings, FishDefinition fish,
+            _Project.Scripts.MiniGame.Difficulty difficulty, CancellationToken cancellation)
         {
             cancellation.ThrowIfCancellationRequested();
             if (!CanPlay(settings)) throw new ArgumentException("波紋の半径、時間、書体を確認する", nameof(settings));
@@ -36,7 +44,7 @@ namespace MiniGame
             var root = new GameObject("波紋合わせ", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             try
             {
-                var round = new RippleRound(ripple, fish.Difficulty, _upgrades?.FishingGainMultiplier ?? 1);
+                var round = new RippleRound(ripple, difficulty, _upgrades?.FishingGainMultiplier ?? 1);
                 var view = RippleMiniGameView.Open(root, ripple, round);
                 var gate = new MiniGameInputGate();
                 var stop = _input.MiniGame.Stop;

@@ -17,8 +17,7 @@ namespace Fishing
         [SerializeField] private FishDefinition[] _fishCandidates;
         [Header("最終ノルマ専用 任意")]
         [SerializeField] private FishDefinition _specialFish;
-        [SerializeField] private MiniGameSettings _specialFirstGame;
-        [SerializeField] private MiniGameSettings _specialSecondGame;
+        [SerializeField] private MiniGameSettings[] _specialGames = new MiniGameSettings[4];
         private QuotaPresenter _quota;
 
         private FishDefinition _fishDefinition;
@@ -34,8 +33,7 @@ namespace Fishing
         public IReadOnlyList<FishDefinition> FishCandidates => _fishCandidates;
         public bool IsSpecialSpot => _specialFish != null;
         public bool IsSpecialAvailable => IsSpecialSpot && _quota != null && _quota.IsActiveSpecialQuota(_specialFish);
-        public MiniGameSettings SpecialFirstGame => _specialFirstGame;
-        public MiniGameSettings SpecialSecondGame => _specialSecondGame;
+        public IReadOnlyList<MiniGameSettings> SpecialGames => _specialGames;
 
         /// <summary>出現中の魚が現在の時間帯と掟で獲得可能か返す</summary>
         public bool IsCurrentFishAllowed()

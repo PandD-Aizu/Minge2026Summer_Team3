@@ -83,10 +83,12 @@ public static class LargeFishingSetup
             var provider = new SerializedObject(spot.GetComponent<FishingTargetProvider>());
             provider.FindProperty("_fishCandidates").arraySize = 0;
             provider.FindProperty("_specialFish").objectReferenceValue = fish;
-            provider.FindProperty("_specialFirstGame").objectReferenceValue =
-                AssetDatabase.LoadAssetAtPath<MiniGameSettings>("Assets/_Project/SO/MiniGame/Gauge/SO_Gauge_Fish_1005.asset");
-            provider.FindProperty("_specialSecondGame").objectReferenceValue =
-                AssetDatabase.LoadAssetAtPath<MiniGameSettings>("Assets/_Project/SO/MiniGame/SO_TidalRoute.asset");
+            var games = provider.FindProperty("_specialGames");
+            string[] paths = { "Rotation/SO_Rotation_Normal", "Gauge/SO_Gauge_Normal", "SO_TidalRoute", "SO_Ripple" };
+            games.arraySize = paths.Length;
+            for (int i = 0; i < paths.Length; i++)
+                games.GetArrayElementAtIndex(i).objectReferenceValue =
+                    AssetDatabase.LoadAssetAtPath<MiniGameSettings>($"Assets/_Project/SO/MiniGame/{paths[i]}.asset");
             provider.ApplyModifiedPropertiesWithoutUndo();
             var spotData = new SerializedObject(spot);
             spotData.FindProperty("_firstCatchSpot").boolValue = false;

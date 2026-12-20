@@ -86,11 +86,21 @@ namespace _Project.Scripts.Fishing
                     ShowGearNotice();
                     return;
                 }
-                if (!_games.CanPlay(spot.TargetProvider.SpecialFirstGame) || !_games.CanPlay(spot.TargetProvider.SpecialSecondGame))
+                var sequence = spot.TargetProvider.SpecialGames;
+                if (sequence == null || sequence.Count != 4)
                 {
                     Debug.LogError("大型アカエイの専用ゲーム設定が無効");
                     return;
                 }
+                var types = new[] { _Project.Scripts.Data.Enum.MiniGameType.Rotation,
+                    _Project.Scripts.Data.Enum.MiniGameType.Gauge, _Project.Scripts.Data.Enum.MiniGameType.TidalRoute,
+                    _Project.Scripts.Data.Enum.MiniGameType.Ripple };
+                for (int i = 0; i < sequence.Count; i++)
+                    if (!_games.CanPlay(sequence[i]) || sequence[i].GameType != types[i])
+                    {
+                        Debug.LogError("大型アカエイの専用ゲーム設定が無効");
+                        return;
+                    }
             }
             var reservation = spot.TryReserve();
             if (reservation == null) return;
@@ -162,10 +172,13 @@ namespace _Project.Scripts.Fishing
                     State = FishingState.Playing;
                     if (special)
                     {
-                        result = await _games.PlayConfiguredAsync(specialTargets.SpecialFirstGame, fish, token);
-                        token.ThrowIfCancellationRequested();
-                        if (result == MiniGameResult.Good || result == MiniGameResult.Great)
-                            result = await _games.PlayConfiguredAsync(specialTargets.SpecialSecondGame, fish, token);
+                        var sequence = specialTargets.SpecialGames;
+                        for (int i = 0; i < sequence.Count; i++)
+                        {
+                            result = await _games.PlaySpecialAsync(sequence[i], fish, i >= 2, token);
+                            token.ThrowIfCancellationRequested();
+                            if (result != MiniGameResult.Good && result != MiniGameResult.Great) break;
+                        }
                     }
                     else result = await _games.PlayAsync(fish, token);
                 }
