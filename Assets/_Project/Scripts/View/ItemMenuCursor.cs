@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ItemMenus
 {
-    /// <summary>商品一覧内の枠を選び、赤い強調表示とスクロールを管理する</summary>
+    /// <summary>商品一覧とタブの選択枠、スクロールを管理する</summary>
     public sealed class ItemMenuCursor
     {
         private readonly UnityEngine.UI.ScrollRect _scrollRect;
@@ -127,12 +127,13 @@ namespace ItemMenus
             _selectedIndex = -1;
         }
 
-        /// <summary>指定した商品枠を赤くし、表示領域内へスクロールする</summary>
+        /// <summary>指定した商品枠を黒枠で囲み、表示領域内へスクロールする</summary>
         /// <param name="index">商品枠の番号</param>
         /// <example>先頭選択と方向キーによる移動から呼ぶ</example>
         private void Select(int index)
         {
-            Highlight(_items[index]);
+            ClearSelection();
+            ShowSelectionFrame(_items[index], Color.black);
             _selectedIndex = index;
 
             // 選択枠が隠れる分だけスクロールし、慣性移動を止める
@@ -151,7 +152,7 @@ namespace ItemMenus
             _scrollRect.content.position += viewport.TransformVector(offset);
         }
 
-        /// <summary>商品枠またはタブを赤い枠で強調する</summary>
+        /// <summary>タブを画面の配色に合わせて強調する</summary>
         /// <param name="target">強調するUIのRectTransform</param>
         /// <example>タブへ移動したときはボタンのRectTransformを渡す</example>
         public void Highlight(RectTransform target)
@@ -165,7 +166,7 @@ namespace ItemMenus
                 _selectedGraphic.color = _monochrome ? _originalColor : Color.red;
             }
 
-            ShowSelectionFrame(target);
+            ShowSelectionFrame(target, _monochrome ? Color.black : Color.red);
         }
 
         /// <summary>生成した枠線を破棄する</summary>
@@ -176,10 +177,11 @@ namespace ItemMenus
             if (_selectionFrame != null) Object.Destroy(_selectionFrame.gameObject);
         }
 
-        /// <summary>選択した商品枠の内側に赤い枠線を重ねる</summary>
+        /// <summary>選択した枠の内側に指定色の枠線を重ねる</summary>
         /// <param name="item">選択中の商品枠</param>
+        /// <param name="color">四辺の表示色</param>
         /// <example>商品画像やラベルより手前に4辺を表示する</example>
-        private void ShowSelectionFrame(RectTransform item)
+        private void ShowSelectionFrame(RectTransform item, Color color)
         {
             if (_selectionFrame == null)
             {
@@ -195,11 +197,13 @@ namespace ItemMenus
             _selectionFrame.anchorMax = Vector2.one;
             _selectionFrame.offsetMin = Vector2.zero;
             _selectionFrame.offsetMax = Vector2.zero;
+            foreach (Transform edge in _selectionFrame)
+                edge.GetComponent<UnityEngine.UI.Image>().color = color;
             _selectionFrame.SetAsLastSibling();
             _selectionFrame.gameObject.SetActive(true);
         }
 
-        /// <summary>入力を遮らない赤い枠線を1辺生成する</summary>
+        /// <summary>入力を遮らない枠線を1辺生成する</summary>
         /// <param name="name">辺の名前</param>
         /// <param name="anchorMin">アンカーの最小位置</param>
         /// <param name="anchorMax">アンカーの最大位置</param>
