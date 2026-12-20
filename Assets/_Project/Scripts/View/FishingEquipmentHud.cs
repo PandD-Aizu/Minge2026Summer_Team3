@@ -58,12 +58,12 @@ namespace _Project.Scripts.View
             _compass.anchorMin = _compass.anchorMax = new Vector2(1f, 0.5f);
             _compass.anchoredPosition = new Vector2(-100f, 164f);
             _compass.sizeDelta = new Vector2(164f, 164f);
-            _body = CreateCompassImage("CompassBody", _compass, "Compass/CompassBody");
+            _body = CreateCompassImage("CompassBody", _compass, "Compass/konpasu");
             _body.rectTransform.anchorMin = Vector2.zero;
             _body.rectTransform.anchorMax = Vector2.one;
             _body.rectTransform.offsetMin = _body.rectTransform.offsetMax = Vector2.zero;
             _bodySprite = _body.sprite;
-            _needle = CreateCompassImage("CompassNeedle", _compass, "Compass/CompassNeedle");
+            _needle = CreateCompassImage("CompassNeedle", _compass, "Compass/konpasu_hari");
             _needle.rectTransform.anchorMin = Vector2.zero;
             _needle.rectTransform.anchorMax = Vector2.one;
             _needle.rectTransform.offsetMin = _needle.rectTransform.offsetMax = Vector2.zero;

@@ -3104,6 +3104,34 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合SHA-256: `39f270b484832dcec2cdc845082713c403571c9eeac5318fb050e0db137b62ce`
 
+#### 9-2bx. コンパスHUDの画像差し替え
+
+【実装】konpasuとkonpasu_hariを本体と針に使用する
+【検証】Unityコンパイル成功、実画面は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Resources/Compass/konpasu.png` | `438acb5222e74a17102112fd28a8f5c66495778a2111b4d039de46ddc4cc06fe` | 2026-12-19 JST | コンパスHUDに指定画像を使用 | 改修済 |
+| `Assets/_Project/Resources/Compass/konpasu.png.meta` | `107d20e6c2e4f2d8a2a6e8fc733da5ceea90781e0485df926127b033a38315b5` | 2026-12-19 JST | コンパスHUDに指定画像を使用 | 改修済 |
+| `Assets/_Project/Resources/Compass/konpasu_hari.png` | `54d8fb56b9d4f34ac53de8ed8c6fbf4109032ede40bd5cdb5b455d181916efae` | 2026-12-19 JST | コンパスHUDに指定画像を使用 | 改修済 |
+| `Assets/_Project/Resources/Compass/konpasu_hari.png.meta` | `ad846acbc3a727cf94900887b2fe76c8c8770d589234a2cc75f9fda961836df2` | 2026-12-19 JST | コンパスHUDに指定画像を使用 | 改修済 |
+| `Assets/_Project/Scripts/View/FishingEquipmentHud.cs` | `429027780abdf8b1177ff16f3069eaf29daa3b3bb2d3b3e9b46dd3d923da54fe` | 2026-12-19 JST | コンパスHUDに指定画像を使用 | 改修済 |
+
+対象集合SHA-256: `d49ae7b4e53d2b153fd14cfaca3bed9c1ffbc3c64263a7fcb3ce8c16948db024`
+
+#### 9-2by. 無人集荷所の松明取扱終了
+
+【実装】松明の購入価格を0にして購入一覧から外し、交換・調合の登録から松明のレシピ参照を外した
+【検証】Unity Editorでアセットを再インポートし、松明の購入・売却価格が0、交換報酬がルアーと気配消しの2件であることを確認した　実画面は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/EconomyAssets.asset` | `bac03246e1e882c843c31a74a0c6e6b20dbbfb692885dcd9beffcbc8a6273ca2` | 2026-12-20 JST | 松明の交換レシピ参照を外した | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | `77839dc78d307ea873394197d4a4fd865b67acd7774d0073a90b0e42402ac66a` | 2026-12-20 JST | 購入・売却の価格条件と交換レシピの参照先を確認した | 分析済 |
+| `Assets/_Project/SO/Item/Material/SO_Material_4000_Taimatsu.asset` | `357f1d4cf0af57d04e0000a6b8a7963b70af0a63d0ece0500f2e5d0872d7dacf` | 2026-12-20 JST | 松明の購入価格を0へ変更した | 改修済 |
+
+対象集合SHA-256: `094ed8a2cacc11abc27829461b9a49f9e563051e0431597841def547068c3cda`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |

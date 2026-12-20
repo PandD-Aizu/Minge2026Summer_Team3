@@ -248,7 +248,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   _moveSpeed: 3
-  _daySpeedMultiplier: 2
+  _daySpeedMultiplier: 3
   _gravity: -9.81
 --- !u!95 &1352331171586835174
 Animator:

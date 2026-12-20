@@ -15,7 +15,6 @@ MonoBehaviour:
   _items: {fileID: 11400000, guid: 8bfa6e0811b02884dbf1d61962132414, type: 2}
   _recipes:
   - {fileID: 11400000, guid: de752a3b1e2642d8b9e9f70558d286d3, type: 2}
-  - {fileID: 11400000, guid: f5868b7060b3427b8e2b0c84e935e433, type: 2}
   - {fileID: 11400000, guid: acfb5ec5cca401743aaac60459d9e149, type: 2}
   _upgrades:
   - {fileID: 11400000, guid: ae39f28130c947d48ae0c3f52fcc0b6b, type: 2}
@@ -35,4 +34,5 @@ MonoBehaviour:
   _fishLampPrefab: {fileID: 447907252303423493, guid: 0c82a91f10f630c4588ef089718a0aef, type: 3}
   _seabirdPrefab: {fileID: 2390118215531682329, guid: f868a0fe35cd3334fb4522c1fdfcd1e9, type: 3}
   _fishScoopModel: {fileID: 6101745116359691557, guid: 8fc7632ee17e55f4bb8add0f9d2f7540, type: 3}
+  _fishScoopIcon: {fileID: 21300000, guid: 6cc4317852484302a56710c5ebbcc3b2, type: 3}
   _autoNetSettings: {fileID: 11400000, guid: 1f9382bb6f10f39498426c93e62819b7, type: 2}

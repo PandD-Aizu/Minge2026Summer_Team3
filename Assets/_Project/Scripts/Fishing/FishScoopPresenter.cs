@@ -38,6 +38,7 @@ namespace _Project.Scripts.Fishing
         private GameObject _cooldownUi;
         private TextMeshProUGUI _cooldownText;
         private Image _cooldownFill;
+        private GameObject _coolingFill;
         private float _cooldownRemaining;
         private int _displayedCooldownSeconds = -1;
         private float _noticeUntil;
@@ -207,8 +208,8 @@ namespace _Project.Scripts.Fishing
             if (_displayedCooldownSeconds != seconds)
             {
                 _displayedCooldownSeconds = seconds;
-                _cooldownText.text = ready ? "使用可能 [K]" : $"残り {seconds}秒";
-                _cooldownFill.color = ready ? new Color(0.35f, 0.85f, 0.72f) : new Color(0.35f, 0.67f, 0.8f);
+                _cooldownText.text = ready ? "使用可能" : $"残り {seconds}秒";
+                _coolingFill.SetActive(!ready);
             }
             _cooldownFill.rectTransform.anchorMax = new Vector2(
                 1f - Mathf.Clamp01(_cooldownRemaining / CooldownSeconds), 1f);
@@ -226,63 +227,18 @@ namespace _Project.Scripts.Fishing
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
 
-            var panel = CreateUiRect("Panel", _cooldownUi.transform);
-            panel.anchorMin = panel.anchorMax = new Vector2(1f, 0.5f);
-            panel.pivot = new Vector2(1f, 0.5f);
-            panel.anchoredPosition = new Vector2(-16f, 0f);
-            panel.sizeDelta = new Vector2(180f, 94f);
-            var background = panel.gameObject.AddComponent<Image>();
-            background.color = new Color(0.08f, 0.15f, 0.19f, 0.86f);
-            background.raycastTarget = false;
-
-            var title = CreateUiRect("Title", panel);
-            title.anchorMin = new Vector2(0f, 0.57f);
-            title.anchorMax = new Vector2(1f, 1f);
-            title.offsetMin = title.offsetMax = Vector2.zero;
-            SetCooldownTextStyle(title.gameObject.AddComponent<TextMeshProUGUI>(), "魚すくい網", 21);
-
-            var status = CreateUiRect("Status", panel);
-            status.anchorMin = new Vector2(0f, 0.24f);
-            status.anchorMax = new Vector2(1f, 0.60f);
-            status.offsetMin = status.offsetMax = Vector2.zero;
-            _cooldownText = status.gameObject.AddComponent<TextMeshProUGUI>();
-            SetCooldownTextStyle(_cooldownText, "", 19);
-
-            var track = CreateUiRect("Track", panel);
-            track.anchorMin = new Vector2(0f, 0f);
-            track.anchorMax = new Vector2(1f, 0.18f);
-            track.offsetMin = new Vector2(12f, 7f);
-            track.offsetMax = new Vector2(-12f, 0f);
-            var trackImage = track.gameObject.AddComponent<Image>();
-            trackImage.color = new Color(0.22f, 0.30f, 0.34f);
-            trackImage.raycastTarget = false;
-            var fill = CreateUiRect("Fill", track);
-            fill.anchorMin = Vector2.zero;
-            fill.anchorMax = Vector2.one;
-            fill.offsetMin = fill.offsetMax = Vector2.zero;
-            _cooldownFill = fill.gameObject.AddComponent<Image>();
-            _cooldownFill.raycastTarget = false;
+            // Prefabの配置と背景を保持して状態表示を接続する
+            var prefab = Resources.Load<GameObject>("UI/FishScoopCooldown");
+            var panel = UnityEngine.Object.Instantiate(prefab, _cooldownUi.transform, false).transform;
+            var icon = panel.Find("Net").GetComponent<Image>();
+            if (icon.sprite == null) icon.sprite = _assets.FishScoopIcon;
+            _cooldownText = panel.Find("Status").GetComponent<TextMeshProUGUI>();
+            if (_assets.Font != null) _cooldownText.font = _assets.Font;
+            var keyText = panel.Find("Key").GetComponent<TextMeshProUGUI>();
+            if (_assets.Font != null) keyText.font = _assets.Font;
+            _cooldownFill = panel.Find("Track/Fill").GetComponent<Image>();
+            _coolingFill = _cooldownFill.transform.Find("Cooling").gameObject;
         }
-
-        /// <summary>指定した親に表示用の矩形を作って返す</summary>
-        private static RectTransform CreateUiRect(string name, Transform parent)
-        {
-            var obj = new GameObject(name, typeof(RectTransform));
-            obj.transform.SetParent(parent, false);
-            return (RectTransform)obj.transform;
-        }
-
-        /// <summary>網の状態表示に既存フォントと文字の配置を適用する</summary>
-        private void SetCooldownTextStyle(TextMeshProUGUI text, string content, float size)
-        {
-            if (_assets.Font != null) text.font = _assets.Font;
-            text.text = content;
-            text.fontSize = size;
-            text.alignment = TextAlignmentOptions.Center;
-            text.color = Color.white;
-            text.raycastTarget = false;
-        }
-
         /// <summary>離脱時に入力、予約、モデルと表示を解放する</summary>
         public void Dispose()
         {

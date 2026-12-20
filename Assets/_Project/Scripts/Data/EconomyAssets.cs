@@ -19,6 +19,8 @@ namespace _Project.Scripts.Data
         [SerializeField] private GameObject _fishLampPrefab;
         [SerializeField] private GameObject _seabirdPrefab;
         [SerializeField] private GameObject _fishScoopModel;
+        [SerializeField] private Sprite _fishScoopIcon;
+        public Sprite FishScoopIcon => _fishScoopIcon;
         public GameObject SeabirdPrefab => _seabirdPrefab;
         public GameObject FishScoopModel => _fishScoopModel;
 
