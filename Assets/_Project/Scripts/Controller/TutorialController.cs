@@ -47,6 +47,13 @@ namespace Controller
 
             var previous = CurrentStep;
             CurrentStep = (TutorialStep)data.step;
+            // 旧セーブではラジオ後の段階から夜歩行の解放状態を復元する
+            if (CurrentStep is TutorialStep.GoNightFishing or TutorialStep.SeeUpperBeing
+                or TutorialStep.RetreatFromFirstNightEncounter or TutorialStep.FirstNightEncounterReturned
+                or TutorialStep.ChooseFirstNightRule or TutorialStep.TalkToRadioAfterFirstNightPreparation
+                or TutorialStep.CatchNightFish or TutorialStep.ReturnFromNightFishing
+                or TutorialStep.TalkToRadioAfterNightFishing or TutorialStep.Completed)
+                _gameProgress.SetStoryFlag(StoryFlag.NightWalkingUnlocked);
             IsFirstCollectionAccessed = data.firstCollectionAccessed;
             _nightFishingQuotaProgress = data.nightFishingQuotaProgress;
             _nightFishingQuotaTarget = data.nightFishingQuotaTarget;
@@ -139,7 +146,11 @@ namespace Controller
         {
             if (TryAdvance(TutorialStep.TalkToRadioFirst, TutorialStep.CatchDayFish)) return true;
             if (TryAdvance(TutorialStep.TalkToRadioBeforeFirstExchange, TutorialStep.ExchangeFirstFish)) return true;
-            if (TryAdvance(TutorialStep.TalkToRadioAfterFirstExchange, TutorialStep.GoNightFishing)) return true;
+            if (CurrentStep == TutorialStep.TalkToRadioAfterFirstExchange)
+            {
+                _gameProgress.SetStoryFlag(StoryFlag.NightWalkingUnlocked);
+                return TryAdvance(TutorialStep.TalkToRadioAfterFirstExchange, TutorialStep.GoNightFishing);
+            }
             if (TryAdvance(TutorialStep.FirstNightEncounterReturned, TutorialStep.GoNightFishing)) return true;
             if (TryAdvance(TutorialStep.TalkToRadioAfterFirstNightPreparation, TutorialStep.GoNightFishing)) return true;
             return TryAdvance(TutorialStep.TalkToRadioAfterNightFishing, TutorialStep.Completed);
@@ -299,7 +310,9 @@ namespace Controller
                     return false;
 
                 _gameProgress.SetStoryFlag(StoryFlag.FirstNightFishingCompleted);
-                _gameProgress.AdvanceGameTimeHours(4);
+                // 期限の朝に帰還した場合は同じ朝のまま報告へ進める
+                if (_gameProgress.GameHours.CurrentValue < 7 || _gameProgress.GameHours.CurrentValue >= 19)
+                    _gameProgress.AdvanceGameTimeHours(4);
                 SetStep(TutorialStep.TalkToRadioAfterNightFishing);
                 return true;
             }

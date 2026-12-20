@@ -26,7 +26,88 @@ public static class GameSaveCycleChecks
         RunWeeklyAdvanceAndRetry();
         RunMidweekSaveRestartAndRetry();
         RunNewGameReset();
+        RunFishDiscovery();
+        RunSeabirds();
         return "PASS: 手動保存と再起動復元、初回夜ノルマ途中・達成後の再開、朝・夜の自動保存、週達成と未達復帰、新規開始時の状態初期化";
+    }
+
+    /// <summary>海鳥の混合運搬、ノルマ、売却、保存復元と強化データを検証する</summary>
+    /// <example>Validate Game Save Cycleから実行する</example>
+    private static void RunSeabirds()
+    {
+        using var fixture = new Fixture(withPresenter: true);
+        fixture.Progress.BeginMainGame();
+        fixture.SetTutorialStep(TutorialStep.Completed);
+        fixture.Presenter.Initialize();
+
+        fixture.Coordinator.SetSeabirdCooldown(11f);
+        Check(fixture.Coordinator.TryDeliverSeabirds(
+            new System.Collections.Generic.Dictionary<int, int> { [1001] = 2, [4003] = 1 },
+            new[] { 1001, 1001 }), "海鳥の混合運搬を保存できない");
+        Check(fixture.Inventory.GetCount(1001) == 4 && fixture.Inventory.GetCount(4003) == 1
+            && fixture.Quota.Progress == 2, "海鳥の所持品またはノルマが一致しない");
+
+        var catalog = AssetDatabase.LoadAssetAtPath<_Project.Scripts.Data.Item.ItemCatalog>(
+            "Assets/_Project/SO/Item/ItemCatalog.asset");
+        var can = catalog.FindById(4003) as _Project.Scripts.Data.Material.MaterialDefinition;
+        Check(can != null && can.SellPrice == 10 && can.PurchasePrice == 0 && can.ItemImage != null,
+            "空き缶のカタログまたは画像が無効");
+        var exchange = new ExchangePoint.ExchangePointService(fixture.Inventory, catalog);
+        int balance = fixture.Inventory.Balance;
+        Check(exchange.TrySell(can, 1, out _) && fixture.Inventory.GetCount(4003) == 0
+            && fixture.Inventory.Balance == balance + 10, "空き缶を10円で売却できない");
+        Check(!exchange.TrySell(can, 1, out _), "所持していない空き缶を売却できた");
+
+        using var restored = new Fixture(fixture.SavePath, false);
+        Check(Mathf.Approximately(restored.Coordinator.SeabirdCooldownRemaining, 11f)
+            && restored.Inventory.GetCount(1001) == 4, "海鳥の保存状態が復元されない");
+
+        var upgrade = AssetDatabase.LoadAssetAtPath<Upgrades.UpgradeDefinition>(
+            "Assets/_Project/AddressableAssets/Economy/Upgrades/Seabirds.asset");
+        Check(upgrade != null && upgrade.IsValid() && upgrade.MaxLevel == 20, "海鳥の強化定義が無効");
+        for (int i = 0; i < 20; i++)
+            Check(upgrade.GetNextStage(i).Price == (i + 1) * 500, "海鳥の強化価格が一致しない");
+        Check(_Project.Scripts.Fishing.SeabirdFlight.Birds(20) == 10
+            && _Project.Scripts.Fishing.SeabirdFlight.Interval(20) == 5f, "海鳥の最大強化値が一致しない");
+    }
+
+    /// <summary>主人公の釣果、補助釣果、売却、週初め復元の発見履歴を検証する</summary>
+    private static void RunFishDiscovery()
+    {
+        using var source = new Fixture();
+        Check(!source.Progress.IsFishDiscovered(1001), "旧セーブの発見履歴は空で始まる");
+        source.Progress.RecordFishCaught(1003);
+        Check(!source.Progress.IsFishDiscovered(1003), "補助釣果を発見に含めない");
+
+        var legacy = JsonUtility.FromJson<GameProgressSaveData>(
+            "{\"gameSeconds\":25200,\"storyFlags\":[],\"lastCaughtFishId\":1003}");
+        Check(source.Progress.TryRestorePersistentData(legacy, out _)
+            && !source.Progress.IsFishDiscovered(1003), "旧形式の進行を復元できない");
+
+        Check(source.Coordinator.TrySaveRodCatch(
+            new System.Collections.Generic.Dictionary<int, int> { [1001] = 2, [1002] = 1 },
+            1001, new[] { 1002 }), "竿の釣果を保存できない");
+        Check(source.Progress.IsFishDiscovered(1001) && source.Progress.IsFishDiscovered(1002),
+            "分裂竿の魚種が記録されない");
+
+        source.Quota.StartQuota(source.Quotas[1]);
+        source.Coordinator.UpdateQuotaState(1, 500000f, true);
+        Check(source.Coordinator.CaptureWeekStart(), "発見履歴の週初め保存に失敗");
+        Check(source.Coordinator.TrySaveSingleCatch(1004, true), "網の釣果を保存できない");
+        Check(source.Coordinator.TrySaveSingleCatch(1004, true), "同種を再取得できない");
+        Check(source.Coordinator.TrySaveShadowCatch(1003)
+            && !source.Progress.IsFishDiscovered(1003), "影釣りの魚を発見に含めた");
+        Check(source.Inventory.Remove(1004, 2) && source.Progress.IsFishDiscovered(1004),
+            "売却で発見履歴が消えた");
+
+        using var restored = new Fixture(source.SavePath, false);
+        Check(restored.Progress.IsFishDiscovered(1001) && restored.Progress.IsFishDiscovered(1002)
+            && restored.Progress.IsFishDiscovered(1004) && !restored.Progress.IsFishDiscovered(1003),
+            "続きからの発見履歴が一致しない");
+        Check(source.Coordinator.TryRestoreWeekStart(out _) && !source.Progress.IsFishDiscovered(1004)
+            && source.Progress.IsFishDiscovered(1001), "週初めの発見履歴が一致しない");
+        source.Progress.ResetForNewGame();
+        Check(!source.Progress.IsFishDiscovered(1001), "新規開始で発見履歴が残った");
     }
 
     /// <summary>初回夜の2匹目と5匹目の保存から再開し、追加の釣果を続けられることを検証する</summary>

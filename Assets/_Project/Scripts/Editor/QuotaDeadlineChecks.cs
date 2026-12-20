@@ -143,6 +143,20 @@ public static class QuotaDeadlineChecks
 
         using (var fixture = new Fixture())
         {
+            fixture.StartNightQuota();
+            Check(fixture.Presenter.TryBeginFishing(), "期限前の釣りを開始できない");
+            fixture.ReachDeadline();
+            Check(fixture.Results.Count == 0 && !fixture.Presenter.TryBeginFishing(),
+                "進行中の釣りを待たずに判定したか、新しい釣りを許可した");
+            fixture.Progress.RecordFishCaught(1);
+            fixture.Presenter.EndFishing();
+            fixture.Presenter.EndFishing();
+            Check(fixture.Results.Count == 1 && fixture.Results[0].Succeeded,
+                "最後の釣果を含めて一度だけ判定できない");
+        }
+
+        using (var fixture = new Fixture())
+        {
             fixture.StartMainQuota();
             fixture.Progress.RecordFishCaught(1);
             fixture.Progress.AdvanceGameTimeByHours(6 * 24 + 17);

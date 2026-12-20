@@ -19,6 +19,7 @@ namespace LifetimeScopes
     {
         [SerializeField] private AutoNets.AutoNetAnchorGroup _autoNetAnchors;
         [SerializeField] private PlayerInputReader _playerInputReader;
+        [SerializeField] private ShadowFishingActor _shadowFishingPrefab;
         [SerializeField] private RotationMiniGameView _rotationMiniGameView;
         [SerializeField] private GaugeMiniGameView _gaugeMiniGameView;
         [SerializeField] private FishingBiteSettings _fishingBiteSettings;
@@ -49,6 +50,9 @@ namespace LifetimeScopes
             builder.RegisterInstance(_fishingBiteSettings);
             builder.RegisterComponent(_miniGameResultView);
             builder.RegisterComponent(_timeOfDayView);
+
+            // CampStageと同じ時計・日付表示を進行データへ接続する
+            builder.RegisterComponentInHierarchy<GameTimeView>();
             builder.RegisterDialogue(_dialogueView);
             builder.Register<GameplayDialogueController>(Lifetime.Scoped);
 
@@ -65,6 +69,8 @@ namespace LifetimeScopes
             builder.Register<MiniGameRegistry>(Lifetime.Singleton);
             builder.Register<MiniGameSelector>(Lifetime.Singleton);
             builder.Register<FishingBiteController>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<SeabirdFlight>().AsSelf();
+            builder.RegisterEntryPoint<FishScoopPresenter>();
             builder.Register<FishingFlowPresenter>(Lifetime.Singleton);
 
             // ミニゲーム全体の進行と結果表示を登録
@@ -76,6 +82,10 @@ namespace LifetimeScopes
 
             // 入力の受付
             builder.RegisterComponent(_playerInputReader);
+            if (_shadowFishingPrefab != null)
+                builder.RegisterEntryPoint<ShadowFishingPresenter>()
+                    .WithParameter(typeof(ShadowFishingActor), (object)_shadowFishingPrefab);
+            builder.RegisterEntryPoint<InventoryData.FishLampPresenter>();
 
             // 網を設置する釣り場だけで入力と表示を購読する
             if (_autoNetAnchors != null)
@@ -122,6 +132,7 @@ namespace LifetimeScopes
             builder.RegisterComponentInHierarchy<VisionEnemyDetectSensor>();
             builder.RegisterComponentInHierarchy<VisionEnemyDeathSensor>();
             builder.RegisterEntryPoint<VisionEnemyController>().AsSelf();
+            builder.RegisterEntryPoint<FishingEquipmentHud>();
             builder.RegisterComponentInHierarchy<VisionEnemyNavigator>();
 
             // GameOverの演出関連

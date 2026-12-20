@@ -26,7 +26,10 @@ public static class FishingContentChecks
         Check(catalog != null && catalog.Items.All(x => x != null), "カタログ参照");
         Check(catalog.Items.Select(x => x.ItemId).Distinct().Count() == catalog.Items.Length, "ID重複");
         var fish = catalog.Items.OfType<FishDefinition>().ToArray();
-        Check(fish.Length == 25, "魚の登録数");
+        Check(fish.Length == 26, "魚の登録数");
+        var regularFish = fish.Where(item => !item.IsSpecialFishingOnly).ToArray();
+        Check(regularFish.Length == 25, "通常抽選の魚の登録数");
+        Check(fish.Select(item => item.Rank).Distinct().Count() == 5, "魚の売値が5ランクある");
 
         foreach (var item in fish)
         {
@@ -49,13 +52,13 @@ public static class FishingContentChecks
                 .Select(i => (FishDefinition)candidates.GetArrayElementAtIndex(i).objectReferenceValue)
                 .Select(f => f != null ? f.ItemId : -1).ToArray();
             Check(ids.Length == 26 && ids.Count(id => id == 1013) == 2
-                && fish.All(f => ids.Contains(f.ItemId)), "釣り場の候補 " + provider.name);
+                && regularFish.All(f => ids.Contains(f.ItemId)), "釣り場の候補 " + provider.name);
         }
 
         VerifySelection(providers[0]);
         VerifyAwards(catalog);
         VerifySave(catalog);
-        return "PASS: 魚25種、釣り場25か所、昼夜抽選、指定魚の比率、成績別釣果・ノルマ・掟・売却";
+        return "PASS: 魚26種、釣り場25か所、昼夜と重み付き抽選、成績別釣果・ノルマ・掟・売却";
     }
 
     /// <summary>実際の候補を使い、昼の異形除外と夜の抽選を確認する</summary>
@@ -96,7 +99,10 @@ public static class FishingContentChecks
                 seen.Add(id);
                 if (id == 1013) enemy++;
             }
-            Check(seen.Count == 25 && enemy >= 650 && enemy <= 900, "夜の候補または指定魚の比率");
+            float expected = 10000f * provider.FishCandidates.Where(fish => fish.ItemId == 1013)
+                .Sum(fish => fish.SpawnWeight) / provider.FishCandidates.Sum(fish => fish.SpawnWeight);
+            Check(seen.Count == 25 && Mathf.Abs(enemy - expected) <= 5f * Mathf.Sqrt(expected),
+                "夜の候補または魚ごとの重み付き抽選");
         }
         finally
         {

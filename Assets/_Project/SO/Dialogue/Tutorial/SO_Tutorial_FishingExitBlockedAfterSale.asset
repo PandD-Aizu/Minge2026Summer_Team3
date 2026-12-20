@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dialogue.DialogueData
   _lines:
   - _speaker: 0
-    _text: "釣り場に行く前に、ラジオで報告しないと。"
+    _text: "ラジオに話しかけないとな"
   _playOncePerSave: 0
   _saveId: 78a6d5e433d849c5ab59b09d4ea25ab9

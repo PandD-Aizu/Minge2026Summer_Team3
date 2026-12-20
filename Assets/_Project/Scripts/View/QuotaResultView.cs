@@ -4,6 +4,7 @@ using Controller;
 using Cysharp.Threading.Tasks;
 using Dialogue;
 using FMODServices;
+using FMODUnity;
 using R3;
 using TMPro;
 using UnityEngine;
@@ -25,6 +26,9 @@ namespace Quota
         [SerializeField] private TMP_Text _dialogueText;
         [SerializeField] private DialogueData _successDialogue;
         [SerializeField] private DialogueData _failureDialogue;
+        [SerializeField] private EventReference _endingWhistle;
+        [SerializeField, Tooltip("FMODの汽笛が未登録の間に使う仮音源")]
+        private AudioClip _endingWhistleFallback;
         [SerializeField] private GameObject _gameOverWindow;
         [SerializeField, Min(0f)] private float _fadeDuration = 0.35f;
         [SerializeField, Min(0f)] private float _retryDelay = 2f;
@@ -44,6 +48,8 @@ namespace Quota
         private float _fadeElapsed;
         private int _readyFrame;
         private DialogueService _dialogue;
+        private FMODSEService _se;
+        private FMODVCAService _volume;
         private DialoguePresenter _dialoguePresenter;
         private CancellationTokenSource _dialogueCancellation;
         private bool _dialogueStarted;
@@ -72,7 +78,7 @@ namespace Quota
         /// <example>Rootの結果Canvasを生成したときにVContainerが注入する</example>
         [Inject]
         public void Construct(QuotaPresenter quota, ClockController clock,
-            Input.MenuInputService menu, PlayerInputAction actions, FMODSEService se,
+            Input.MenuInputService menu, PlayerInputAction actions, FMODSEService se, FMODVCAService volume,
             TutorialRetryController retry, WeeklyRetryController weeklyRetry)
         {
             _quota = quota;
@@ -81,6 +87,8 @@ namespace Quota
             _actions = actions;
             _retry = retry;
             _weeklyRetry = weeklyRetry;
+            _se = se;
+            _volume = volume;
 
             // シーン会話と分け、釣り場や時間停止中でも同じDialogueを使う
             _dialogue = new DialogueService();
@@ -141,6 +149,12 @@ namespace Quota
                 if (alpha < 1f) return;
 
                 _dialogueStarted = true;
+                if (_pendingResult.Succeeded && _pendingResult.IsFinalWeek)
+                {
+                    PlayEndingWhistle();
+                    ShowSuccess(true);
+                    return;
+                }
                 _dialogueCancellation = new CancellationTokenSource();
                 PlayResultDialogueAsync(_dialogueCancellation.Token).Forget();
                 return;
@@ -154,6 +168,22 @@ namespace Quota
                 return;
             }
             if (keyboard.jKey.wasPressedThisFrame) Continue();
+        }
+
+        /// <summary>暗転後に汽笛を一度再生する</summary>
+        private void PlayEndingWhistle()
+        {
+            if (!_endingWhistle.IsNull)
+            {
+                _se.PlayOneShot(_endingWhistle);
+                return;
+            }
+            if (_endingWhistleFallback == null) return;
+            var source = GetComponent<AudioSource>();
+            if (source == null) source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.PlayOneShot(_endingWhistleFallback, _volume.GetMasterVolume() * _volume.GetSeVolume());
         }
 
         /// <summary>暗転後にラジオの確認と判定台詞を読み、達成画面かGAME OVERへ進む</summary>
@@ -177,23 +207,29 @@ namespace Quota
                 }
 
                 // 4週目の達成だけを結末として表示し、探索へ操作を戻さない
-                bool ending = _pendingResult.IsFinalWeek;
-                _status.text = ending ? "契約終了" : "ノルマ達成";
-                _status.color = new Color(0.18f, 0.34f, 0.13f);
-                _details.text = ending
-                    ? "4週間のノルマをすべて達成した\nこれにて契約終了\n遊んでくれてありがとう"
-                    : $"{_pendingResult.Goal}\n{_pendingResult.Current} / {_pendingResult.Target}\n期限の朝7:00を迎えました";
-                if (_continueLabel != null && ending) _continueLabel.text = "ゲームを終了";
-                _resultWindow.SetActive(true);
-                _ready = true;
-                _readyFrame = Time.frameCount;
-                _waitForKeyRelease = Keyboard.current?.jKey.isPressed ?? false;
-                _continue.Select();
+                ShowSuccess(_pendingResult.IsFinalWeek);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
                 // 外部非表示やRoot破棄では、次の画面を開かず停止解除へ任せる
             }
+        }
+
+        /// <summary>通常達成または最終達成の画面を表示する</summary>
+        /// <param name="ending">最終ノルマの達成ならtrue</param>
+        private void ShowSuccess(bool ending)
+        {
+            _status.text = ending ? "ゲームクリア" : "ノルマ達成";
+            _status.color = new Color(0.18f, 0.34f, 0.13f);
+            _details.text = ending
+                ? "4週間のノルマをすべて達成した\nこれにて契約終了\n遊んでくれてありがとう"
+                : $"{_pendingResult.Goal}\n{_pendingResult.Current} / {_pendingResult.Target}\n期限の朝7:00を迎えました";
+            if (_continueLabel != null && ending) _continueLabel.text = "ゲームを終了";
+            _resultWindow.SetActive(true);
+            _ready = true;
+            _readyFrame = Time.frameCount;
+            _waitForKeyRelease = Keyboard.current?.jKey.isPressed ?? false;
+            _continue.Select();
         }
 
         /// <summary>GAME OVERの停止を保持して復元し、キャンプの生成後に帰還会話へ操作を渡す</summary>

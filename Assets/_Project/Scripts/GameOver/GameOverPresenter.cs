@@ -74,6 +74,7 @@ public sealed class GameOverPresenter : IInitializable, IDisposable
     {
         if (type != EnemyType.Vision || _capturing || _disposed || _tutorial.ControlsFirstNightEncounter) return;
         _capturing = true;
+        _progress.NotifyCaptureStarted();
         RunCaptureAsync(_lifetimeCancellation.Token).Forget();
     }
 

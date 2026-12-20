@@ -123,7 +123,7 @@ public class InventoryView : MonoBehaviour
     }
 
     // アイテムが選択されたときに、そのアイテムのデータをUIに流し込む（セットする）
-    public void SetSelectedItem(ItemDefinition definition, int count)
+    public void SetSelectedItem(ItemDefinition definition, int count, bool showCount = true)
     {
         if (definition == null) return;
 
@@ -133,7 +133,7 @@ public class InventoryView : MonoBehaviour
         // 2. 各UIパーツにアイテムの情報を流し込む
         if (detailIcon != null) detailIcon.sprite = definition.ItemImage;
         if (detailDescriptionText != null) detailDescriptionText.text = definition.Description; // 「よさ：〇〇」などを代入
-        if (detailCountText != null) detailCountText.text = count.ToString();
+        if (detailCountText != null) detailCountText.text = showCount ? count.ToString() : string.Empty;
         if (detailNameText != null) detailNameText.text = definition.ItemName;
     }
 
@@ -152,21 +152,21 @@ public class InventoryView : MonoBehaviour
     /// <param name="definition">表示するアイテム定義</param>
     /// <param name="count">所持数</param>
     /// <example>AddItem(itemDefinition, 3)で所持数3の枠を追加する</example>
-    public void AddItem(ItemDefinition definition, int count)
+    public void AddItem(ItemDefinition definition, int count, bool showCount = true)
     {
         if (definition == null || count <= 0) return;
 
         Transform content = GetContent(definition.ItemType);
         if (content == null) return;
 
-        GameObject slot = CreateItemSlot(definition, count, content);
+        GameObject slot = CreateItemSlot(definition, count, content, showCount);
         if (slot == null) return;
 
         Button button = slot.GetComponent<Button>();
         if (button == null) button = slot.AddComponent<Button>();
         button.onClick.AddListener(() =>
         {
-            SetSelectedItem(definition, count);
+            SetSelectedItem(definition, count, showCount);
             _itemSelected.OnNext(definition.ItemId);
         });
     }
@@ -206,7 +206,7 @@ public class InventoryView : MonoBehaviour
         return scrollRect != null ? scrollRect.content : null;
     }
 
-    private GameObject CreateItemSlot(ItemDefinition definition, int count, Transform parent)
+    private GameObject CreateItemSlot(ItemDefinition definition, int count, Transform parent, bool showCount)
     {
         if (itemSlotTemplate == null)
         {
@@ -227,7 +227,7 @@ public class InventoryView : MonoBehaviour
 
         TextMeshProUGUI countText = slot.GetComponentInChildren<TextMeshProUGUI>(true);
         if (countText != null)
-            countText.text = count.ToString();
+            countText.text = showCount ? count.ToString() : string.Empty;
 
         return slot;
     }
