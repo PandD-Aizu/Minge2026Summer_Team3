@@ -29,5 +29,22 @@ namespace MiniGame
             _registry.TryGet(settings, out var controller);
             return await controller.PlayAsync(settings, fish, cancellation);
         }
+
+        /// <summary>専用釣りの固定ゲームを登録一覧から確認する</summary>
+        /// <param name="settings">実行するゲーム設定</param>
+        /// <returns>実行元が登録されていればtrue</returns>
+        public bool CanPlay(MiniGameSettings settings) => _registry.TryGet(settings, out _);
+
+        /// <summary>指定された設定でゲームを一戦実行する</summary>
+        /// <param name="settings">登録済みのゲーム設定</param>
+        /// <param name="fish">確保中の魚</param>
+        /// <param name="cancellation">釣り全体の中断</param>
+        /// <returns>一戦の成績</returns>
+        public UniTask<MiniGameResult> PlayConfiguredAsync(MiniGameSettings settings, FishDefinition fish, CancellationToken cancellation)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (!_registry.TryGet(settings, out var controller)) throw new System.InvalidOperationException("専用ゲームの設定が無効");
+            return controller.PlayAsync(settings, fish, cancellation);
+        }
     }
 }

@@ -4,6 +4,7 @@ using VContainer.Unity;
 using Controller;
 using R3;
 using UnityEngine;
+using _Project.Scripts.Data.Fish;
 using SaveSettings;
 
 namespace Quota
@@ -50,7 +51,52 @@ namespace Quota
 
         private double _deadlineSeconds;
         public double DeadlineSeconds => _deadlineSeconds;
+
+        /// <summary>発行中の最終ノルマが指定魚を待っているか返す</summary>
+        /// <param name="fish">専用スポットの魚</param>
+        /// <returns>期限前で未達成ならtrue</returns>
+        public bool IsActiveSpecialQuota(FishDefinition fish)
+            => fish != null && _issuedWeek == 4 && !_isJudged && _currentQuota.Value != null
+                && _currentQuota.Value.Type == QuotaData.QuotaType.CatchSpecialFish
+                && _currentQuota.Value.FishDefinition == fish && _quotaService.Progress < _currentQuota.Value.QuotaAmount
+                && _gameProgress.GameSeconds.CurrentValue < _deadlineSeconds;
+
+        /// <summary>専用魚の保存成功後に最終結果を一度だけ通知する</summary>
+        /// <param name="fish">保存済みの専用魚</param>
+        public void CompleteSpecialQuota(FishDefinition fish)
+        {
+            if (_isJudged || _issuedWeek != 4 || _currentQuota.Value == null
+                || _currentQuota.Value.FishDefinition != fish || _quotaService.Progress < _currentQuota.Value.QuotaAmount) return;
+            _isJudged = true;
+            _isGameOver = false;
+            _awaitingResult = true;
+            _rules?.EndWeek();
+            _quotaView.Hide();
+            _results.OnNext(new QuotaResult(_currentQuota.Value.QuotaExplain,
+                _quotaService.Progress, _currentQuota.Value.QuotaAmount, true, 4));
+        }
         private bool _isJudged;
+        private bool _fishingInProgress;
+        private bool _deadlinePending;
+        public bool CanStartFishing => !_deadlinePending && !_isJudged;
+
+        /// <summary>開始した釣りを期限判定の待機対象にする</summary>
+        /// <returns>開始できた場合はtrue</returns>
+        public bool TryBeginFishing()
+        {
+            if (!CanStartFishing || _fishingInProgress) return false;
+            _fishingInProgress = true;
+            return true;
+        }
+
+        /// <summary>釣りの確定と後始末のあと、保留した期限判定を実行する</summary>
+        public void EndFishing()
+        {
+            _fishingInProgress = false;
+            if (!_deadlinePending) return;
+            _deadlinePending = false;
+            CheckMorningDeadline(_gameProgress.GameSeconds.CurrentValue);
+        }
         private bool _isGameOver;
         private bool _awaitingResult;
         private int _issuedWeek;
@@ -127,6 +173,7 @@ namespace Quota
             _quotaView.SetProgress(progress, _currentQuota.Value.QuotaAmount);
             _quotaView.Present(_currentQuota.Value.QuotaExplain,
                 week == 0 ? "明日の朝まで" : "一週間後の朝まで", false);
+            CheckMorningDeadline(_gameProgress.GameSeconds.CurrentValue);
             return true;
         }
 
@@ -139,6 +186,7 @@ namespace Quota
             _quotaView.Hide();
             _issuedWeek = -1;
             _deadlineSeconds = 0;
+            _deadlinePending = false;
             _isGameOver = false;
             _awaitingResult = false;
             _isJudged = false;
@@ -162,7 +210,10 @@ namespace Quota
             // 達成後の魚も所持品へ渡しつつ、練習ノルマの保存値は目標数に保つ
             if (_issuedWeek == 0 && _quotaService.Progress >= _currentQuota.Value.QuotaAmount) return;
 
+            int previous = _quotaService.Progress;
             _quotaService.CheckCanApplyQuotaProgress(fishId, 1);
+            if (_quotaService.Progress > previous)
+                _quotaView.BounceProgress();
         }
 
 
@@ -172,6 +223,13 @@ namespace Quota
         private void CheckMorningDeadline(float seconds)
         {
             if (_currentQuota.Value == null || _isJudged || seconds < _deadlineSeconds) return;
+
+            // 期限に進行中の釣りだけを完了させ、その釣果を判定に含める
+            if (_fishingInProgress)
+            {
+                _deadlinePending = true;
+                return;
+            }
 
             // 通知が続いても判定を繰り返さず、この時点の進捗で結果を固定する
             _isJudged = true;
@@ -282,7 +340,12 @@ namespace Quota
         {
             const double secondsPerDay = 24d * 3600d;
             double currentDay = Math.Floor(_gameProgress.GameSeconds.CurrentValue / secondsPerDay);
-            _deadlineSeconds = (currentDay + daysLater) * secondsPerDay + 7d * 3600d;
+            double morning = currentDay * secondsPerDay + 7d * 3600d;
+            if (_issuedWeek == 0 && _gameProgress.GameSeconds.CurrentValue < morning)
+                _deadlineSeconds = morning;
+            else
+                _deadlineSeconds = (currentDay + daysLater) * secondsPerDay + 7d * 3600d;
+            _deadlinePending = false;
             _isJudged = false;
         }
 

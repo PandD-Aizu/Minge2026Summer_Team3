@@ -68,7 +68,7 @@ namespace AutoNets
             _random = random;
 
             // 売値の順位は購入やゲーム時刻に依存しない
-            var fish = assets.Items.Items.OfType<FishDefinition>();
+            var fish = assets.Items.Items.OfType<FishDefinition>().Where(f => !f.IsSpecialFishingOnly);
             _day = new Pool(fish.Where(f => !f.IsAbnormal));
             _night = new Pool(fish.Where(f => f.IsAbnormal));
         }
@@ -156,13 +156,14 @@ namespace AutoNets
         private FishDefinition Draw(Pool pool, double progress)
         {
             double total = 0;
-            foreach (float rank in pool.ranks) total += Weight(rank, progress, Settings.ValueBiasPerProgress);
+            for (int i = 0; i < pool.fish.Length; i++)
+                total += pool.fish[i].SpawnWeight * Weight(pool.ranks[i], progress, Settings.ValueBiasPerProgress);
 
             // 乱数がちょうど1でも最後の候補を返す
             double target = _random() * total;
             for (int i = 0; i < pool.fish.Length - 1; i++)
             {
-                target -= Weight(pool.ranks[i], progress, Settings.ValueBiasPerProgress);
+                target -= pool.fish[i].SpawnWeight * Weight(pool.ranks[i], progress, Settings.ValueBiasPerProgress);
                 if (target < 0) return pool.fish[i];
             }
             return pool.fish[pool.fish.Length - 1];

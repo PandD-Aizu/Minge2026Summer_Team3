@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3f4753f02b54db418c3c45c985dd586, type: 3}
+  m_Name: Seabirds
+  m_EditorClassIdentifier: Assembly-CSharp::Upgrades.UpgradeDefinition
+  _id: 7
+  _displayName: "\u6D77\u9CE5\u306E\u7FA4\u308C"
+  _description: "海鳥が自動で魚や空き缶を運ぶ"
+  _effect: 6
+  _icon: {fileID: 0}
+  _maxLevel: 20
+  _stages:
+  - _price: 500
+    _effectAmount: 0
+  - _price: 1000
+    _effectAmount: 0
+  - _price: 1500
+    _effectAmount: 0
+  - _price: 2000
+    _effectAmount: 0
+  - _price: 2500
+    _effectAmount: 0
+  - _price: 3000
+    _effectAmount: 0
+  - _price: 3500
+    _effectAmount: 0
+  - _price: 4000
+    _effectAmount: 0
+  - _price: 4500
+    _effectAmount: 0
+  - _price: 5000
+    _effectAmount: 0
+  - _price: 5500
+    _effectAmount: 0
+  - _price: 6000
+    _effectAmount: 0
+  - _price: 6500
+    _effectAmount: 0
+  - _price: 7000
+    _effectAmount: 0
+  - _price: 7500
+    _effectAmount: 0
+  - _price: 8000
+    _effectAmount: 0
+  - _price: 8500
+    _effectAmount: 0
+  - _price: 9000
+    _effectAmount: 0
+  - _price: 9500
+    _effectAmount: 0
+  - _price: 10000
+    _effectAmount: 0

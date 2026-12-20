@@ -159,7 +159,10 @@ namespace LifetimeScopes
         private void UpdateFishingExitAccess(TutorialStep step)
         {
             foreach (var exit in _fishingExits)
-                if (exit != null) exit.SetAccessBlocked(step == TutorialStep.TalkToRadioAfterFirstExchange);
+                if (exit != null) exit.SetAccessBlocked(step == TutorialStep.TalkToRadioBeforeFirstExchange
+                    || step == TutorialStep.TalkToRadioAfterFirstExchange
+                    || step == TutorialStep.TalkToRadioAfterFirstNightPreparation
+                    || step == TutorialStep.TalkToRadioAfterNightFishing);
         }
 
         /// <summary>Campから移動するときに出口の進行購読を解除する</summary>

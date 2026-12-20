@@ -1,6 +1,7 @@
 ﻿using TMPro;
 using UnityEngine;
 using System.Threading;
+using System.Collections.Generic;
 using _Project.Scripts.Data.Fish;
 using Cysharp.Threading.Tasks;
 using Unity.Cinemachine;
@@ -30,6 +31,8 @@ namespace _Project.Scripts.View
         private UnityEngine.UI.Image _fishImage;
         private TextMeshProUGUI _fishName;
         private TextMeshProUGUI _fishDescription;
+        private readonly List<UnityEngine.UI.Image> _extraFishImages = new();
+        private readonly List<TextMeshProUGUI> _extraFishLabels = new();
 
         /// <summary>釣果をフェードで表示し、時間経過またはJキーでフェードアウトしてカメラを戻す</summary>
         /// <param name="fish">釣った魚の画像、名前、説明</param>
@@ -38,7 +41,8 @@ namespace _Project.Scripts.View
         /// <param name="cancellation">シーン終了時に演出を中断するトークン</param>
         /// <returns>釣果表示とカメラ復帰が完了するまでの待機</returns>
         /// <example>魚の追加後にawait ShowFishAsync(fish, player, token)を呼ぶ</example>
-        public async UniTask ShowFishAsync(FishDefinition fish, Transform player, int quantity, CancellationToken cancellation)
+        public async UniTask ShowFishAsync(FishDefinition fish, Transform player, CancellationToken cancellation,
+            int count = 1, IReadOnlyList<FishDefinition> extras = null)
         {
             if (fish == null || player == null) return;
             EnsureFishUI();
@@ -46,8 +50,9 @@ namespace _Project.Scripts.View
             // 釣り開始時に確定したSOを使い、次の魚の抽選には影響されないようにする
             _fishImage.sprite = fish.ItemImage;
             _fishImage.enabled = fish.ItemImage != null;
-            _fishName.text = $"{fish.ItemName} ×{quantity}";
+            _fishName.text = $"{fish.ItemName} ×{count}";
             _fishDescription.text = fish.Description;
+            UpdateExtraFishImages(extras);
             _resultText.enabled = false;
             _canvas.enabled = true;
             _fishCanvasGroup.alpha = 0f;
@@ -140,6 +145,55 @@ namespace _Project.Scripts.View
                 if (_fishCanvasGroup != null) _fishCanvasGroup.alpha = 0f;
                 if (_fishRoot != null) _fishRoot.gameObject.SetActive(false);
             }
+        }
+
+        /// <summary>追加魚の画像を説明パネルに並べ、前回の画像を片付ける</summary>
+        /// <param name="extras">今回釣れた追加魚</param>
+        /// <example>UpdateExtraFishImages(extras)を釣果表示前に呼ぶ</example>
+        private void UpdateExtraFishImages(IReadOnlyList<FishDefinition> extras)
+        {
+            int total = extras?.Count ?? 0;
+            int count = Mathf.Min(total, 5);
+            var panel = _fishDescription.rectTransform.parent;
+            for (int i = 0; i < count; i++)
+            {
+                if (i == _extraFishImages.Count)
+                {
+                    var rect = CreateRect("ExtraFish", panel, new Vector2(72f, 56f), Vector2.zero);
+                    var image = rect.gameObject.AddComponent<UnityEngine.UI.Image>();
+                    image.preserveAspect = true;
+                    image.raycastTarget = false;
+                    _extraFishImages.Add(image);
+                    var createdLabel = CreateText("ExtraFishName", panel, new Vector2(145f, 56f), Vector2.zero, 24f);
+                    createdLabel.color = new Color(0.19607843f, 0.19607843f, 0.19607843f, 1f);
+                    createdLabel.fontSizeMin = 14f;
+                    createdLabel.textWrappingMode = TextWrappingModes.NoWrap;
+                    _extraFishLabels.Add(createdLabel);
+                }
+                var icon = _extraFishImages[i];
+                var iconRect = icon.rectTransform;
+                float left = 0.05f + 0.9f * i / count;
+                float width = 0.9f / count;
+                iconRect.anchorMin = iconRect.anchorMax = new Vector2(left + width * 0.19f, 1f);
+                iconRect.sizeDelta = new Vector2(72f, 56f);
+                iconRect.anchoredPosition = new Vector2(0f, -36f);
+                bool summary = total > count && i == count - 1;
+                icon.sprite = summary ? null : extras[i].ItemImage;
+                icon.enabled = icon.sprite != null;
+                var label = _extraFishLabels[i];
+                label.gameObject.SetActive(true);
+                label.rectTransform.anchorMin = new Vector2(left + width * 0.38f, 1f);
+                label.rectTransform.anchorMax = new Vector2(left + width * 0.98f, 1f);
+                label.rectTransform.sizeDelta = new Vector2(0f, 56f);
+                label.rectTransform.anchoredPosition = new Vector2(0f, -36f);
+                label.text = summary ? $"ほか{total - count + 1}種類" : "＋" + extras[i].ItemName;
+            }
+            for (int i = count; i < _extraFishImages.Count; i++)
+            {
+                _extraFishImages[i].enabled = false;
+                _extraFishLabels[i].gameObject.SetActive(false);
+            }
+            _fishDescription.rectTransform.offsetMax = new Vector2(-32f, count > 0 ? -74f : -20f);
         }
 
         /// <summary>共用の入水音から短い水しぶきを再生し、水中の余韻に入る前に終了する</summary>

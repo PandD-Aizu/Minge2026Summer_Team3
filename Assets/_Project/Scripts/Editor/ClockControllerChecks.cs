@@ -200,7 +200,7 @@ public static class ClockControllerChecks
         Check(!clock.IsPaused && !dayStart.TryStartDay(dayStart.MorningId), "破棄後も停止か確認処理が残る");
     }
 
-    /// <summary>Play中の実フレームで60倍速、停止・再開、timeScaleによるポーズ停止を検証する</summary>
+    /// <summary>Play中の実フレームで1日5分の進行速度、停止・再開、timeScaleによるポーズ停止を検証する</summary>
     /// <example>Play中にTools/Clock/Validate Clock In Play Modeから実行し、PlayResultで結果を読む</example>
     [MenuItem("Tools/Clock/Validate Clock In Play Mode")]
     public static void StartPlayChecks()
@@ -229,8 +229,8 @@ public static class ClockControllerChecks
             float before = progress.GameSeconds.CurrentValue;
             float deltaTime = Time.deltaTime;
             ticker.Tick();
-            Check(Mathf.Abs(progress.GameSeconds.CurrentValue - before - deltaTime * 60f) < 0.01f,
-                "時計がdeltaTimeの60倍で進まない");
+            Check(Mathf.Abs(progress.GameSeconds.CurrentValue - before - deltaTime * 288f) < 0.01f,
+                "時計が1日5分の速度で進まない");
 
             before = progress.GameSeconds.CurrentValue;
             using (clock.Pause())
@@ -250,7 +250,7 @@ public static class ClockControllerChecks
             before = progress.GameSeconds.CurrentValue;
             ticker.Tick();
             Check(Time.deltaTime == 0f && progress.GameSeconds.CurrentValue == before, "ポーズ中に時計が進んだ");
-            PlayResult = "PASS: 実フレーム進行、60倍速、朝のラジオ前停止と確認後再開、昼と夜の自然進行、会話中の停止と再開、本編開始朝の確認待ち、timeScale=0で停止";
+            PlayResult = "PASS: 実フレーム進行、1日5分、朝のラジオ前停止と確認後再開、昼と夜の自然進行、会話中の停止と再開、本編開始朝の確認待ち、timeScale=0で停止";
         }
         finally
         {

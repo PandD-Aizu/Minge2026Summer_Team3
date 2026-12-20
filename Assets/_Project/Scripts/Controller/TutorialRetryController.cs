@@ -18,6 +18,8 @@ namespace Controller
         private readonly Inventory _inventory;
         private readonly ConsumableEffects _effects;
         private readonly StagePlacements _placements;
+        private readonly FishLampService _fishLamp;
+        private System.Collections.Generic.List<SaveSettings.FishLampSaveData> _fishLampSnapshot;
         private readonly Func<UniTask<bool>> _loadCamp;
         private IDisposable _subscription;
         private GameProgress.Snapshot _progressSnapshot;
@@ -45,9 +47,9 @@ namespace Controller
         [Inject]
         public TutorialRetryController(GameProgress progress, TutorialController tutorial, DayStartController dayStart,
             Inventory inventory, ConsumableEffects effects, StagePlacements placements, SceneLoadService sceneLoader,
-            SceneReference campScene)
+            SceneReference campScene, FishLampService fishLamp)
             : this(progress, tutorial, dayStart, inventory, effects, placements,
-                () => sceneLoader.LoadSceneAsync(campScene)) { }
+                () => sceneLoader.LoadSceneAsync(campScene), fishLamp) { }
 
         /// <summary>検証ではシーン読み込みだけを差し替え、実セーブを使わず復元を確認する</summary>
         /// <param name="progress">検証用の時計と進行</param>
@@ -59,7 +61,8 @@ namespace Controller
         /// <param name="loadCamp">復元後の状態を参照して読み込み結果を返す処理</param>
         /// <example>テストでは() => UniTask.FromResult(true)を渡す</example>
         public TutorialRetryController(GameProgress progress, TutorialController tutorial, DayStartController dayStart,
-            Inventory inventory, ConsumableEffects effects, StagePlacements placements, Func<UniTask<bool>> loadCamp)
+            Inventory inventory, ConsumableEffects effects, StagePlacements placements, Func<UniTask<bool>> loadCamp,
+            FishLampService fishLamp = null)
         {
             _progress = progress;
             _tutorial = tutorial;
@@ -67,6 +70,7 @@ namespace Controller
             _inventory = inventory;
             _effects = effects;
             _placements = placements;
+            _fishLamp = fishLamp;
             _loadCamp = loadCamp;
         }
 
@@ -88,6 +92,7 @@ namespace Controller
             _inventorySnapshot = _inventory.CreateSnapshot();
             _effectsSnapshot = _effects.CreateSnapshot();
             _placementsSnapshot = _placements.CreateSnapshot();
+            _fishLampSnapshot = _fishLamp?.CaptureAll();
             _confirmedMorning = _dayStart.CaptureConfirmedMorning();
             _collectionAccessed = _tutorial.IsFirstCollectionAccessed;
         }
@@ -109,6 +114,7 @@ namespace Controller
                 _dayStart.RestoreConfirmedMorning(_confirmedMorning);
                 _effects.RestoreSnapshot(_effectsSnapshot);
                 _placements.RestoreSnapshot(_placementsSnapshot);
+                _fishLamp?.RestoreAll(_fishLampSnapshot);
                 // ノルマの再発表で帰還Dialogueの入力を塞がないよう、段階通知より先に予約する
                 _progress.MarkRetryReturn();
                 _tutorial.RestoreNightFishing(_collectionAccessed);

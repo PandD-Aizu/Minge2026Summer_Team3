@@ -76,6 +76,7 @@ namespace InventoryData
             foreach (var upgrade in data.upgradeLevels)
                 levels.Add(upgrade.upgradeId, upgrade.level);
 
+            RestoreLegacyFishLamp(items, levels);
             _items = items;
             _upgradeLevels = levels;
             Balance = data.balance;
@@ -185,10 +186,21 @@ namespace InventoryData
                 { _loadFailed = true; return; }
                 restored.Add(item.itemId, item.count);
             }
+            RestoreLegacyFishLamp(restored, restoredLevels);
             Nets = data.autoNets ?? new AutoNetState();
             _items = restored;
             _upgradeLevels = restoredLevels;
             Balance = data.balance;
+        }
+
+        /// <summary>旧セーブの集魚灯解放を、所持品の集魚灯1個に置き換える</summary>
+        /// <param name="items">復元する所持数</param>
+        /// <param name="levels">復元する強化段階</param>
+        private static void RestoreLegacyFishLamp(Dictionary<int, int> items, Dictionary<int, int> levels)
+        {
+            if (!levels.Remove(FishLampService.LegacyUpgradeId)) return;
+            items.TryGetValue(FishLampService.ItemId, out int quantity);
+            if (quantity < int.MaxValue) items[FishLampService.ItemId] = quantity + 1;
         }
 
         /// <summary>全網の段階・時刻・魚の種類と数量を検証する</summary>
@@ -276,6 +288,58 @@ namespace InventoryData
                 throw new InvalidOperationException("所持品を追加できない");
         }
 
+        /// <summary>複数の釣果を一度の保存で追加する</summary>
+        /// <param name="items">魚IDと追加匹数</param>
+        /// <returns>全件を保存できた場合true</returns>
+        /// <example>TryAddCatch(new Dictionary&lt;int, int&gt; { [1001] = 3 })</example>
+        public bool TryAddCatch(IReadOnlyDictionary<int, int> items)
+        {
+            if (_loadFailed || items == null || items.Count == 0) return false;
+            var next = new Dictionary<int, int>(_items);
+            foreach (var pair in items)
+                if (pair.Value <= 0 || !Apply(next, pair.Key, pair.Value)) return false;
+            return TryCommit(next, Balance, _upgradeLevels, out _);
+        }
+
+        /// <summary>釣果と進行を一つの保存にまとめ、保存失敗時は所持品を戻す</summary>
+        /// <param name="items">追加する魚と匹数</param>
+        /// <param name="commitProgress">仮反映した所持品を含めて進行を保存する処理</param>
+        /// <returns>進行を含めて保存できた場合true</returns>
+        internal bool TryAddCatch(IReadOnlyDictionary<int, int> items, Func<bool> commitProgress)
+        {
+            if (_loadFailed || items == null || items.Count == 0 || commitProgress == null) return false;
+            var next = new Dictionary<int, int>(_items);
+            foreach (var pair in items)
+                if (pair.Value <= 0 || !Apply(next, pair.Key, pair.Value)) return false;
+
+            return CommitWithProgress(next, commitProgress);
+        }
+
+        /// <summary>所持品1個の消費と進行を一緒に保存する</summary>
+        /// <param name="itemId">消費するアイテムのID</param>
+        /// <param name="commitProgress">仮反映した所持品を保存する処理</param>
+        /// <returns>消費を含めて保存できた場合true</returns>
+        /// <example>アジの好物の消費と効果を保存するときに呼ぶ</example>
+        internal bool TryConsumeWithProgress(int itemId, Func<bool> commitProgress)
+        {
+            if (_loadFailed || commitProgress == null) return false;
+            var next = new Dictionary<int, int>(_items);
+            return Apply(next, itemId, -1) && CommitWithProgress(next, commitProgress);
+        }
+
+        /// <summary>所持品を仮反映して進行を保存し、失敗時は元に戻す</summary>
+        /// <param name="next">保存する所持品</param><param name="commitProgress">進行保存</param>
+        /// <returns>進行の保存結果</returns>
+        /// <example>釣果や消耗品と進行を同時に保存するときに呼ぶ</example>
+        private bool CommitWithProgress(Dictionary<int, int> next, Func<bool> commitProgress)
+        {
+            var previous = _items;
+            _items = next;
+            bool committed = false;
+            try { return committed = commitProgress(); }
+            finally { if (!committed) _items = previous; }
+        }
+
         /// <summary>所持品を減らして保存する</summary>
         /// <param name="itemId">アイテムID</param><param name="amount">消費する正の数量</param>
         /// <returns>保存まで成功した場合はtrue</returns>
@@ -297,6 +361,23 @@ namespace InventoryData
             { error = "所持数が不足しているか、数量が上限を超えている"; return false; }
             long balance = Balance + moneyDelta;
             return TryCommit(next, balance, _upgradeLevels, out error);
+        }
+
+        /// <summary>複数の商品と売上を一度の保存で確定する</summary>
+        /// <param name="itemCounts">商品IDと売却数</param><param name="revenue">受取額</param><param name="error">失敗理由</param>
+        /// <returns>全件を保存できた場合true</returns><example>一括売却の確定時に呼ぶ</example>
+        internal bool TrySellBatch(IReadOnlyDictionary<int, int> itemCounts, long revenue, out string error)
+        {
+            error = "売却対象が不正";
+            if (_loadFailed || itemCounts == null || itemCounts.Count == 0 || revenue <= 0
+                || revenue > int.MaxValue - (long)Balance) return false;
+
+            // 作業用コピーだけを変更し、保存成功時に公開する
+            var next = new Dictionary<int, int>(_items);
+            foreach (var pair in itemCounts)
+                if (pair.Value <= 0 || !Apply(next, pair.Key, -(long)pair.Value)) return false;
+
+            return TryCommit(next, Balance + revenue, _upgradeLevels, out error);
         }
 
         /// <summary>所持品・残高・強化段階を保存し、成功後にだけ公開する</summary>

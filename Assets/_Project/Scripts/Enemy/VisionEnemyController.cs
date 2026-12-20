@@ -31,6 +31,16 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
     private float _rediscoveryRemaining;
     private bool _isCapturing;
     private enum EscapePhase { None, FadingOut, Hidden, FadingIn }
+
+    /// <summary>姿を消している間も夜の通常敵の位置をコンパスへ渡す</summary>
+    /// <param name="position">通常の敵の現在位置</param>
+    /// <returns>夜の通常敵が探知対象ならtrue</returns>
+    /// <example>釣り場のコンパス表示を更新するときに呼ぶ</example>
+    public bool TryGetCompassTarget(out Vector3 position)
+    {
+        position = _view != null ? _view.Position : default;
+        return _view != null && _isNight && !_isCapturing;
+    }
     private EscapePhase _escapePhase;
     private float _escapeElapsed;
     private EventInstance _heartbeat;

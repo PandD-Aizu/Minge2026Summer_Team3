@@ -40,8 +40,7 @@ namespace AutoNets
                 .Subscribe(c => _views[c.index].PlayCatch(c.fish)).AddTo(_subscriptions);
 
             // ゲームプレイを開始できる入力だけを回収に使う
-            _input.OnInteractPressed.Where(_ => _input.CanStartGameplayAction)
-                .Subscribe(_ => CollectNearest()).AddTo(_subscriptions);
+            _input.SetAutoNetInteraction(CollectNearest);
         }
 
         /// <summary>新設分の網を生成して総数が変わった表示だけを更新する</summary>
@@ -74,9 +73,9 @@ namespace AutoNets
         }
 
         /// <summary>接近範囲が重なっている場合は一番近い網一つを回収する</summary>
-        /// <remarks>戻り値はなし</remarks>
+        /// <returns>回収した場合true</returns>
         /// <example>釣り場でインタラクトを押した時に呼ぶ</example>
-        private void CollectNearest()
+        private bool CollectNearest()
         {
             int nearest = -1;
             float distance = float.PositiveInfinity;
@@ -90,12 +89,19 @@ namespace AutoNets
             }
 
             // 空の網や保存失敗には回収演出を出さない
-            if (nearest >= 0 && _service.TryCollect(nearest, out var fish)) _views[nearest].PlayCollected(fish);
+            if (nearest < 0 || !_service.TryCollect(nearest, out var fish)) return false;
+
+            _views[nearest].PlayCollected(fish);
+            return true;
         }
 
         /// <summary>シーンを離れる時に入力とRoot通知の購読を解除する</summary>
         /// <remarks>戻り値はなし</remarks>
         /// <example>FishingStageのアンロード時に呼ぶ</example>
-        public void Dispose() => _subscriptions.Dispose();
+        public void Dispose()
+        {
+            _input.SetAutoNetInteraction(null);
+            _subscriptions.Dispose();
+        }
     }
 }

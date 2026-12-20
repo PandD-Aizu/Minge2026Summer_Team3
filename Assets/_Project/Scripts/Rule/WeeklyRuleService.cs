@@ -175,9 +175,17 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
     /// <returns>対象ID、効果がなければnull</returns>
     /// <example>釣り場と交換所が操作前に呼ぶ</example>
     public int? ActiveItem(WeeklyRuleEffect kind)
+        => ActiveItemAt(kind, _progress.GameSeconds.CurrentValue);
+
+    /// <summary>指定したゲーム時刻に有効な魚種制限を返す</summary>
+    /// <param name="kind">調べる効果</param>
+    /// <param name="seconds">累積ゲーム秒</param>
+    /// <returns>有効な対象ID、なければnull</returns>
+    public int? ActiveItemAt(WeeklyRuleEffect kind, float seconds)
     {
+        int morning = (int)Math.Floor((seconds - 25200d) / 86400d);
         foreach (var effect in _state.effects)
-            if (effect.kind == kind && effect.startMorning <= MorningId && MorningId < effect.endMorning)
+            if (effect.kind == kind && effect.startMorning <= morning && morning < effect.endMorning)
                 return effect.itemId;
         return null;
     }

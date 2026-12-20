@@ -62,6 +62,14 @@ namespace SaveSettings
     [Serializable]
     public class GameplaySaveData
     {
+        public int specialQuotaVersion;
+        public bool gameCleared;
+        public float seabirdNextSeconds;
+        public bool hasSeabirdCooldown;
+        public float seabirdCooldownRemaining;
+        public bool hasFishLamp;
+        public FishLampSaveData fishLamp;
+        public System.Collections.Generic.List<FishLampSaveData> fishLamps;
         public WeeklyRuleSaveData weeklyRules;
         public GameProgressSaveData progress = new();
         public TutorialSaveData tutorial = new();
@@ -73,6 +81,19 @@ namespace SaveSettings
         public float quotaDeadlineSeconds;
         public float torchRemaining;
         public float cloakUntil;
+        public float ajiBaitUntil;
+    }
+
+    [Serializable]
+    public class FishLampSaveData
+    {
+        public string spotId;
+        public float[] position;
+        public float yaw;
+        public float[] waterPosition;
+        public System.Collections.Generic.List<int> candidateIds = new();
+        public System.Collections.Generic.List<int> fishIds = new();
+        public float nextSeconds;
     }
 
     [Serializable]
@@ -83,6 +104,7 @@ namespace SaveSettings
         public int mainStartDay;
         public System.Collections.Generic.List<int> storyFlags = new();
         public int lastCaughtFishId = -1;
+        public System.Collections.Generic.List<int> discoveredFishIds = new();
         public bool captureReturnPending;
     }
 
