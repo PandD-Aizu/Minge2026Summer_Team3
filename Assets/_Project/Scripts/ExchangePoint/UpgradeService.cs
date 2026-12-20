@@ -10,6 +10,7 @@ namespace Upgrades
     /// <summary>共有の購入段階から能力倍率を求め、強化購入を確定する</summary>
     public sealed class UpgradeService
     {
+        public const int LargeFishingGearItemId = 4005;
         private readonly Inventory _inventory;
         private readonly IReadOnlyList<UpgradeDefinition> _definitions;
         public IReadOnlyList<UpgradeDefinition> Definitions => _definitions;
@@ -22,7 +23,7 @@ namespace Upgrades
         public bool FishVisibilityEnabled => GetEffectLevel(UpgradeEffect.FishVisibility) > 0;
         public bool FishScoopEnabled => GetEffectLevel(UpgradeEffect.FishScoop) > 0;
         public bool DodgeStepEnabled => GetEffectLevel(UpgradeEffect.DodgeStep) > 0;
-        public bool LargeFishingGearEnabled => GetEffectLevel(UpgradeEffect.LargeFishingGear) > 0;
+        public bool LargeFishingGearEnabled => _inventory.Has(LargeFishingGearItemId) || GetEffectLevel(UpgradeEffect.LargeFishingGear) > 0;
         /// <summary>現在の購入段階の回避設定を取得する</summary>
         /// <param name="parameters">開始時に固定する回避設定</param>
         /// <returns>購入済みで設定が有効ならtrue</returns>

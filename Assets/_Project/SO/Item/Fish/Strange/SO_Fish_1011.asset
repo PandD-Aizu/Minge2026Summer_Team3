@@ -37,4 +37,4 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 9f6794b6512b43139ac20873eaf343d6, type: 2}
   _difficulty: 1
   _gimmickType: 0
-  _sellPrice: 100
+  _spawnWeight: 20

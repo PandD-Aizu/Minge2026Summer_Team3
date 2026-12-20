@@ -16216,8 +16216,8 @@ MonoBehaviour:
   _startupCamera: {fileID: 1958967043}
   _tutorialGuideController: {fileID: 1230366780}
   _fishingExits:
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 1065671434}
+  - {fileID: 815035328}
   _fishingExitBlockedDialogue: {fileID: 11400000, guid: 78a6d5e433d849c5ab59b09d4ea25ab9, type: 2}
 --- !u!4 &2034494601
 Transform:

@@ -8,25 +8,24 @@ using Fishing;
 using R3;
 using SaveSettings;
 using UnityEngine;
-using Upgrades;
 
 namespace InventoryData
 {
     /// <summary>集魚灯の設置、ゲーム内時刻による蓄積、未回収魚をシーン間で保持する</summary>
     public sealed class FishLampService : IDisposable
     {
-        public const int DisplayItemId = 4002;
+        public const int ItemId = 4002;
+        internal const int LegacyUpgradeId = 6;
         public const int Capacity = 3;
         public const float Interval = 3600f;
         private readonly GameProgress _progress;
-        private readonly UpgradeService _upgrades;
+        private readonly Inventory _inventory;
         private readonly ItemCatalog _items;
         private readonly WeeklyRuleService _rules;
         private readonly EconomyAssets _assets;
         private readonly IDisposable _clock;
         private List<FishLampSaveData> _states = new();
         public bool Armed { get; private set; }
-        public bool Unlocked => _upgrades.GetEffectLevel(UpgradeEffect.FishLamp) > 0;
         public bool Placed => _states.Count > 0;
         public int Count => _states.Count == 0 ? 0 : _states[0].fishIds.Count;
         public int PlacementCount => _states.Count;
@@ -35,25 +34,25 @@ namespace InventoryData
 
         /// <summary>共有時計と魚定義を使って灯りの状態を更新する</summary>
         /// <param name="progress">累積ゲーム秒</param>
-        /// <param name="upgrades">解放状態</param>
+        /// <param name="inventory">集魚灯の所持数と設置時の消費</param>
         /// <param name="items">保存した魚IDの定義</param>
         /// <param name="rules">魚種の制限</param>
-        public FishLampService(GameProgress progress, UpgradeService upgrades, ItemCatalog items, WeeklyRuleService rules,
+        public FishLampService(GameProgress progress, Inventory inventory, ItemCatalog items, WeeklyRuleService rules,
             EconomyAssets assets)
         {
             _progress = progress;
-            _upgrades = upgrades;
+            _inventory = inventory;
             _items = items;
             _rules = rules;
             _assets = assets;
             _clock = progress.GameSeconds.Subscribe(Advance);
         }
 
-        /// <summary>解放済みで未設置の灯りを手持ちにする</summary>
+        /// <summary>所持している灯りを消費せずに設置準備する</summary>
         /// <returns>装備できた場合true</returns>
         public bool TryArm()
         {
-            if (!Unlocked) return false;
+            if (!_inventory.Has(ItemId)) return false;
             Armed = true;
             Changed?.Invoke();
             return true;
@@ -110,7 +109,7 @@ namespace InventoryData
             Changed?.Invoke();
         }
 
-        /// <summary>設置と保存を一度に確定し、失敗時は手持ちへ戻す</summary>
+        /// <summary>設置と1個の消費を同じ保存で確定し、失敗時は設置準備へ戻す</summary>
         /// <param name="spotId">釣り場内の魚候補の識別子</param>
         /// <param name="pose">岸の接地姿勢</param>
         /// <param name="water">水面の寄り先</param>
@@ -119,7 +118,7 @@ namespace InventoryData
         /// <returns>保存まで成功した場合true</returns>
         public bool TryPlace(string spotId, Pose pose, Vector3 water, List<int> candidates, Func<bool> save)
         {
-            if (!Armed || !Unlocked || save == null || _assets == null || _assets.FishLampPrefab == null
+            if (!Armed || !_inventory.Has(ItemId) || save == null || _assets == null || _assets.FishLampPrefab == null
                 || !IsPositionAvailable(pose.position)) return false;
             var p = pose.position;
             var next = new FishLampSaveData
@@ -131,7 +130,7 @@ namespace InventoryData
             if (!IsValid(next)) return false;
             _states.Add(next);
             bool committed = false;
-            try { return committed = save(); }
+            try { return committed = _inventory.TryConsumeWithProgress(ItemId, save); }
             finally
             {
                 if (!committed) _states.Remove(next);
@@ -201,11 +200,11 @@ namespace InventoryData
             if (_rules?.ActiveItemAt(WeeklyRuleEffect.OnlyFish, seconds) is int forced && IsFish(forced)) return forced;
             bool night = seconds % 86400f >= 19 * 3600f || seconds % 86400f < 4 * 3600f;
             int? excluded = _rules?.ActiveItemAt(WeeklyRuleEffect.ExcludeFish, seconds);
-            var candidates = new List<int>();
+            var candidates = new List<FishDefinition>();
             foreach (int id in state.candidateIds)
                 if (id != excluded && _items.FindById(id) is FishDefinition fish && (night || !fish.IsAbnormal))
-                    candidates.Add(id);
-            return candidates.Count == 0 ? null : candidates[UnityEngine.Random.Range(0, candidates.Count)];
+                    candidates.Add(fish);
+            return candidates.Count == 0 ? null : candidates[FishSpawnLottery.DrawIndex(candidates)].ItemId;
         }
 
         /// <summary>保存できる登録済みの魚IDか返す</summary>

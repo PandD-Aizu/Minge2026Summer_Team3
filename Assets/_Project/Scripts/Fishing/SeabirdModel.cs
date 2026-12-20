@@ -100,19 +100,35 @@ namespace _Project.Scripts.Fishing
             return obj;
         }
 
-        /// <summary>運搬する物を空き缶に切り替える</summary>
-        /// <param name="can">空き缶ならtrue</param>
-        /// <example>群れの生成直後に各鳥の抽選結果を渡す</example>
-        public void SetCanCargo(bool can)
+        /// <summary>抽選された素材に合わせてくちばしの運搬物を切り替える</summary>
+        /// <param name="itemId">魚または素材のアイテムID</param>
+        public void SetMaterialCargo(int itemId)
         {
-            if (!can || _cargo == null) return;
+            if (_cargo == null) return;
+            if (itemId != SeabirdFlight.EmptyCanId && itemId != AutoNets.AutoNetSettings.WoodId
+                && itemId != AutoNets.AutoNetSettings.StoneId) return;
 
             foreach (Transform part in _cargo) part.gameObject.SetActive(false);
-            var silver = new Color(0.65f, 0.72f, 0.76f);
-            var body = Shape(_cargo, PrimitiveType.Cylinder, Vector3.zero, new Vector3(.15f, .12f, .15f), silver);
-            body.transform.localRotation = Quaternion.Euler(0f, 0f, 65f);
-        }
 
+            if (itemId == SeabirdFlight.EmptyCanId)
+            {
+                var silver = new Color(0.65f, 0.72f, 0.76f);
+                var body = Shape(_cargo, PrimitiveType.Cylinder, Vector3.zero, new Vector3(.15f, .12f, .15f), silver);
+                body.transform.localRotation = Quaternion.Euler(0f, 0f, 65f);
+            }
+            else if (itemId == AutoNets.AutoNetSettings.WoodId)
+            {
+                var wood = Shape(_cargo, PrimitiveType.Cylinder, Vector3.zero,
+                    new Vector3(.12f, .17f, .12f), new Color(.48f, .28f, .12f));
+                wood.transform.localRotation = Quaternion.Euler(0f, 0f, 80f);
+            }
+            else
+            {
+                var stone = Shape(_cargo, PrimitiveType.Sphere, Vector3.zero,
+                    new Vector3(.18f, .14f, .19f), new Color(.48f, .5f, .52f));
+                stone.transform.localRotation = Quaternion.Euler(15f, 20f, 10f);
+            }
+        }
         /// <summary>羽を動かし、運搬物の表示を切り替える</summary>
         public void Animate(float time, int index, bool carrying, Sprite fish)
         {

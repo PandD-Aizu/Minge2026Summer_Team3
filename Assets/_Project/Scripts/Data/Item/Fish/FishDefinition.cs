@@ -39,8 +39,26 @@ namespace _Project.Scripts.Data.Fish
         [SerializeField]
         private FishingGimmickType _gimmickType;
 
-        [SerializeField, Min(0)] private int _sellPrice = 100;
-        public int SellPrice => _sellPrice;
+        [Header("出現頻度と売値")]
+        [SerializeField, Range(1, 100), Tooltip("小さいほど出にくく売値が高い 60以上が白、35以上が緑、15以上が青、5以上が紫、それ未満が赤")]
+        private int _spawnWeight = 60;
+        public int SpawnWeight => Mathf.Clamp(_spawnWeight, 1, 100);
+        public int Rank => SpawnWeight switch
+        {
+            >= 60 => 1,
+            >= 35 => 2,
+            >= 15 => 3,
+            >= 5 => 4,
+            _ => 5
+        };
+        public int SellPrice => Rank switch
+        {
+            1 => 100,
+            2 => 150,
+            3 => 225,
+            4 => 325,
+            _ => 500
+        };
 
         public override ItemType ItemType => ItemType.Fish;
         public override Sprite ItemImage => _fishImage;

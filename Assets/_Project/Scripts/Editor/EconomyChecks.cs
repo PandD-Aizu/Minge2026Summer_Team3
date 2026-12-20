@@ -44,7 +44,10 @@ public static class EconomyChecks
             Check(wallet.Balance == 200 && inventory.GetCount(1001) == 1, "売却の増減");
             Check(!service.TrySell(fish, 0, out _) && !service.TrySell(fish, -1, out _), "不正数量");
             Check(!inventory.Remove(1001, -1), "負の消費");
-            Check(recipes.Length == 3, "既存交換2件とポーション調合");
+            Check(recipes.Length == 3 && recipes[0].RewardItem.ItemId == 2000
+                && recipes[1].RewardItem.ItemId == 3000
+                && recipes[2].CostFish.ItemId == 1001 && recipes[2].RewardItem.ItemId == ConsumableEffects.AjiBaitId
+                && recipes[2].CostAmount == 1 && recipes[2].RewardAmount == 1, "交換レシピ");
             Check(service.TryExchange(recipes[0], 1, out _), "直接交換");
             Check(!service.TryExchange(recipes[0], 1, out _), "連続交換の不足");
             Check(wallet.Balance == 200 && inventory.GetCount(1001) == 0, "直接交換は残高を保持");
@@ -58,6 +61,24 @@ public static class EconomyChecks
             Check(!service.TryBuy(item, 1, out _) && wallet.Balance == int.MaxValue, "所持数上限で残高を保持");
             Check(!service.TryExchange(recipes[0], int.MaxValue, out _), "交換数量の乗算上限");
             Check(Assets.Shell != null && Assets.Cooler != null && Assets.Font != null, "交換所の画像とフォント");
+
+            // 一括売却と餌の交換を独立した初期状態で検証する
+            save.WriteSaveData(new GameData { useDefaultAudioSettings = true });
+            var batchInventory = new Inventory(save);
+            var batch = new ExchangePointService(batchInventory, catalog);
+            batchInventory.Add(1001, 3);
+            batchInventory.Add(2000);
+            batchInventory.Add(4003, 2);
+            Check(batch.TryExchange(recipes[2], 1, out _) && batchInventory.GetCount(1001) == 2
+                && batchInventory.GetCount(ConsumableEffects.AjiBaitId) == 1, "餌の交換");
+            Check(!batch.TryExchange(recipes[2], 3, out _), "餌の材料不足");
+            Check(batch.TryGetSale(out var counts, out long revenue) && counts.Count == 2
+                && counts[1001] == 2 && counts[4003] == 2 && revenue == 2L * fish.SellPrice + 20, "一括売却の集計");
+            Check(batch.TrySellAll(4, revenue, out _) && batchInventory.Balance == 100 + revenue
+                && batchInventory.GetCount(1001) == 0 && batchInventory.GetCount(4003) == 0
+                && batchInventory.GetCount(2000) == 1, "一括売却の保存");
+            Check(!batch.TrySellAll(4, revenue, out _) && !batch.TrySellAll(0, 0, out _), "一括売却の再実行拒否");
+            Check(new Inventory(save).Balance == batchInventory.Balance, "一括売却の残高復元");
 
             // 旧形式と破損セーブを別々に検証する
             save.WriteSaveData(new GameData { useDefaultAudioSettings = true });

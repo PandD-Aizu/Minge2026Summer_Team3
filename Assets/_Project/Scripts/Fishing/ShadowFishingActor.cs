@@ -15,6 +15,8 @@ namespace _Project.Scripts.Fishing
     {
         private enum Phase { Waiting, Walking, Fishing, Retrieving }
 
+        // 通常カメラでの見た目確認に使う暫定の水平距離上限
+        private const float MaxCastDistance = 4f;
         [SerializeField, Min(0f)] private float _biteWaitDuration = 2.25f;
         [SerializeField, Min(0.1f)] private float _searchInterval = 1f;
         [SerializeField, Min(0.1f)] private float _arrivalDistance = 0.5f;
@@ -144,7 +146,7 @@ namespace _Project.Scripts.Fishing
             return false;
         }
 
-        /// <summary>完全な岸経路がある魚影のうち歩行距離が最短のものを選ぶ</summary>
+        /// <summary>魚影ごとに最も近い岸を探し、その中から歩行経路が最短の魚影を選ぶ</summary>
         private void Search()
         {
             var path = new NavMeshPath();
@@ -159,6 +161,9 @@ namespace _Project.Scripts.Fishing
                 toward.y = 0f;
                 if (toward.sqrMagnitude < 0.01f) toward = Vector3.forward;
                 toward.Normalize();
+                float shoreDistance = float.PositiveInfinity;
+                float shorePathLength = float.PositiveInfinity;
+                Vector3 shore = default;
                 for (int radius = 2; radius <= 10; radius += 2)
                 for (int direction = 0; direction < 8; direction++)
                 {
@@ -168,13 +173,24 @@ namespace _Project.Scripts.Fishing
                         || Mathf.Abs(hit.position.y - water.y) > 2f
                         || !NavMesh.CalculatePath(transform.position, hit.position, _agent.areaMask, path)
                         || path.status != NavMeshPathStatus.PathComplete) continue;
+                    float distance = HorizontalDistance(hit.position, water);
+                    // 到着判定の手前でも上限内になる岸だけを候補にする
+                    if (distance + _arrivalDistance > MaxCastDistance) continue;
+                    if (distance > shoreDistance) continue;
                     var corners = path.corners;
                     float length = 0f;
                     for (int i = 1; i < corners.Length; i++) length += Vector3.Distance(corners[i - 1], corners[i]);
-                    if (length >= best || !IsDryPath(path)) continue;
-                    best = length;
+                    if (distance == shoreDistance && length >= shorePathLength || !IsDryPath(path)) continue;
+                    shoreDistance = distance;
+                    shorePathLength = length;
+                    shore = hit.position;
+                }
+
+                if (shorePathLength < best)
+                {
+                    best = shorePathLength;
                     chosen = spot;
-                    destination = hit.position;
+                    destination = shore;
                 }
             }
             if (chosen == null || !NavMesh.CalculatePath(transform.position, destination, _agent.areaMask, path)
@@ -186,6 +202,14 @@ namespace _Project.Scripts.Fishing
             _target = chosen;
             _destination = destination;
             _phase = Phase.Walking;
+        }
+
+        /// <summary>高さを除いた岸と着水先の距離を返す</summary>
+        /// <param name="shore">足元または岸の座標</param><param name="water">着水先</param>
+        /// <returns>XZ平面の距離</returns><example>探索と投げる直前の判定に使う</example>
+        private static float HorizontalDistance(Vector3 shore, Vector3 water)
+        {
+            return Vector2.Distance(new Vector2(shore.x, shore.z), new Vector2(water.x, water.z));
         }
 
         /// <summary>完全な経路上に水際の低い領域が含まれないか調べる</summary>
@@ -224,13 +248,18 @@ namespace _Project.Scripts.Fishing
         private void BeginFishing()
         {
             if (!_cast.IsConfigured) { WaitForSearch(); return; }
+            Vector3 castPosition = _target.CastPosition;
+            if (HorizontalDistance(transform.position, castPosition) > MaxCastDistance)
+            {
+                WaitForSearch();
+                return;
+            }
             _reservation = _target.TryReserveForShadow();
             if (_reservation == null) { WaitForSearch(); return; }
             _fish = _target.TargetProvider.GetFishForCatch();
             if (_fish == null) { EndFishing(); return; }
 
             _agent.ResetPath();
-            Vector3 castPosition = _target.CastPosition;
             Vector3 direction = castPosition - transform.position;
             direction.y = 0f;
             if (direction.sqrMagnitude > 0.0001f) transform.forward = direction;

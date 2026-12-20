@@ -15,7 +15,7 @@ using Upgrades;
 public static class LargeFishingSetup
 {
     private const string FishPath = "Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1026_大型アカエイ.asset";
-    private const string UpgradePath = "Assets/_Project/AddressableAssets/Economy/Upgrades/LargeFishingGear.asset";
+    private const string GearPath = "Assets/_Project/SO/Item/Gear/SO_Gear_4005_LargeFishingGear.asset";
     private const string ScenePath = "Assets/_Project/Scenes/FishingStage.unity";
 
     /// <summary>未登録の専用データを作り、釣り場へ接続する</summary>
@@ -43,28 +43,22 @@ public static class LargeFishingSetup
         }
         AppendReference(catalog, "_items", fish);
 
-        var upgrade = AssetDatabase.LoadAssetAtPath<UpgradeDefinition>(UpgradePath);
-        if (upgrade == null)
+        var gear = AssetDatabase.LoadAssetAtPath<_Project.Scripts.Data.Gear.GearDefinition>(GearPath);
+        if (gear == null)
         {
-            var existing = new SerializedObject(economy).FindProperty("_upgrades");
-            for (int i = 0; i < existing.arraySize; i++)
-                if (((UpgradeDefinition)existing.GetArrayElementAtIndex(i).objectReferenceValue).Id == 10)
-                    throw new InvalidOperationException("強化ID 10 は使用済み");
-            upgrade = ScriptableObject.CreateInstance<UpgradeDefinition>();
-            var data = new SerializedObject(upgrade);
-            data.FindProperty("_id").intValue = 10;
-            data.FindProperty("_displayName").stringValue = "大物用釣り具";
-            data.FindProperty("_description").stringValue = "最終ノルマの大型アカエイを釣れる";
-            data.FindProperty("_effect").intValue = (int)UpgradeEffect.LargeFishingGear;
-            data.FindProperty("_maxLevel").intValue = 1;
-            var stages = data.FindProperty("_stages");
-            stages.arraySize = 1;
-            stages.GetArrayElementAtIndex(0).FindPropertyRelative("_price").intValue = 100;
-            stages.GetArrayElementAtIndex(0).FindPropertyRelative("_effectAmount").floatValue = 0;
+            if (catalog.FindById(UpgradeService.LargeFishingGearItemId) != null)
+                throw new InvalidOperationException("大物用釣り具のIDは使用済み");
+            gear = UnityEngine.Object.Instantiate(catalog.FindById(4002) as _Project.Scripts.Data.Gear.GearDefinition);
+            var data = new SerializedObject(gear);
+            data.FindProperty("itemId").intValue = UpgradeService.LargeFishingGearItemId;
+            data.FindProperty("itemName").stringValue = "大物用釣り具";
+            data.FindProperty("description").stringValue = "最終ノルマの大型アカエイを釣れる";
+            data.FindProperty("_purchasePrice").intValue = 100000;
+            data.FindProperty("_gearImage").objectReferenceValue = null;
             data.ApplyModifiedPropertiesWithoutUndo();
-            AssetDatabase.CreateAsset(upgrade, UpgradePath);
+            AssetDatabase.CreateAsset(gear, GearPath);
         }
-        AppendReference(economy, "_upgrades", upgrade);
+        AppendReference(catalog, "_items", gear);
 
         var quota = AssetDatabase.LoadAssetAtPath<QuotaData>("Assets/_Project/SO/Quota/SO_Week4_Quota.asset");
         var quotaData = new SerializedObject(quota);

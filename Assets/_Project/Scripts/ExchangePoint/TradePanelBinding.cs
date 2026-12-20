@@ -25,8 +25,10 @@ namespace ExchangePoint
             public ExchangeRecipeDefinition Recipe;
             public UpgradeDefinition Upgrade;
             public bool NetUpgrade;
+            public bool AllItems;
             public int Mode;
             public TMP_Text Label;
+            public Image RankStripe;
         }
         private readonly Dictionary<Transform, Offer> _offers = new();
         private readonly ExchangePointService _service;
@@ -53,6 +55,7 @@ namespace ExchangePoint
         private float _nextInput;
         private bool _held;
         private string _result = "";
+        private long _shownItemCount, _shownRevenue;
 
         /// <summary>既存一覧の枠を商品データから構築する</summary>
         /// <param name="root">ロード済み一覧</param><param name="navigation">既存カーソル</param>
@@ -92,10 +95,12 @@ namespace ExchangePoint
                 var fitter = content.GetComponent<ContentSizeFitter>() ?? content.gameObject.AddComponent<ContentSizeFitter>();
                 fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
                 foreach (Transform child in content) { child.gameObject.SetActive(false); UnityEngine.Object.Destroy(child.gameObject); }
+                if (mode == 0)
+                    AddOffer(content, new Offer { AllItems = true, Mode = 0 }, open);
                 if (mode < 2)
                 {
                     foreach (var item in service.Catalog.Items)
-                        if (item != null && (mode == 0 ? item is FishDefinition || item is MaterialDefinition material && material.SellPrice > 0 : !(item is FishDefinition) && item.PurchasePrice > 0))
+                        if (item != null && (mode == 0 ? item is FishDefinition || item is MaterialDefinition material && material.SellPrice > 0 : !(item is FishDefinition) && item.ItemId != InventoryData.ConsumableEffects.AjiBaitId && item.PurchasePrice > 0))
                             AddOffer(content, new Offer { Item = item, Mode = mode }, open);
                 }
                 else if (mode == 2)
@@ -137,7 +142,7 @@ namespace ExchangePoint
             var rect = (RectTransform)picture.transform;
             rect.anchorMin = new Vector2(0.15f, 0.45f); rect.anchorMax = new Vector2(0.85f, 0.98f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
-            picture.GetComponent<Image>().sprite = offer.Upgrade != null ? offer.Upgrade.Icon : offer.Item.ItemImage;
+            picture.GetComponent<Image>().sprite = offer.AllItems ? _assets.Shell : offer.Upgrade != null ? offer.Upgrade.Icon : offer.Item.ItemImage;
             picture.GetComponent<Image>().enabled = picture.GetComponent<Image>().sprite != null;
             if (offer.Upgrade != null && offer.Upgrade.Icon == null)
             {
@@ -145,6 +150,19 @@ namespace ExchangePoint
             }
             picture.GetComponent<Image>().preserveAspect = true;
             picture.GetComponent<Image>().raycastTarget = false;
+            if (offer.Item is FishDefinition || offer.Upgrade != null || offer.NetUpgrade)
+            {
+                var stripe = new GameObject("RankStripe", typeof(RectTransform), typeof(Image), typeof(Outline));
+                var stripeRect = (RectTransform)stripe.transform;
+                stripeRect.SetParent(row.transform, false);
+                stripeRect.anchorMin = new Vector2(0f, 0.12f);
+                stripeRect.anchorMax = new Vector2(0f, 0.88f);
+                stripeRect.offsetMin = new Vector2(5f, 0f);
+                stripeRect.offsetMax = new Vector2(12f, 0f);
+                offer.RankStripe = stripe.GetComponent<Image>();
+                offer.RankStripe.raycastTarget = false;
+                stripe.GetComponent<Outline>().effectColor = new Color32(45, 45, 45, 255);
+            }
             _offers.Add(row.transform, offer);
             row.GetComponent<Button>().onClick.AddListener(() => { Select(row.transform); open(); });
         }
@@ -167,6 +185,11 @@ namespace ExchangePoint
             foreach (var pair in _offers)
             {
                 var offer = pair.Value;
+                if (offer.AllItems)
+                {
+                    offer.Label.text = "全ての売り物を売る";
+                    continue;
+                }
                 if (offer.Upgrade != null)
                 {
                     int level = _upgrades.GetLevel(offer.Upgrade);
@@ -177,6 +200,7 @@ namespace ExchangePoint
                         : $"Lv {level} / {offer.Upgrade.MaxLevel}";
                     offer.Label.text = $"{offer.Upgrade.DisplayName}\n{levelText}\n"
                         + (next == null ? "強化上限" : $"次の強化 {next.Price:N0}");
+                    offer.RankStripe.color = RankColor(ProgressRank(level, offer.Upgrade.MaxLevel));
                     continue;
                 }
 
@@ -194,10 +218,17 @@ namespace ExchangePoint
                 {
                     offer.Label.text = offer.NetUpgrade ? $"自動網の強化\nLv {_service.Nets.Level} / {AutoNetSettings.MaxLevel}"
                         : $"自動網\n設置数 {_service.Nets.Count} / {_service.Nets.Settings.MaxNets}";
+                    if (offer.NetUpgrade)
+                        offer.RankStripe.color = RankColor(ProgressRank(_service.Nets.Level, AutoNetSettings.MaxLevel));
                     continue;
                 }
                 int count = _service.Inventory.GetCount(offer.Item.ItemId);
                 offer.Label.text = offer.Item.ItemName + "\n所持 " + count;
+                if (offer.Item is FishDefinition fish)
+                {
+                    offer.RankStripe.color = RankColor(fish.Rank);
+                    if (offer.Mode == 0) offer.Label.text += $"\n売値 {fish.SellPrice:N0}";
+                }
 
                 // 売却一覧は所持中の魚だけを表示し、再入手時には同じ枠を再表示する
                 if (offer.Mode != 0) continue;
@@ -211,6 +242,27 @@ namespace ExchangePoint
             if (saleVisibilityChanged && _navigation.ActiveTab == 0) _navigation.SelectItem(previousCursor);
             UpdateDetail();
         }
+
+        /// <summary>購入済み回数を強化の5色に割り当てる</summary>
+        /// <param name="level">購入済み回数</param>
+        /// <param name="maximum">購入できる最大回数</param>
+        /// <returns>白の1から赤の5までのランク</returns>
+        /// <example>20段階の強化はLv 1〜4で白、Lv 17〜20で赤になる</example>
+        private static int ProgressRank(int level, int maximum)
+            => level <= 0 || maximum <= 0 ? 1 : Mathf.Clamp(Mathf.CeilToInt(5f * level / maximum), 1, 5);
+
+        /// <summary>魚と強化に共通のランク色を返す</summary>
+        /// <param name="rank">白の1から赤の5までのランク</param>
+        /// <returns>一覧の帯に使う色</returns>
+        /// <example>RankColor(5)で赤を取得する</example>
+        private static Color RankColor(int rank) => rank switch
+        {
+            2 => new Color32(68, 161, 82, 255),
+            3 => new Color32(51, 112, 211, 255),
+            4 => new Color32(147, 77, 193, 255),
+            5 => new Color32(205, 58, 67, 255),
+            _ => Color.white
+        };
 
         /// <summary>売り切った商品の次に在庫がある商品枠を一覧順で探す</summary>
         /// <returns>売却できる別の商品がなければnull</returns>
@@ -226,7 +278,7 @@ namespace ExchangePoint
             for (int step = 1; step < parent.childCount; step++)
             {
                 var row = parent.GetChild((current.GetSiblingIndex() + step) % parent.childCount);
-                if (_offers.TryGetValue(row, out var offer) && offer.Mode == 0
+                if (_offers.TryGetValue(row, out var offer) && offer.Mode == 0 && !offer.AllItems
                     && _service.Inventory.GetCount(offer.Item.ItemId) > 0)
                     return (RectTransform)row;
             }
@@ -318,6 +370,7 @@ namespace ExchangePoint
         private int Maximum()
         {
             if (_selected == null) return 0;
+            if (_selected.AllItems) return _shownItemCount > 0 ? 1 : 0;
             if (_selected.NetUpgrade)
             {
                 var nets = _service.Nets;
@@ -327,7 +380,8 @@ namespace ExchangePoint
             }
             if (_selected.Mode == 1 && _selected.Item.ItemId == AutoNetSettings.NetId && _service.Nets != null)
                 return Math.Min(_service.Nets.Settings.MaxNets - _service.Nets.Count, _service.Inventory.Balance / _selected.Item.PurchasePrice);
-            if (_selected.Mode == 1 && _selected.Item.ItemId == InventoryData.ConsumableEffects.EnemyCompassId)
+            if (_selected.Mode == 1 && (_selected.Item.ItemId == InventoryData.ConsumableEffects.EnemyCompassId
+                || _selected.Item.ItemId == UpgradeService.LargeFishingGearItemId))
                 return _service.Inventory.GetCount(_selected.Item.ItemId) == 0
                     && _service.Inventory.Balance >= _selected.Item.PurchasePrice ? 1 : 0;
             if (_selected.Upgrade != null)
@@ -344,7 +398,7 @@ namespace ExchangePoint
         /// <param name="delta">増減方向</param><example>＋ボタンは1を渡す</example>
         private void ChangeQuantity(int delta)
         {
-            if (_selected?.Mode == 3) return;
+            if (_selected?.Mode == 3 || _selected?.AllItems == true) return;
             _quantity = (int)Math.Max(1L, Math.Min(Math.Max(1, Maximum()), (long)_quantity + delta));
             _result = ""; UpdateDetail();
         }
@@ -370,6 +424,31 @@ namespace ExchangePoint
             _detail.rectTransform.anchorMax = upgrading ? new Vector2(0.94f, 0.70f) : new Vector2(0.78f, 0.61f);
             if (_selected.NetUpgrade) { UpdateNetUpgradeDetail(); return; }
             if (upgrading) { UpdateUpgradeDetail(); return; }
+            if (_selected.AllItems)
+            {
+                bool valid = _service.TryGetSale(out var counts, out _shownRevenue);
+                _shownItemCount = 0;
+                foreach (var count in counts.Values) _shownItemCount += count;
+                if (!valid) { _shownItemCount = 0; _shownRevenue = 0; }
+                _tradeTitle.text = "全ての売り物を売る";
+                _fishPicture.sprite = _assets.Shell;
+                _fishLabel.text = $"売却対象 {_shownItemCount:N0}点";
+                _receivedPicture.sprite = _assets.Shell;
+                _receivedPicture.enabled = _assets.Shell != null;
+                _receivedAmount.text = $"× {_shownRevenue:N0}";
+                _givenAmount.text = $"× {_shownItemCount:N0}";
+                _quantityLabel.text = "一括";
+                _maximumLabel.text = "";
+                _walletLabel.text = _service.Inventory.Balance.ToString("N0");
+                _receiveArrow.Configure(false, true);
+                _giveArrow.Configure(true, false);
+                _stationLabel.text = "集荷場";
+                _controls.text = "J  売却     Esc  戻る";
+                _detail.text = _result;
+                _confirm.interactable = valid && _shownItemCount > 0
+                    && _shownRevenue <= int.MaxValue - (long)_service.Inventory.Balance;
+                return;
+            }
             var item = _selected.Item;
             bool exchange = _selected.Mode == 2;
             bool buying = _selected.Mode == 1;
@@ -480,7 +559,8 @@ namespace ExchangePoint
             _lastFrame = Time.frameCount;
             int balanceBefore = _service.Inventory.Balance;
             string error;
-            bool success = _selected.NetUpgrade ? _service.Nets.TryUpgrade(_displayedLevel, out error)
+            bool success = _selected.AllItems ? _service.TrySellAll(_shownItemCount, _shownRevenue, out error)
+                : _selected.NetUpgrade ? _service.Nets.TryUpgrade(_displayedLevel, out error)
                 : _selected.Upgrade != null ? _upgrades.TryBuy(_selected.Upgrade, _displayedLevel, out error)
                 : _selected.Mode == 0 ? (_selected.Item is FishDefinition fish
                     ? _service.TrySell(fish, _quantity, out error)
@@ -492,7 +572,7 @@ namespace ExchangePoint
             _quantity = Math.Min(_quantity, Math.Max(1, Maximum()));
 
             // 売り切ったら詳細を開いたまま次の商品へ移し、次の確定で全数を売れるようにする
-            RectTransform nextSale = success && _selected.Mode == 0 && Maximum() == 0 ? FindNextSale() : null;
+            RectTransform nextSale = success && !_selected.AllItems && _selected.Mode == 0 && Maximum() == 0 ? FindNextSale() : null;
             Refresh();
             if (nextSale != null)
             {
@@ -501,7 +581,7 @@ namespace ExchangePoint
                 _navigation.SelectItem(nextSale);
                 UpdateDetail();
             }
-            else if (success && _selected.Mode == 0 && Maximum() == 0)
+            else if (success && !_selected.AllItems && _selected.Mode == 0 && Maximum() == 0)
             {
                 _result = "売却できる商品がありません";
                 UpdateDetail();

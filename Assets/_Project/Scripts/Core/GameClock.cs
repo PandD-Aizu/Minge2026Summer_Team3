@@ -5,6 +5,7 @@ using UnityEngine;
 
 public class GameClock : ITickable
 {
+    private const float GameSecondsPerRealSecond = 24f * 60f * 60f / (5f * 60f);
     private readonly GameProgress _gameProgress;
     private readonly ClockController _clockController;
 
@@ -18,14 +19,14 @@ public class GameClock : ITickable
         _clockController = clockController;
     }
 
-    /// <summary>停止要求がなければ、timeScale適用後の経過秒数の60倍だけ時計を進める</summary>
+    /// <summary>停止要求がなければ、timeScale適用後の経過秒数に時計の進行倍率を掛けて進める</summary>
     /// <example>VContainerが毎フレーム呼ぶ ポーズ中はTime.deltaTimeが0になる</example>
     public void Tick()
     {
         // 自動進行だけを止め、チュートリアルなどからの明示的な時刻変更は許可する
         if (_clockController.IsPaused) return;
 
-        _gameProgress.AdvanceGameTimeSeconds(Time.deltaTime * 60.0f);
+        _gameProgress.AdvanceGameTimeSeconds(Time.deltaTime * GameSecondsPerRealSecond);
     }
 
 

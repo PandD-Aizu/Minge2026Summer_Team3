@@ -177,7 +177,7 @@ public static class AutoNetChecks
             {
                 var data = new SerializedObject(fish[i]);
                 data.FindProperty("itemId").intValue = 9000 + i;
-                data.FindProperty("_sellPrice").intValue = 10 + 90 * i;
+                data.FindProperty("_spawnWeight").intValue = 60 - i;
                 data.ApplyModifiedPropertiesWithoutUndo();
                 array.GetArrayElementAtIndex(i + 1).objectReferenceValue = fish[i];
             }

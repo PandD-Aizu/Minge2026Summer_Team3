@@ -94,8 +94,21 @@ namespace _Project.Scripts.Fishing
             }
             var reservation = spot.TryReserve();
             if (reservation == null) return;
+            if (!_quota.TryBeginFishing())
+            {
+                reservation.Dispose();
+                return;
+            }
             _session = CancellationTokenSource.CreateLinkedTokenSource(_reader.GetCancellationTokenOnDestroy(), spot.GetCancellationTokenOnDestroy());
-            RunAsync(fish, spot, reservation, _session, targets).Forget();
+            RunWithQuotaAsync(fish, spot, reservation, _session, targets).Forget();
+        }
+
+        /// <summary>釣果と操作の復元が終わってから期限判定へ制御を渡す</summary>
+        private async UniTask RunWithQuotaAsync(FishDefinition fish, FishingSpot spot, IDisposable reservation,
+            CancellationTokenSource session, FishingTargetProvider targets)
+        {
+            try { await RunAsync(fish, spot, reservation, session, targets); }
+            finally { _quota.EndFishing(); }
         }
 
         /// <summary>キャストから結果まで進め、すべての終了経路で確保したリソースを解放する</summary>

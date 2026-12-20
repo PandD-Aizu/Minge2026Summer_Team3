@@ -1,4 +1,5 @@
 using System;
+using AutoNets;
 using System.Collections.Generic;
 using _Project.Scripts.Core;
 using _Project.Scripts.Data;
@@ -24,12 +25,18 @@ namespace _Project.Scripts.Fishing
         private readonly PlayerInputReader _player;
         private readonly WeeklyRuleService _rules;
         private readonly EconomyAssets _assets;
+        private sealed class Flight
+        {
+            public GameObject Root;
+            public List<SeabirdModel> Models = new();
+            public List<Vector3> Offsets = new();
+            public Vector3 Start, Water, Lateral;
+            public float Elapsed;
+        }
         private FishingTargetProvider[] _targets;
-        private GameObject _flock;
         private GameObject _notice;
-        private List<SeabirdModel> _models;
-        private Vector3 _start, _water, _lateral;
-        private float _flightElapsed;
+        private readonly List<Flight> _flights = new();
+        private readonly System.Random _formationRandom = new();
         private int _lastLevel;
         private bool _disposed;
 
@@ -79,7 +86,7 @@ namespace _Project.Scripts.Fishing
             UpdateFlight();
             float remaining = Mathf.Max(0f, _save.SeabirdCooldownRemaining - Time.deltaTime);
             _save.SetSeabirdCooldown(remaining);
-            if (remaining > 0f || _models != null) return;
+            if (remaining > 0f) return;
 
             Dispatch(true);
         }
@@ -99,15 +106,15 @@ namespace _Project.Scripts.Fishing
                     && target.FishCandidates != null && target.FishCandidates.Count > 0) spots.Add(target);
             if (spots.Count == 0) return;
 
-            // 主人公に近い釣り場を使い、遠方の飛行で群れが見失われるのを防ぐ
+            // 主人公から離れた釣り場を優先して海鳥の採集先を選ぶ
             var selected = spots[0];
-            float nearest = float.PositiveInfinity;
+            float farthest = float.NegativeInfinity;
             foreach (var spot in spots)
             {
                 Vector3 distance = spot.transform.position - _player.transform.position;
                 distance.y = 0f;
-                if (distance.sqrMagnitude >= nearest) continue;
-                nearest = distance.sqrMagnitude;
+                if (distance.sqrMagnitude <= farthest) continue;
+                farthest = distance.sqrMagnitude;
                 selected = spot;
             }
             var candidates = new List<FishDefinition>();
@@ -127,14 +134,24 @@ namespace _Project.Scripts.Fishing
             var items = new Dictionary<int, int>();
             var fishIds = new List<int>();
             int birds = Birds(level);
-            var cans = new bool[birds];
+            var cargo = new int[birds];
+            int cans = 0, wood = 0, stone = 0;
             for (int i = 0; i < birds; i++)
             {
                 // 魚の候補がない場合は出発を待ち、設定された抽選率を保つ
                 if (candidates.Count == 0) return;
-                cans[i] = UnityEngine.Random.value >= 0.5f;
-                int id = cans[i] ? EmptyCanId : candidates[UnityEngine.Random.Range(0, candidates.Count)].ItemId;
-                if (!cans[i]) fishIds.Add(id);
+                // 8通りのうち魚を4、空き缶を2、木材と石ころを各1にする
+                int roll = UnityEngine.Random.Range(0, 8);
+                int id;
+                if (roll < 4)
+                {
+                    id = candidates[FishSpawnLottery.DrawIndex(candidates)].ItemId;
+                    fishIds.Add(id);
+                }
+                else if (roll < 6) { id = EmptyCanId; cans++; }
+                else if (roll == 6) { id = AutoNetSettings.WoodId; wood++; }
+                else { id = AutoNetSettings.StoneId; stone++; }
+                cargo[i] = id;
                 items.TryGetValue(id, out int count);
                 items[id] = count + 1;
             }
@@ -149,78 +166,109 @@ namespace _Project.Scripts.Fishing
 
             if (showFlight)
             {
-                StartFlight(cans, selected.transform.position);
-                ShowNotice(fishIds.Count, birds - fishIds.Count);
+                StartFlight(cargo, selected.transform.position);
+                ShowNotice(fishIds.Count, cans, wood, stone);
             }
         }
 
         /// <summary>運搬確定後の群れを釣り場に生成する</summary>
-        /// <param name="cans">各鳥が空き缶を運ぶ場合true</param><param name="water">向かう海面</param>
+        /// <param name="cargo">各鳥の運搬アイテムID</param><param name="water">向かう海面</param>
         /// <example>保存成功後に呼ぶ</example>
-        private void StartFlight(bool[] cans, Vector3 water)
+        private void StartFlight(int[] cargo, Vector3 water)
         {
-            _water = water;
-            _start = _player.transform.position + Vector3.up * 1.5f;
+            var flight = new Flight { Water = water };
             var camera = Camera.main;
-            _lateral = camera != null ? camera.transform.right : Vector3.right;
-            _lateral.y = 0f;
-            _lateral.Normalize();
+            flight.Lateral = camera != null ? camera.transform.right : Vector3.right;
+            flight.Lateral.y = 0f;
+            flight.Lateral.Normalize();
 
-            // 飛行表示を主人公の近くに収め、遠い釣り場でも画面内に見せる
-            Vector3 travel = _water - _start;
-            Vector3 horizontal = new Vector3(travel.x, 0f, travel.z);
-            if (horizontal.magnitude > 6f)
+            // 採集先に近い側の画面端から飛来させる
+            Vector3 shore = _player.transform.position + Vector3.up * 1.5f;
+            float side = Vector3.Dot(flight.Water - shore, flight.Lateral) >= 0f ? 1f : -1f;
+            flight.Start = shore + flight.Lateral * (side * 12f) + Vector3.up * 2f;
+            if (camera != null)
             {
-                horizontal = horizontal.normalized * 6f;
-                _water = _start + horizontal;
-                _water.y = _player.transform.position.y;
+                Vector3 viewport = camera.WorldToViewportPoint(shore);
+                viewport.x = side > 0f ? 1.15f : -0.15f;
+                viewport.y = Mathf.Clamp(viewport.y + 0.15f, 0.15f, 0.85f);
+                viewport.z = Mathf.Max(viewport.z, camera.nearClipPlane + 1f);
+                flight.Start = camera.ViewportToWorldPoint(viewport);
             }
-            _flightElapsed = 0f;
-            _flock = new GameObject("Seabird flight");
-            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(_flock, _player.gameObject.scene);
-            _models = new List<SeabirdModel>();
-            for (int i = 0; i < cans.Length; i++)
+            flight.Root = new GameObject("Seabird flight");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(flight.Root, _player.gameObject.scene);
+            for (int i = 0; i < cargo.Length; i++)
             {
                 var model = SeabirdModel.Create(_assets.SeabirdPrefab);
-                model.transform.SetParent(_flock.transform, false);
-                model.transform.position = _start + _lateral * ((i - (cans.Length - 1) * 0.5f) * 0.32f);
-                model.SetCanCargo(cans[i]);
-                _models.Add(model);
+                model.transform.SetParent(flight.Root.transform, false);
+                // 各鳥の位置を一度だけ抽選し、飛行中も群れの広がりを保つ
+                Vector3 offset = CreateFormationOffset(flight.Lateral);
+                flight.Offsets.Add(offset);
+                model.transform.position = flight.Start + offset;
+                model.SetMaterialCargo(cargo[i]);
+                flight.Models.Add(model);
             }
+            _flights.Add(flight);
+        }
+
+        /// <summary>横、高さ、前後に広がる群れの中から一羽の位置を選ぶ</summary>
+        /// <param name="lateral">水平面上の横方向</param>
+        /// <returns>群れの中心からの位置差</returns><example>飛行開始時に各鳥へ一度割り当てる</example>
+        private Vector3 CreateFormationOffset(Vector3 lateral)
+        {
+            Vector3 sample;
+            do
+            {
+                sample = new Vector3((float)_formationRandom.NextDouble() * 2f - 1f,
+                    (float)_formationRandom.NextDouble() * 2f - 1f,
+                    (float)_formationRandom.NextDouble() * 2f - 1f);
+            } while (sample.sqrMagnitude > 1f);
+
+            Vector3 forward = Vector3.Cross(lateral, Vector3.up).normalized;
+            return lateral * (sample.x * 2f) + Vector3.up * (sample.y * 1.2f)
+                + forward * (sample.z * 2f);
         }
 
         /// <summary>群れを海面へ飛ばし、岸へ戻ったら表示を片付ける</summary>
         /// <example>Tickから停止していない間だけ呼ぶ</example>
         private void UpdateFlight()
         {
-            if (_models == null) return;
-            if (_flock == null) { ClearFlight(); return; }
-            _flightElapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(_flightElapsed / 2.5f);
-            Vector3 shore = _player.transform.position + Vector3.up * 1.5f;
-            for (int i = 0; i < _models.Count; i++)
+            for (int index = _flights.Count - 1; index >= 0; index--)
             {
-                var model = _models[i];
-                if (model == null) continue;
-                float arc = Mathf.Sin(t * Mathf.PI);
-                Vector3 pos = Vector3.Lerp(_start, shore, t)
-                    + (_water - Vector3.Lerp(_start, shore, 0.5f)) * arc
-                    + Vector3.up * (arc * (2f + i * 0.2f));
-                pos += _lateral * ((i - (_models.Count - 1) * 0.5f) * 0.32f);
-                Vector3 direction = pos - model.transform.position;
-                model.transform.position = pos;
-                if (direction.sqrMagnitude > 0.00001f)
-                    model.transform.rotation = Quaternion.Slerp(model.transform.rotation,
-                        Quaternion.LookRotation(direction), 1f - Mathf.Exp(-Time.deltaTime * 8f));
-                model.Animate(_flightElapsed, i, t > 0.5f, null);
+                var flight = _flights[index];
+                if (flight.Root == null) { _flights.RemoveAt(index); continue; }
+                flight.Elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(flight.Elapsed / _assets.SeabirdFlightDuration);
+                Vector3 shore = _player.transform.position + Vector3.up * 1.5f;
+                for (int i = 0; i < flight.Models.Count; i++)
+                {
+                    var model = flight.Models[i];
+                    if (model == null) continue;
+                    float arc = Mathf.Sin(t * Mathf.PI);
+                    Vector3 pos = Vector3.Lerp(flight.Start, shore, t)
+                        + (flight.Water - Vector3.Lerp(flight.Start, shore, 0.5f)) * arc
+                        + Vector3.up * (arc * 2f);
+                    pos += flight.Offsets[i];
+                    // 小さな揺れの位相を変え、飛行中も自然な位置差をつける
+                    pos += Vector3.up * (Mathf.Sin(flight.Elapsed * 2f + i * 1.7f) * 0.15f);
+                    Vector3 direction = pos - model.transform.position;
+                    model.transform.position = pos;
+                    if (direction.sqrMagnitude > 0.00001f)
+                        model.transform.rotation = Quaternion.Slerp(model.transform.rotation,
+                            Quaternion.LookRotation(direction), 1f - Mathf.Exp(-Time.deltaTime * 8f));
+                    model.Animate(flight.Elapsed, i, t > 0.5f, null);
+                }
+                if (t >= 1f)
+                {
+                    UnityEngine.Object.Destroy(flight.Root);
+                    _flights.RemoveAt(index);
+                }
             }
-            if (t >= 1f) ClearFlight();
         }
 
         /// <summary>確定した魚と空き缶の個数を短時間表示する</summary>
-        /// <param name="fish">魚の匹数</param><param name="cans">空き缶の個数</param>
+        /// <param name="fish">魚の匹数</param><param name="cans">空き缶の個数</param><param name="wood">木材の個数</param><param name="stone">石ころの個数</param>
         /// <example>配達保存に成功したときに呼ぶ</example>
-        private void ShowNotice(int fish, int cans)
+        private void ShowNotice(int fish, int cans, int wood, int stone)
         {
             if (_notice != null) UnityEngine.Object.Destroy(_notice);
             _notice = new GameObject("Seabird delivery");
@@ -234,8 +282,8 @@ namespace _Project.Scripts.Fishing
             var panel = new GameObject("Delivery background", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(_notice.transform, false);
             var panelRect = (RectTransform)panel.transform;
-            panelRect.anchorMin = new Vector2(0.32f, 0.07f);
-            panelRect.anchorMax = new Vector2(0.68f, 0.14f);
+            panelRect.anchorMin = new Vector2(0.18f, 0.07f);
+            panelRect.anchorMax = new Vector2(0.82f, 0.14f);
             panelRect.offsetMin = panelRect.offsetMax = Vector2.zero;
             var background = panel.GetComponent<Image>();
             background.color = new Color(0.08f, 0.16f, 0.20f, 0.90f);
@@ -244,7 +292,7 @@ namespace _Project.Scripts.Fishing
             var label = new GameObject("Delivery", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             label.transform.SetParent(panel.transform, false);
             if (_assets.Font != null) label.font = _assets.Font;
-            label.text = $"海鳥が運搬　魚 ×{fish}　空き缶 ×{cans}";
+            label.text = $"海鳥が運搬　魚 ×{fish}　空き缶 ×{cans}　木材 ×{wood}　石ころ ×{stone}";
             label.fontSize = 30;
             label.color = Color.white;
             label.alignment = TextAlignmentOptions.Center;
@@ -261,9 +309,9 @@ namespace _Project.Scripts.Fishing
         /// <example>保存済み運搬物は再加算しない</example>
         private void ClearFlight()
         {
-            if (_flock != null) UnityEngine.Object.Destroy(_flock);
-            _flock = null;
-            _models = null;
+            foreach (var flight in _flights)
+                if (flight.Root != null) UnityEngine.Object.Destroy(flight.Root);
+            _flights.Clear();
         }
 
         /// <summary>シーン終了時に表示と購読を解放する</summary>

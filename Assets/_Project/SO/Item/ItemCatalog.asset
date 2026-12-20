@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ItemCatalog
   m_EditorClassIdentifier: Assembly-CSharp::_Project.Scripts.Data.Item.ItemCatalog
   _items:
+  - {fileID: 11400000, guid: b7e20d853c2e4d86a1f438b932c05e45, type: 2}
   - {fileID: 11400000, guid: 9b2f671aa3eb44e2ac52d890c4d30a71, type: 2}
   - {fileID: 11400000, guid: 1ccb6ed2e8ad32840be777f7317c75c1, type: 2}
   - {fileID: 11400000, guid: 8f9f98a0233aa5b459b49ea41a4231a6, type: 2}

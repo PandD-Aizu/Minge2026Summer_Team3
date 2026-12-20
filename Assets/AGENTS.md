@@ -3132,6 +3132,164 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合SHA-256: `094ed8a2cacc11abc27829461b9a49f9e563051e0431597841def547068c3cda`
 
+#### 9-2bz. 魚の出現頻度・売値と強化のランク色
+
+【実装】魚26種に出現重みを設定し、白・緑・青・紫・赤の順に売値を100・150・225・325・500へ割り当てた　集荷所の強化一覧は購入進行度を同じ5色で表示する
+【検証】UnityでEconomy・Auto Net・Fishing Contentの既存チェックが合格　取引Prefabのプレビューで魚の5色と売値を確認し、20段階強化の色区分を確認した　ゲーム本編での目視は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1001_Aji.asset` | `36737a540a1ec6d277d5ecdb6a95d0b27e03a1be7a38573cb44ddc77f90ef236` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1002_bintyomaguro.asset` | `578adfea4912aa0c630f9b3b0cdada069b5c4d58e2a5ed29b22f935f837f259d` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1003_madako.asset` | `5a1762a281a79dd7e629523be9a52fc74138720f2c96bf39b9f03f3d5d8add63` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1004_kasago.asset` | `ab0bad143929d1e92fdfabefe4c53a7a6dd21ef0b79eead6d047fbe3490fcd61` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1005_akaei.asset` | `ac32fefb746b3059c7feba55479e79ff5c394e0e963817c941246c6f7c40200e` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1006_madai.asset` | `45c764ad95488b27eaf41932a7b6f0b6b04015a1f8c19116117f1a9dcb5efbc6` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1007_aoriika.asset` | `01b187befefb3e43201fb5b25f6698274dbc3dbe79e55cb804e7ddbc300f39f4` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1008_kawahagi.asset` | `d03978d80afd963a6e0828d908a9decf13b8302c56ef1178662320d7ef8129e6` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1014_Kobudai.asset` | `8649a2353cfb61f4110cff4fdb2a49c43b454f259517150b26727db1207ae86a` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1015_Nanyouhagi.asset` | `0e1d6f345c105b310f2fd356d6c5b3919b98f72f952cf2a7a060fddbf2d8890d` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1016_Mizukurage.asset` | `deeffed098891a9e462c9dc7cb3a9877c017fb348a64c224abf5b24c532c11b3` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1017_Kakurekumanomi.asset` | `15887909c39b90af638a659f135de858080dd4afc22b868c6020de21bcc59326` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Normal/SO_Fish_1026_大型アカエイ.asset` | `01806013cafb4a5e3be25b4ed62a98f2346f8befdcf1efe767cf5d436463926d` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1009.asset` | `3b1d34d7d032e3a80b9b36e69548b07c90c8fc0986ce4ab9a933d5a127f8eb9d` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1010.asset` | `68d5aaa2eb8a1476c0efc6dc471fe88900ad7a777f4b19b55c595935d3660dee` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1011.asset` | `c1edafc18c06309511e15a625598ed031ca30283fbc249a6fb2e51fc031bce08` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1012.asset` | `12d42144fa0a7a0e173bcbd92874e146c2171edb945621f96883894de58b7043` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1013_EnemyFish.asset` | `b4484e56109ff057e2e45c64e664f19d6d6b280016abb458b5c2452cd1c3ca78` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1018_Haradokei.asset` | `e6de61cf98d34848092095db575ba0628c1ac4827c4ec9e1727995f7169eccc3` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1019_Kokenokogiri.asset` | `93e4e71ec23e0f962aeec7180c0accd803f2a49268240e060339f60e9bfd7d34` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1020_Akameuo.asset` | `438e3b058960e7c5274674ca1b745e9a613f199fa47445bdcfa9006a2044260a` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1021_Wazukiuo.asset` | `9a81fdadae488f7c6c8469ff734547819492d459651ce68393c41fbe06c88896` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1022_Honekuchi.asset` | `e94f201fee6c187ce94c1a285f86a3266a827050fc3add43765ae536cd44ad41` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1023_Fujikibazo.asset` | `06f9e6bb11a30fa6ff8851248da2695ae7cb1a1d898a209786ba4cb06228f3df` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1024_Shirozura.asset` | `124e9114c3cc9568fc4b098c56345bd393f3038be2f3b53a17f4918642eaf0a0` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/SO/Item/Fish/Strange/SO_Fish_1025_Hitomoshio.asset` | `7c59891d1cff25b8756461bee479a6cbeae22a31ddc9bf506064961c9c69b9c8` | 2026-12-20 JST | 魚ごとの抽選重みを登録 | 改修済 |
+| `Assets/_Project/Scripts/AutoNet/AutoNetService.cs` | `c6a8c667f6a4c3e145aec48d1f18c7bddf74a2848057c4212d45f3c09f2cadac` | 2026-12-20 JST | 出現重みと5段階の売値を接続 | 改修済 |
+| `Assets/_Project/Scripts/Data/Item/Fish/FishDefinition.cs` | `db159a551cdc8b3f8fc05a16f4a31c1c3d062b6a4b207012abb0d27e64149986` | 2026-12-20 JST | 出現重みと5段階の売値を接続 | 改修済 |
+| `Assets/_Project/Scripts/Data/Item/Fish/FishSpawnLottery.cs` | `d2f197d2e7f7cd1fb338e06d373bd6bb95695efcc97939259c1cd5c42057971a` | 2026-12-20 JST | 出現重みと5段階の売値を接続 | 改修済 |
+| `Assets/_Project/Scripts/Data/Item/Fish/FishSpawnLottery.cs.meta` | `70dbf3d1fe9d9653f8782fe1ce8316c49fe44d7d960cd909e11e8ed441610cd7` | 2026-12-20 JST | 出現重みと5段階の売値を接続 | 改修済 |
+| `Assets/_Project/Scripts/Editor/AutoNetChecks.cs` | `72266e9dd5bb5514a2bae78d9de595c3b81727a069d51addaa4ae265b383cce0` | 2026-12-20 JST | 現行データと抽選条件の回帰確認 | 改修済 |
+| `Assets/_Project/Scripts/Editor/EconomyChecks.cs` | `6a6e6b64577dda3b634d67f5e1587b534c94a29124f6e87532d2526b7c54b486` | 2026-12-20 JST | 現行データと抽選条件の回帰確認 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingContentChecks.cs` | `2d2884a77db2ce4e08ddb3c07fcecd1e55d78efc5e2b21904583e18ee804e27b` | 2026-12-20 JST | 現行データと抽選条件の回帰確認 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | `170c9892869839c1b5d5a77dcdc1cd96e6eae98e8b35f2e0312ead6b156c38e1` | 2026-12-20 JST | 売値と魚・強化の5色を一覧に表示 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `a271a49ba948835f0cbbfce3991fae1b569354baa7dfa283d1332dc239680f2a` | 2026-12-20 JST | 出現重みと5段階の売値を接続 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/SeabirdFlight.cs` | `d2a8fc0264ab38a5666b290c7e381c00b5787a5e9526571c906b65fa44b4e8da` | 2026-12-20 JST | 出現重みと5段階の売値を接続 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/FishLampService.cs` | `5de4959537ab6fde545402afe72498cff1f19def51f8ca3df721c1bef02dede1` | 2026-12-20 JST | 出現重みと5段階の売値を接続 | 改修済 |
+
+対象集合SHA-256: `014f3aa70947f4a12da7865717417cdc569efb933e50bfd8169cf94814a2d6d1`
+
+#### 9-2ca. 無人集荷所の一括売却とアジの好物
+
+【実装】売却先頭に一括売却を追加し、売却可能な魚と残高をまとめて保存する　アジ1匹から好物1個の交換を登録した
+【検証】UnityコンパイルとEconomyチェックが合格　画面操作、掟による除外、保存障害、効果時間の実プレイ確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| $f | $h | 2026-12-20 JST | 一括売却と餌交換の実装・関連検証 | 改修済 |
+| $f | $h | 2026-12-20 JST | 一括売却と餌交換の実装・関連検証 | 改修済 |
+| $f | $h | 2026-12-20 JST | 一括売却と餌交換の実装・関連検証 | 改修済 |
+| $f | $h | 2026-12-20 JST | 一括売却と餌交換の実装・関連検証 | 改修済 |
+| $f | $h | 2026-12-20 JST | 一括売却と餌交換の実装・関連検証 | 改修済 |
+| $f | $h | 2026-12-20 JST | 一括売却と餌交換の実装・関連検証 | 改修済 |
+| $f | $h | 2026-12-20 JST | 一括売却と餌交換の実装・関連検証 | 改修済 |
+| $f | $h | 2026-12-20 JST | 一括売却と餌交換の実装・関連検証 | 改修済 |
+
+対象集合SHA-256: $hash
+
+#### 9-2cb. 売却可能な商品の一括売却
+
+【実装】表示を「全ての売り物を売る」に変更し、売値のある素材を一括売却に含めた　掟の売却禁止は魚に適用する
+【検証】UnityコンパイルとEconomyチェックが合格　空き缶を含む売上と所持数を検証した　実プレイは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| $f | $h | 2026-12-20 JST | 一括売却の対象を拡張 | 改修済 |
+| $f | $h | 2026-12-20 JST | 一括売却の対象を拡張 | 改修済 |
+| $f | $h | 2026-12-20 JST | 一括売却の対象を拡張 | 改修済 |
+| $f | $h | 2026-12-20 JST | 一括売却の対象を拡張 | 改修済 |
+
+対象集合SHA-256: $hash
+
+#### 9-2cc. ゲーム内時計の進行速度
+
+【実装】自然進行を実時間1秒あたり60秒から78秒へ変更した　停止要求と明示的な時刻変更は維持する
+【検証】倍率と差分を確認した　実プレイでの速度計測は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| $f | $h | 2026-12-20 JST | 自然進行を1.3倍に変更 | 改修済 |
+
+#### 9-2cd. ゲーム内の1日を実時間5分に調整
+
+【実装】時計の自然進行を78倍から288倍へ変更し、既存のPlay Mode検証の期待値も更新した
+【検証】2026-12-20 JST、Unity 6000.6.0f1で再コンパイルし、読み込まれた定数から24時間が実時間300秒になることを確認した　時計の停止と朝の進行に関する既存のEdit Mode検証は合格　Play Modeでの実時間計測は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Scripts/Core/GameClock.cs | 40a8a6d04c7c244252d9b38cb073449ff2754533973d6b350d986ac8ac339c05 | 2026-12-20 17:50 JST | 自然進行の倍率を288に更新 | 改修済 |
+| Assets/_Project/Scripts/Editor/ClockControllerChecks.cs | 936ff56cef8961ce39d3858ddcd2ccd76c8b07c4c1b94bd8262941c94a084e96 | 2026-12-20 17:50 JST | 既存の実フレーム検証の期待値を更新 | 改修済 |
+
+対象集合 2ファイル、SHA-256 `2156d2d087426448298b2a57b73d1b26c7b762011119d0adcd2e64ce433c4667`
+
+#### 9-2ce. 購入した集魚灯の設置と消費
+
+【実装】集魚灯を1個100円の購入商品とし、インベントリに実際の所持数を表示する。Useで設置準備に入り、設置と1個の消費を同じ保存で確定する。旧セーブの集魚灯の解放は所持品1個に変換する
+
+【検証】Unity 6000.6.0f1でコンパイルと `EconomyChecks.Run` が合格。Editorで実アセットを使用し、複数購入、設置時の消費、保存失敗時の復元、残数の再読込、旧解放の変換、松明・薬・アジの好物の消費を確認した。Play Modeに入れず実シーン検証は未実施。追加で実行した `GameSaveCycleChecks.Run` は時計の復元の検証で停止した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/AddressableAssets/Economy/EconomyAssets.asset | b43a33cd1deedaf6a43c794bb0985df2b23da3ec51eddd4e8e133a1094adc2f2 | 2026-12-20 18:54 JST | 集魚灯の強化一覧への登録を解除 | 改修済 |
+| Assets/_Project/Scripts/Editor/FishLampPlayChecks.cs | dc25904273e72efa883e8faff062364cba06f964f749173a778ac3536e141d38 | 2026-12-20 18:54 JST | 購入・設置・復元の残数を検証 | 改修済 |
+| Assets/_Project/Scripts/Editor/FishLampSetup.cs | a3a7addf6223ea124e99c5c96a43bcb5d7d2a7f4281e0aeb4552ddf71403689f | 2026-12-20 18:54 JST | 購入商品として設定 | 改修済 |
+| Assets/_Project/Scripts/Editor/FishingGoalPlayChecks.cs | c3ade59459f9d5774b550ebd77498237d8e2cec300752b2431f03aecbbfc72be | 2026-12-20 18:54 JST | 比較試遊を購入経路に接続 | 改修済 |
+| Assets/_Project/Scripts/Inventory/FishLampService.cs | b3a48645a504938b81adc3774d3f2b44f3975470cf8841897fc3e279e2a7c1e7 | 2026-12-20 18:54 JST | 設置と消費を同じ保存で確定 | 改修済 |
+| Assets/_Project/Scripts/Inventory/Inventory.cs | 88873aa4e5f7d82d7fd2b0ee70da3f5cf6360ca08a2036caf49062f82f30ae8e | 2026-12-20 18:54 JST | 旧セーブの解放を集魚灯1個に変換 | 改修済 |
+| Assets/_Project/Scripts/Inventory/InventoryPresenter.cs | e7d2801692df60a58db00f7ad9120c466b59af05664d189e12bdecbc01037c97 | 2026-12-20 18:54 JST | 実際の所持数を表示 | 改修済 |
+
+対象集合 7ファイル、SHA-256 `fa3d5f02327116c5772d3ba7a230d62e96d5328266d887b07689717c3ebc4977`
+
+#### 9-2cf. 影釣りの岸選択と投距離
+
+【実装】魚影ごとに着水先に近い乾いた岸を選び、到着余裕を含む距離上限と投げる直前の距離を確認する　上限は暫定4ユニット
+【検証】UnityコンパイルとShadow Fishing Play Checkが合格　昼夜の釣果、主人公優先、保存再読込、キャンプ移動、週初め復帰を確認した　保存失敗のログは検証による想定結果　通常カメラの変更前後比較と距離境界の実測は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| $f | $h | 2026-12-20 JST | 岸の水平距離優先と投げる前の再確認 | 改修済 |
+
+#### 9-2cg. 海鳥の飛行速度調整
+
+【実装】飛行時間を2.5秒から5秒へ変更した　同じ経路で平均速度は約半分になる
+【検証】Unityコンソールのコンパイルエラーは0件　見た目の実プレイ確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| $f | $h | 2026-12-20 JST | 飛行時間を延長 | 改修済 |
+
+対象集合SHA-256: $m
+
+#### 9-2ch. 海鳥の飛行時間をInspectorで調整
+
+【実装】飛行時間を15秒に延長し、EconomyAssetsから調整可能にした　複数の群れを独立して表示し、運搬間隔を維持する
+【検証】Unityコンソールのコンパイルエラーは0件　実プレイの見た目は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| $f | $h | 2026-12-20 JST | 飛行時間と群れの管理を調整 | 改修済 |
+| $f | $h | 2026-12-20 JST | 飛行時間と群れの管理を調整 | 改修済 |
+| $f | $h | 2026-12-20 JST | 飛行時間と群れの管理を調整 | 改修済 |
+
+#### 9-2ci. 海鳥の群れの配置
+
+【実装】各鳥の横・高さ・前後の位置を生成時に抽選し、飛行中は小さな上下動を加える
+【検証】Unityコンソールのコンパイルエラーは0件　実プレイの見た目は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| $f | $h | 2026-12-20 JST | 一列の配置を群れの配置へ変更 | 改修済 |
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |

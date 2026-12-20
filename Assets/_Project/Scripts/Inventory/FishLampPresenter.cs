@@ -19,7 +19,7 @@ namespace InventoryData
             public GameObject Root;
             public Vector3 Position;
             public Vector3 Water;
-            public AutoNetLabelHud.Tag Tag;
+            public FishLampCountTag Tag;
             public Transform Illustration;
             public readonly List<GameObject> Fish = new();
         }
@@ -31,6 +31,7 @@ namespace InventoryData
         private readonly ClockController _clock;
         private readonly EconomyAssets _assets;
         private readonly List<LampView> _views = new();
+        private Canvas _tagCanvas;
         private Material _glow;
         private Material _silhouette;
         private Mesh _fishMesh;
@@ -53,6 +54,18 @@ namespace InventoryData
         /// <summary>釣り場の寿命に合わせて表示と入力を接続する</summary>
         public void Start()
         {
+            if (_assets.FishLampCountTag != null)
+            {
+                var root = new GameObject("FishLampLabelHud", typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
+                SceneManager.MoveGameObjectToScene(root, _player.gameObject.scene);
+                _tagCanvas = root.GetComponent<Canvas>();
+                _tagCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                _tagCanvas.sortingOrder = -1;
+                var scaler = root.GetComponent<UnityEngine.UI.CanvasScaler>();
+                scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1920f, 1080f);
+                scaler.matchWidthOrHeight = 0.5f;
+            }
             _lamp.Changed += Refresh;
             _player.SetFishLampInteraction(CollectNearby);
             Refresh();
@@ -65,7 +78,7 @@ namespace InventoryData
             while (_views.Count > states.Count)
             {
                 int last = _views.Count - 1;
-                _views[last].Tag?.Dispose();
+                if (_views[last].Tag != null) Object.Destroy(_views[last].Tag.gameObject);
                 Object.Destroy(_views[last].Root);
                 _views.RemoveAt(last);
             }
@@ -78,7 +91,7 @@ namespace InventoryData
                 {
                     for (int j = _views.Count - 1; j >= i; j--)
                     {
-                        _views[j].Tag?.Dispose();
+                        if (_views[j].Tag != null) Object.Destroy(_views[j].Tag.gameObject);
                         Object.Destroy(_views[j].Root);
                         _views.RemoveAt(j);
                     }
@@ -95,13 +108,18 @@ namespace InventoryData
                     SceneManager.MoveGameObjectToScene(view.Root, _player.gameObject.scene);
                     view.Root.transform.SetPositionAndRotation(view.Position, Quaternion.Euler(0, state.yaw, 0));
                     view.Illustration = view.Root.transform.Find("松明の絵");
-                    view.Tag = AutoNetLabelHud.Get(_player.gameObject.scene, _assets.Font).CreateTag();
+                    if (_tagCanvas != null)
+                    {
+                        view.Tag = Object.Instantiate(_assets.FishLampCountTag, _tagCanvas.transform, false)
+                            .GetComponent<FishLampCountTag>();
+                        view.Tag.gameObject.SetActive(false);
+                    }
                     CreateRing(view);
                     _views.Add(view);
                 }
 
                 var current = _views[i];
-                current.Tag.SetCount(state.fishIds.Count);
+                if (current.Tag != null) current.Tag.SetCount(state.fishIds.Count);
                 while (current.Fish.Count > state.fishIds.Count)
                 {
                     int last = current.Fish.Count - 1;
@@ -165,13 +183,17 @@ namespace InventoryData
         public void Tick()
         {
             UpdatePlacementPreview();
-            int nearby = Nearby();
+            int nearby = !_clock.IsPaused && !_player.IsMenuOpen && !_player.IsGameplayInputBlocked && !_lamp.Armed ? Nearby() : -1;
             var camera = Camera.main;
             for (int i = 0; i < _views.Count; i++)
             {
                 var view = _views[i];
-                view.Tag.SetPromptVisible(i == nearby);
-                view.Tag.Place(camera, view.Position + Vector3.up * 1.8f, 0f);
+                if (view.Tag != null)
+                {
+                    if (i == nearby && _tagCanvas != null)
+                        view.Tag.Place(camera, (RectTransform)_tagCanvas.transform, view.Position + Vector3.up * 1.8f);
+                    else view.Tag.gameObject.SetActive(false);
+                }
                 if (view.Illustration != null && camera != null)
                 {
                     var forward = camera.transform.forward;
@@ -295,7 +317,7 @@ namespace InventoryData
             if (_player != null) _player.SetFishLampInteraction(null);
             foreach (var view in _views)
             {
-                view.Tag?.Dispose();
+                if (view.Tag != null) Object.Destroy(view.Tag.gameObject);
                 if (view.Root != null) Object.Destroy(view.Root);
             }
             if (_glow != null) Object.Destroy(_glow);
@@ -303,6 +325,7 @@ namespace InventoryData
             if (_fishMesh != null) Object.Destroy(_fishMesh);
             if (_preview != null) Object.Destroy(_preview);
             if (_placementGuide != null) Object.Destroy(_placementGuide);
+            if (_tagCanvas != null) Object.Destroy(_tagCanvas.gameObject);
             _views.Clear();
         }
     }

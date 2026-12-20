@@ -24,6 +24,7 @@ public static class LargeFishingPlayChecks
     private static GameSaveCoordinator _save;
     private static QuotaPresenter _quota;
     private static UpgradeService _upgrades;
+    private static ExchangePoint.ExchangePointService _exchange;
     private static QuotaService _progress;
     private static SaveService _storage;
     private static Task<bool> _load;
@@ -44,6 +45,7 @@ public static class LargeFishingPlayChecks
         _quota = root.Resolve<QuotaPresenter>();
         _progress = root.Resolve<QuotaService>();
         _upgrades = root.Resolve<UpgradeService>();
+        _exchange = root.Resolve<ExchangePoint.ExchangePointService>();
         var legacy = new GameplaySaveData { hasQuota = true, quotaWeek = 4, quotaProgress = 1 };
         typeof(GameSaveCoordinator).GetMethod("MigrateSpecialQuota", BindingFlags.Static | BindingFlags.NonPublic)
             .Invoke(null, new object[] { legacy });
@@ -65,7 +67,7 @@ public static class LargeFishingPlayChecks
         }), "掟");
         typeof(QuotaPresenter).GetMethod("IssueQuota", BindingFlags.Instance | BindingFlags.NonPublic)
             .Invoke(_quota, new object[] { 4, 7, "一週間後の朝まで", false });
-        Check(root.Resolve<Inventory>().TryRestorePersistentData(new EconomySnapshotData { balance = 500 }, out _), "残高");
+        Check(root.Resolve<Inventory>().TryRestorePersistentData(new EconomySnapshotData { balance = 100000 }, out _), "残高");
         _load = root.Resolve<SceneLoadService>().LoadSceneAsync("FisshingStage").AsTask();
         _deadline = EditorApplication.timeSinceStartup + 90;
         EditorApplication.update += Tick;
@@ -91,8 +93,8 @@ public static class LargeFishingPlayChecks
             var games = scope.Resolve<MiniGameFlowPresenter>();
             Check(games.CanPlay(provider.SpecialFirstGame) && games.CanPlay(provider.SpecialSecondGame), "固定ゲーム");
             Check(!_save.TrySaveFinalCatch(fish), "未購入を拒否");
-            var gear = _upgrades.Definitions.Single(x => x.Effect == UpgradeEffect.LargeFishingGear);
-            Check(_upgrades.TryBuy(gear, 0, out _), "購入");
+            var gear = _exchange.Catalog.FindById(UpgradeService.LargeFishingGearItemId);
+            Check(gear != null && gear.PurchasePrice == 100000 && _exchange.TryBuy(gear, 1, out _), "購入");
             Check(_save.TrySaveSingleCatch(1005) && _progress.Progress == 0, "通常魚");
             Check(_save.TrySaveFinalCatch(fish), "専用魚の保存");
             _quota.CompleteSpecialQuota(fish);

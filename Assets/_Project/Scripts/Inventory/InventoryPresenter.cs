@@ -110,9 +110,6 @@ namespace _Project.Scripts.Inventory
         {
             _view.ClearItems();
 
-            if (_fishLamp.Unlocked)
-                _view.AddItem(_itemCatalog.FindById(InventoryData.FishLampService.DisplayItemId), 1);
-
             foreach (var item in _inventory.Items)
             {
                 int itemId = item.Key;
@@ -142,7 +139,7 @@ namespace _Project.Scripts.Inventory
         /// <example>素材タブで松明を選択したときに呼ぶ</example>
         private void UseItem(int id)
         {
-            if (id == InventoryData.FishLampService.DisplayItemId)
+            if (id == InventoryData.FishLampService.ItemId)
             {
                 if (_fishLamp.TryArm()) Close();
                 return;

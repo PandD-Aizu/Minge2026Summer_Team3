@@ -19,7 +19,6 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
-using Upgrades;
 using VContainer;
 
 /// <summary>一時セーブで集魚灯の設置から復元までを実シーンで確認する</summary>
@@ -71,10 +70,10 @@ public static class FishLampPlayChecks
         var day = _root.Resolve<DayStartController>();
         day.TryStartDay(day.MorningId);
         Check(_inventory.TryRestorePersistentData(new EconomySnapshotData { balance = 500 }, out _), "検証残高");
-        var upgrades = _root.Resolve<UpgradeService>();
-        var definition = upgrades.Definitions.Single(x => x.Effect == UpgradeEffect.FishLamp);
+        var shop = _root.Resolve<ExchangePoint.ExchangePointService>();
+        var definition = shop.Catalog.FindById(FishLampService.ItemId);
         Check(!_lamp.TryArm(), "未購入の装備を拒否");
-        Check(upgrades.TryBuy(definition, 0, out _), "購入");
+        Check(shop.TryBuy(definition, 3, out _) && _inventory.GetCount(FishLampService.ItemId) == 3, "3個購入");
         Check(!_lamp.Armed, "購入だけでは装備しない");
         var rules = _root.Resolve<WeeklyRuleService>();
         var catalog = _root.Resolve<RuleData[]>();
@@ -191,19 +190,25 @@ public static class FishLampPlayChecks
                         return;
                     }
                     Check(_lamp.Placed && _lamp.Count == 0, "岸への設置");
+                    Check(_inventory.GetCount(FishLampService.ItemId) == 2, "Jでの設置時に1個消費");
                     Check(!_save.TryPlaceFishLamp(placedPlayer.GetComponent<CharacterController>()) && _lamp.TryArm(), "二台目を装備できる");
                     _placed = _lamp.Capture();
                     var secondPose = new Pose(new Vector3(_placed.position[0], _placed.position[1], _placed.position[2]) + Vector3.right * 2,
                         Quaternion.Euler(0, _placed.yaw, 0));
+                    Check(!_lamp.TryPlace(_placed.spotId, secondPose, secondPose.position,
+                        new System.Collections.Generic.List<int>(_placed.candidateIds), () => false)
+                        && _lamp.Armed && _inventory.GetCount(FishLampService.ItemId) == 2
+                        && _lamp.PlacementCount == 1, "保存失敗で所持数と設置を戻す");
                     Check(_lamp.TryPlace(_placed.spotId, secondPose,
                         new Vector3(_placed.waterPosition[0], _placed.waterPosition[1], _placed.waterPosition[2]),
                         new System.Collections.Generic.List<int>(_placed.candidateIds), () => _save.SaveManual())
-                        && _lamp.PlacementCount == 2, "二台目の設置");
+                        && _lamp.PlacementCount == 2 && _inventory.GetCount(FishLampService.ItemId) == 1, "二台目の設置と消費");
                     var multipleDisk = _root.Resolve<SaveService>().LoadSaveData();
                     _lamp.Restore(null);
                     var multipleRestore = typeof(GameSaveCoordinator).GetMethod("TryApplySnapshot", Private);
                     object[] multipleArgs = { multipleDisk.gameplay, null };
-                    Check((bool)multipleRestore.Invoke(_save, multipleArgs) && _lamp.PlacementCount == 2, "複数灯の再読込");
+                    Check((bool)multipleRestore.Invoke(_save, multipleArgs) && _lamp.PlacementCount == 2
+                        && _inventory.GetCount(FishLampService.ItemId) == 1, "複数灯と残数の再読込");
                     _lamp.Restore(_placed);
                     _progress.AdvanceGameTimeSeconds(FishLampService.Interval);
                     Check(_lamp.Count == 1, "最初の期限");
@@ -299,7 +304,8 @@ public static class FishLampPlayChecks
                     _progress.AdvanceGameTimeSeconds(FishLampService.Interval);
                     Check(_lamp.Count == 1, "回収後の再蓄積");
                     Check(_save.TryRestoreWeekStart(out _), "週初め復帰");
-                    Check(!_lamp.Placed && _inventory.Items.Values.Sum() == _itemsBefore, "週初め状態");
+                    Check(!_lamp.Placed && _inventory.GetCount(FishLampService.ItemId) == 3
+                        && _inventory.Items.Values.Sum() == _itemsBefore + 2, "週初めの残数と設置状態");
                     Finish("成功：設置、停止、蓄積、キャンプ往復、再読込、保存失敗、回収、週初め復帰");
                     break;
             }

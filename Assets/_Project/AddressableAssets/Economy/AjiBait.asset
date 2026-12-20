@@ -15,5 +15,5 @@ MonoBehaviour:
   itemId: 4004
   itemName: アジの好物
   description: 1個使うとゲーム内1時間、通常の魚影抽選でアジが出やすくなる
-  _purchasePrice: 30
+  _purchasePrice: 0
   _materialImage: {fileID: 21300000, guid: 58f1e742f43e49a487228faacbdba560, type: 3}

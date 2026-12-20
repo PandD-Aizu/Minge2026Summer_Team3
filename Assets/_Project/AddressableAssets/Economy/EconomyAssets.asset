@@ -16,23 +16,24 @@ MonoBehaviour:
   _recipes:
   - {fileID: 11400000, guid: de752a3b1e2642d8b9e9f70558d286d3, type: 2}
   - {fileID: 11400000, guid: acfb5ec5cca401743aaac60459d9e149, type: 2}
+  - {fileID: 11400000, guid: f216f0ea15f0453a8efed86c4fcdf181, type: 2}
   _upgrades:
   - {fileID: 11400000, guid: ae39f28130c947d48ae0c3f52fcc0b6b, type: 2}
   - {fileID: 11400000, guid: 317afb26a87e959488acf6b44ed95b24, type: 2}
   - {fileID: 11400000, guid: 4563f06a28aa4034b999cb75eb0eb9c2, type: 2}
   - {fileID: 11400000, guid: 07d06980c0cc4d9a99413e592520958e, type: 2}
   - {fileID: 11400000, guid: 6333a4dd9ee74304dbc0be8c88d854dd, type: 2}
-  - {fileID: 11400000, guid: 06beac4cd403a89429c85a9e26e04451, type: 2}
   - {fileID: 11400000, guid: c18b4f69a50d42d29bf9f43ea166bc71, type: 2}
   - {fileID: 11400000, guid: 92b8c915e9434c6a94c6d93a4b71a108, type: 2}
   - {fileID: 11400000, guid: 4e26db8d13f94a7db876ed0ab1329c59, type: 2}
   - {fileID: 11400000, guid: 564a833f450644d2bb8df503bf5d2471, type: 2}
-  - {fileID: 11400000, guid: 0e2303fc936ab614ba1e6486a112702e, type: 2}
   _font: {fileID: 11400000, guid: 098a83154fed1ad45ae1d17df567b56b, type: 2}
   _shell: {fileID: 21300000, guid: 9239ceb7ad9649b2beeca781318da6c0, type: 3}
   _cooler: {fileID: 21300000, guid: 8f3156457b9b0d345aeb77da8efb570e, type: 3}
   _fishLampPrefab: {fileID: 447907252303423493, guid: 0c82a91f10f630c4588ef089718a0aef, type: 3}
+  _fishLampCountTag: {fileID: 100, guid: 9bdfc670a0bd45afba31b34ca152e6f1, type: 3}
   _seabirdPrefab: {fileID: 2390118215531682329, guid: f868a0fe35cd3334fb4522c1fdfcd1e9, type: 3}
+  _seabirdFlightDuration: 50
   _fishScoopModel: {fileID: 6101745116359691557, guid: 8fc7632ee17e55f4bb8add0f9d2f7540, type: 3}
   _fishScoopIcon: {fileID: 21300000, guid: 6cc4317852484302a56710c5ebbcc3b2, type: 3}
   _autoNetSettings: {fileID: 11400000, guid: 1f9382bb6f10f39498426c93e62819b7, type: 2}

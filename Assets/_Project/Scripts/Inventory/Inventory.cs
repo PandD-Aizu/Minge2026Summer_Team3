@@ -76,6 +76,7 @@ namespace InventoryData
             foreach (var upgrade in data.upgradeLevels)
                 levels.Add(upgrade.upgradeId, upgrade.level);
 
+            RestoreLegacyFishLamp(items, levels);
             _items = items;
             _upgradeLevels = levels;
             Balance = data.balance;
@@ -185,10 +186,21 @@ namespace InventoryData
                 { _loadFailed = true; return; }
                 restored.Add(item.itemId, item.count);
             }
+            RestoreLegacyFishLamp(restored, restoredLevels);
             Nets = data.autoNets ?? new AutoNetState();
             _items = restored;
             _upgradeLevels = restoredLevels;
             Balance = data.balance;
+        }
+
+        /// <summary>旧セーブの集魚灯解放を、所持品の集魚灯1個に置き換える</summary>
+        /// <param name="items">復元する所持数</param>
+        /// <param name="levels">復元する強化段階</param>
+        private static void RestoreLegacyFishLamp(Dictionary<int, int> items, Dictionary<int, int> levels)
+        {
+            if (!levels.Remove(FishLampService.LegacyUpgradeId)) return;
+            items.TryGetValue(FishLampService.ItemId, out int quantity);
+            if (quantity < int.MaxValue) items[FishLampService.ItemId] = quantity + 1;
         }
 
         /// <summary>全網の段階・時刻・魚の種類と数量を検証する</summary>
@@ -349,6 +361,23 @@ namespace InventoryData
             { error = "所持数が不足しているか、数量が上限を超えている"; return false; }
             long balance = Balance + moneyDelta;
             return TryCommit(next, balance, _upgradeLevels, out error);
+        }
+
+        /// <summary>複数の商品と売上を一度の保存で確定する</summary>
+        /// <param name="itemCounts">商品IDと売却数</param><param name="revenue">受取額</param><param name="error">失敗理由</param>
+        /// <returns>全件を保存できた場合true</returns><example>一括売却の確定時に呼ぶ</example>
+        internal bool TrySellBatch(IReadOnlyDictionary<int, int> itemCounts, long revenue, out string error)
+        {
+            error = "売却対象が不正";
+            if (_loadFailed || itemCounts == null || itemCounts.Count == 0 || revenue <= 0
+                || revenue > int.MaxValue - (long)Balance) return false;
+
+            // 作業用コピーだけを変更し、保存成功時に公開する
+            var next = new Dictionary<int, int>(_items);
+            foreach (var pair in itemCounts)
+                if (pair.Value <= 0 || !Apply(next, pair.Key, -(long)pair.Value)) return false;
+
+            return TryCommit(next, Balance + revenue, _upgradeLevels, out error);
         }
 
         /// <summary>所持品・残高・強化段階を保存し、成功後にだけ公開する</summary>

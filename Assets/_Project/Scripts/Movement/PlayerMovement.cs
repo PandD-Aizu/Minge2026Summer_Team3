@@ -60,12 +60,15 @@ public class PlayerMovement : MonoBehaviour , IPlayerPosition
         if (TryGetComponent<PlayerItemEffects>(out var view)) view.Construct(effects);
     }
 
-    /// <summary>夜は基準速度、昼・夕方・明け方はInspectorの倍率で移動する</summary>
+    /// <summary>初回の交換後ラジオを聞いた後の夜だけ基準速度で移動する</summary>
     public float CurrentMoveSpeed
     {
         get
         {
-            float timeMultiplier = _progress == null || _progress.CurrentTimeOfDay == TimeOfDay.Night ? 1f : _daySpeedMultiplier;
+            bool slowNight = _progress != null && _progress.CurrentTimeOfDay == TimeOfDay.Night
+                && (_progress.HasStoryFlag(StoryFlag.NightWalkingUnlocked)
+                    || _progress.HasStoryFlag(StoryFlag.FirstNightFishingCompleted));
+            float timeMultiplier = slowNight ? 1f : _daySpeedMultiplier;
             return _moveSpeed * timeMultiplier * (_upgrades?.MoveSpeedMultiplier ?? 1f);
         }
     }

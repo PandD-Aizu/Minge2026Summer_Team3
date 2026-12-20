@@ -85,6 +85,7 @@ public static class FishingGoalPlayChecks
             _save = _root.Resolve<GameSaveCoordinator>();
             _progress = _root.Resolve<GameProgress>();
             _inventory = _root.Resolve<Inventory>();
+            _lamp = _root.Resolve<FishLampService>();
             _quota = _root.Resolve<QuotaPresenter>();
             _upgrades = _root.Resolve<UpgradeService>();
             Check(_save.BeginNewGame(), "新規状態");
@@ -103,7 +104,7 @@ public static class FishingGoalPlayChecks
                 Buy(UpgradeEffect.MultiHook, 1);
                 if (!_seaOnly || _withShadow) Buy(UpgradeEffect.ShadowFishing, 1);
                 Buy(UpgradeEffect.SplitRod, 1);
-                if (_extended && !_seaOnly) Buy(UpgradeEffect.FishLamp, 1);
+                if (_extended && !_seaOnly) BuyLamp();
             }
             _load = _root.Resolve<SceneLoadService>().LoadSceneAsync("FisshingStage").AsTask();
             _random = new System.Random(42);
@@ -154,9 +155,8 @@ public static class FishingGoalPlayChecks
                 if (_upgrades.SeabirdLevel > 0) _birdAt = SeabirdFlight.Interval(_upgrades.SeabirdLevel);
                 _scoopAt = _lampAt = double.PositiveInfinity;
                 _lastScoop = double.NegativeInfinity;
-                if (_extended && !_seaOnly && _upgrades.GetEffectLevel(UpgradeEffect.FishLamp) > 0)
+                if (_extended && !_seaOnly && _inventory.Has(FishLampService.ItemId))
                 {
-                    _lamp = _root.Resolve<FishLampService>();
                     PlaceLamp();
                 }
                 Time.timeScale = 0;
@@ -258,7 +258,7 @@ public static class FishingGoalPlayChecks
                 {
                     if (_upgrades.ShadowFishingEnabled && double.IsPositiveInfinity(_shadowAt))
                         _shadowAt = _now + _upgrades.ShadowFishingWaitSeconds + 7;
-                    if (_upgrades.GetEffectLevel(UpgradeEffect.FishLamp) > 0 && double.IsPositiveInfinity(_lampAt))
+                    if (_inventory.Has(FishLampService.ItemId) && double.IsPositiveInfinity(_lampAt))
                         PlaceLamp();
                 }
                 if (!_seaOnly && _upgrades.SeabirdLevel > 0)
@@ -272,7 +272,6 @@ public static class FishingGoalPlayChecks
     /// <example>購入直後に呼ぶ</example>
     private static void PlaceLamp()
     {
-        _lamp = _root.Resolve<FishLampService>();
         Check(_lamp.TryArm(), "集魚灯装備");
         var pose = new Pose(_spot.transform.position, Quaternion.identity);
         Check(_lamp.TryPlace("goal-check", pose, pose.position,
@@ -281,12 +280,28 @@ public static class FishingGoalPlayChecks
         _lampAt = _now + 180;
     }
 
+    /// <summary>比較プレイで使う集魚灯を1個だけ購入する</summary>
+    private static void BuyLamp()
+    {
+        var shop = _root.Resolve<ExchangePointService>();
+        var lamp = shop.Catalog.FindById(FishLampService.ItemId);
+        if (CanBuyLamp(lamp)) Check(shop.TryBuy(lamp, 1, out _), "集魚灯購入");
+    }
+
+    /// <summary>比較プレイで集魚灯を未購入かつ購入できるか確認する</summary>
+    /// <param name="lamp">購入する集魚灯の定義</param>
+    /// <returns>集魚灯が未所持かつ未設置で、その価格を払える場合true</returns>
+    private static bool CanBuyLamp(ItemDefinition lamp) => lamp != null && lamp.PurchasePrice > 0
+        && _lamp?.Placed != true && !_inventory.Has(lamp.ItemId) && _inventory.Balance >= lamp.PurchasePrice;
+
     /// <summary>次の購入による魚の獲得速度の増分を価格で割り、購入順を選ぶ</summary>
     /// <example>売却後の残高で買える間に呼ぶ</example>
     private static void OptimizeBuy()
     {
         var effects = new[] { UpgradeEffect.MultiHook, UpgradeEffect.SplitRod, UpgradeEffect.ShadowFishing,
-            UpgradeEffect.Seabirds, UpgradeEffect.FishLamp, UpgradeEffect.FishScoop };
+            UpgradeEffect.Seabirds, UpgradeEffect.FishScoop };
+        var shop = _root.Resolve<ExchangePointService>();
+        var lamp = shop.Catalog.FindById(FishLampService.ItemId);
         int extraLimit = Math.Max(0, _spot.FishCandidates.Where(f => f != null && !f.IsAbnormal)
             .Select(f => f.ItemId).Distinct().Count() - 1);
         while (true)
@@ -305,6 +320,11 @@ public static class FishingGoalPlayChecks
                 best = definition;
                 bestScore = score;
             }
+            if (CanBuyLamp(lamp) && 1f / (60f * lamp.PurchasePrice) > bestScore)
+            {
+                Check(shop.TryBuy(lamp, 1, out _), "集魚灯購入");
+                continue;
+            }
             if (best == null) return;
             Check(_upgrades.TryBuy(best, _upgrades.GetEffectLevel(best.Effect), out _), "強化購入");
         }
@@ -318,7 +338,7 @@ public static class FishingGoalPlayChecks
         Buy(UpgradeEffect.MultiHook, 5);
         Buy(UpgradeEffect.SplitRod, 5);
         Buy(UpgradeEffect.ShadowFishing, 6);
-        Buy(UpgradeEffect.FishLamp, 1);
+        BuyLamp();
         Buy(UpgradeEffect.FishScoop, 1);
         Buy(UpgradeEffect.MultiHook, 20);
         Buy(UpgradeEffect.SplitRod, 20);
@@ -341,7 +361,6 @@ public static class FishingGoalPlayChecks
             case UpgradeEffect.ShadowFishing:
                 return UpgradeService.GetShadowSuccessRate(level) / (UpgradeService.GetShadowWaitSeconds(level) + 7);
             case UpgradeEffect.Seabirds: return SeabirdFlight.Birds(level) * 0.5f / SeabirdFlight.Interval(level);
-            case UpgradeEffect.FishLamp: return 1f / 60f;
             case UpgradeEffect.FishScoop: return 1f / 30.5f;
             default: return 0;
         }

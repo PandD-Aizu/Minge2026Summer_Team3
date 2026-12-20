@@ -3,15 +3,14 @@ using _Project.Scripts.Data.Gear;
 using _Project.Scripts.Data.Item;
 using UnityEditor;
 using UnityEngine;
-using Upgrades;
+using InventoryData;
 
-/// <summary>集魚灯の強化定義と道具画面用の表示定義を登録する</summary>
+/// <summary>購入できる集魚灯の道具定義と設置Prefabを登録する</summary>
 public static class FishLampSetup
 {
     private const string GearPath = "Assets/_Project/SO/Item/Gear/SO_Gear_4002_FishLamp.asset";
     private const string IconPath = "Assets/_Project/SO/Item/Gear/FishLampIcon.png";
     private const string TorchImagePath = "Assets/_Project/Graphics/Items/Materials/taimatsu_tmp_AI.png";
-    private const string UpgradePath = "Assets/_Project/AddressableAssets/Economy/Upgrades/FishLamp.asset";
     private const string PrefabPath = "Assets/_Project/Prefab/FishLamp.prefab";
 
     /// <summary>既存のIDを検査して不足する集魚灯アセットを作成する</summary>
@@ -22,14 +21,10 @@ public static class FishLampSetup
             "Assets/_Project/AddressableAssets/Economy/EconomyAssets.asset");
         var catalog = AssetDatabase.LoadAssetAtPath<ItemCatalog>("Assets/_Project/SO/Item/ItemCatalog.asset");
         var gear = AssetDatabase.LoadAssetAtPath<GearDefinition>(GearPath);
-        var upgrade = AssetDatabase.LoadAssetAtPath<UpgradeDefinition>(UpgradePath);
         if (catalog == null || economy == null) throw new System.InvalidOperationException("経済データがない");
         foreach (var item in catalog.Items)
-            if (item != null && item.ItemId == 4002 && item != gear)
+            if (item != null && item.ItemId == FishLampService.ItemId && item != gear)
                 throw new System.InvalidOperationException("道具ID 4002 は使用済み");
-        foreach (var entry in economy.Upgrades)
-            if (entry != null && entry.Id == 6 && entry != upgrade)
-                throw new System.InvalidOperationException("強化ID 6 は使用済み");
 
         var icon = AssetDatabase.LoadAssetAtPath<Sprite>(TorchImagePath);
         if (icon == null) throw new System.InvalidOperationException("松明の画像がない");
@@ -37,32 +32,15 @@ public static class FishLampSetup
         {
             gear = ScriptableObject.CreateInstance<GearDefinition>();
             var data = new SerializedObject(gear);
-            data.FindProperty("itemId").intValue = 4002;
+            data.FindProperty("itemId").intValue = FishLampService.ItemId;
             data.FindProperty("itemName").stringValue = "集魚灯";
             data.FindProperty("description").stringValue = "釣り場の岸に設置すると、光に魚が集まる";
+            data.FindProperty("_purchasePrice").intValue = 100;
             data.FindProperty("_gearImage").objectReferenceValue = icon;
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.CreateAsset(gear, GearPath);
         }
-        if (upgrade == null)
-        {
-            upgrade = ScriptableObject.CreateInstance<UpgradeDefinition>();
-            var data = new SerializedObject(upgrade);
-            data.FindProperty("_id").intValue = 6;
-            data.FindProperty("_displayName").stringValue = "集魚灯";
-            data.FindProperty("_description").stringValue = "岸に設置するとゲーム内1時間ごとに魚が集まる\n最大3匹をまとめて回収できる";
-            data.FindProperty("_effect").enumValueIndex = (int)UpgradeEffect.FishLamp;
-            data.FindProperty("_icon").objectReferenceValue = icon;
-            data.FindProperty("_maxLevel").intValue = 1;
-            var stages = data.FindProperty("_stages");
-            stages.arraySize = 1;
-            stages.GetArrayElementAtIndex(0).FindPropertyRelative("_price").intValue = 100;
-            stages.GetArrayElementAtIndex(0).FindPropertyRelative("_effectAmount").floatValue = 0;
-            data.ApplyModifiedPropertiesWithoutUndo();
-            AssetDatabase.CreateAsset(upgrade, UpgradePath);
-        }
         Append(catalog, "_items", gear);
-        Append(economy, "_upgrades", upgrade);
         var prefab = CreateLampPrefab();
         var economyData = new SerializedObject(economy);
         economyData.FindProperty("_fishLampPrefab").objectReferenceValue = prefab;
@@ -77,16 +55,12 @@ public static class FishLampSetup
     {
         var icon = AssetDatabase.LoadAssetAtPath<Sprite>(TorchImagePath);
         var gear = AssetDatabase.LoadAssetAtPath<GearDefinition>(GearPath);
-        var upgrade = AssetDatabase.LoadAssetAtPath<UpgradeDefinition>(UpgradePath);
-        if (icon == null || gear == null || upgrade == null)
+        if (icon == null || gear == null)
             throw new System.InvalidOperationException("集魚灯の画像か定義がない");
 
         var gearData = new SerializedObject(gear);
         gearData.FindProperty("_gearImage").objectReferenceValue = icon;
         gearData.ApplyModifiedPropertiesWithoutUndo();
-        var upgradeData = new SerializedObject(upgrade);
-        upgradeData.FindProperty("_icon").objectReferenceValue = icon;
-        upgradeData.ApplyModifiedPropertiesWithoutUndo();
 
         CreateLampPrefab();
         var root = PrefabUtility.LoadPrefabContents(PrefabPath);

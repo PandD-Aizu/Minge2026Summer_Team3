@@ -67,7 +67,7 @@ namespace Fishing
 
             while (result.Count < count && candidates.Count > 0)
             {
-                int index = Random.Range(0, candidates.Count);
+                int index = FishSpawnLottery.DrawIndex(candidates);
                 result.Add(candidates[index]);
                 candidates.RemoveAt(index);
             }
@@ -158,7 +158,8 @@ namespace Fishing
             {
                 if (fish != null && fish.ItemId != _rules?.ActiveItem(WeeklyRuleEffect.ExcludeFish)
                     && (allowAbnormal || !fish.IsAbnormal)
-                    && fish.ItemId != _gameProgress?.LastCaughtFishId) candidateCount += _effects?.GetFishWeight(fish.ItemId) ?? 1;
+                    && fish.ItemId != _gameProgress?.LastCaughtFishId)
+                    candidateCount += fish.SpawnWeight * (_effects?.GetFishWeight(fish.ItemId) ?? 1);
             }
 
             if (candidateCount == 0)
@@ -174,7 +175,7 @@ namespace Fishing
                 if (fish == null || fish.ItemId == _rules?.ActiveItem(WeeklyRuleEffect.ExcludeFish)
                     || (!allowAbnormal && fish.IsAbnormal)
                     || fish.ItemId == _gameProgress?.LastCaughtFishId) continue;
-                selectedIndex -= _effects?.GetFishWeight(fish.ItemId) ?? 1;
+                selectedIndex -= fish.SpawnWeight * (_effects?.GetFishWeight(fish.ItemId) ?? 1);
                 if (selectedIndex >= 0) continue;
 
                 _fishDefinition = fish;

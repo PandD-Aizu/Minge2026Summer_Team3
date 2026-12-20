@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using _Project.Scripts.Data;
 using _Project.Scripts.Data.Fish;
 using _Project.Scripts.Data.Item;
@@ -31,6 +32,51 @@ namespace ExchangePoint
             _catalog = catalog;
             Nets = nets;
             _rules = rules;
+        }
+
+        /// <summary>現在売れる魚と素材の数量と受取額を集計する</summary>
+        /// <param name="counts">商品IDと所持数</param><param name="revenue">受取額</param>
+        /// <returns>安全に集計できた場合true</returns><example>売却詳細の表示前に呼ぶ</example>
+        public bool TryGetSale(out Dictionary<int, int> counts, out long revenue)
+        {
+            counts = new Dictionary<int, int>();
+            revenue = 0;
+            int? blocked = _rules?.ActiveItem(WeeklyRuleEffect.BlockSale);
+            foreach (var pair in _inventory.Items)
+            {
+                var item = _catalog.FindById(pair.Key);
+                if (item is FishDefinition && blocked == pair.Key) continue;
+                int price = item is FishDefinition fish ? fish.SellPrice
+                    : item is MaterialDefinition material ? material.SellPrice : 0;
+                if (price <= 0) continue;
+
+                long amount = (long)price * pair.Value;
+                if (amount > long.MaxValue - revenue) return false;
+                counts.Add(pair.Key, pair.Value);
+                revenue += amount;
+            }
+            return true;
+        }
+
+        /// <summary>確定時点の売却可能な商品をまとめて売る</summary>
+        /// <param name="expectedCount">表示時の商品数</param><param name="expectedRevenue">表示時の受取額</param>
+        /// <param name="error">失敗理由</param><returns>保存成功時のみtrue</returns>
+        /// <example>一括売却の確定入力から呼ぶ</example>
+        public bool TrySellAll(long expectedCount, long expectedRevenue, out string error)
+        {
+            error = "売却対象が変わった";
+            if (!TryGetSale(out var counts, out long revenue) || counts.Count == 0
+                || revenue != expectedRevenue) return false;
+
+            long count = 0;
+            foreach (var pair in counts) count += pair.Value;
+            if (count != expectedCount) return false;
+            if (!_inventory.TrySellBatch(counts, revenue, out error)) return false;
+
+            foreach (var pair in counts)
+                if (_catalog.FindById(pair.Key) is FishDefinition) _rules?.RecordFishSold(pair.Key);
+            MoneyEarned?.Invoke((int)revenue);
+            return true;
         }
 
         /// <summary>指定した魚を売却する</summary>
@@ -90,6 +136,12 @@ namespace ExchangePoint
             if (item.ItemId == ConsumableEffects.EnemyCompassId && (quantity != 1 || _inventory.GetCount(item.ItemId) > 0))
             {
                 error = "コンパスは1個まで購入できる";
+                return false;
+            }
+
+            if (item.ItemId == Upgrades.UpgradeService.LargeFishingGearItemId && (quantity != 1 || _inventory.Has(item.ItemId)))
+            {
+                error = "大物用釣り具は1個まで購入できる";
                 return false;
             }
 
