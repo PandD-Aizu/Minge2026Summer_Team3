@@ -248,6 +248,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   _moveSpeed: 3
+  _daySpeedMultiplier: 2
   _gravity: -9.81
 --- !u!95 &1352331171586835174
 Animator:
@@ -313,7 +314,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 338bf0d6703f0bd4facf64790e917fb6, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerItemEffects
   _torch: {fileID: 624079601869942618}
   _placedTorchPrefab: {fileID: 2196781900014856012, guid: f899070c72e0d0f489ce5eafadb9fec2, type: 3}
@@ -529,6 +530,7 @@ MonoBehaviour:
   - {fileID: 2800000, guid: caa94445c4293494e994e7a173663cdc, type: 3}
   _secondsPerFrame: 0.12
   _minimumMoveSpeed: 0.05
+  _navigation: {fileID: 0}
 --- !u!1 &7257722142955856570
 GameObject:
   m_ObjectHideFlags: 0

@@ -8,6 +8,8 @@ using _Project.Scripts.Core;
 public class PlayerMovement : MonoBehaviour , IPlayerPosition
 {
     [SerializeField] private float _moveSpeed = 3f;
+    [SerializeField, Min(0f), Tooltip("昼・夕方・明け方に基準速度へ掛ける倍率")]
+    private float _daySpeedMultiplier = 1.25f;
     [SerializeField] private float _gravity = -9.81f;
 
 
@@ -58,7 +60,15 @@ public class PlayerMovement : MonoBehaviour , IPlayerPosition
         if (TryGetComponent<PlayerItemEffects>(out var view)) view.Construct(effects);
     }
 
-    public float CurrentMoveSpeed => _moveSpeed * (_upgrades?.MoveSpeedMultiplier ?? 1f);
+    /// <summary>夜は基準速度、昼・夕方・明け方はInspectorの倍率で移動する</summary>
+    public float CurrentMoveSpeed
+    {
+        get
+        {
+            float timeMultiplier = _progress == null || _progress.CurrentTimeOfDay == TimeOfDay.Night ? 1f : _daySpeedMultiplier;
+            return _moveSpeed * timeMultiplier * (_upgrades?.MoveSpeedMultiplier ?? 1f);
+        }
+    }
 
     private void Awake()
     {

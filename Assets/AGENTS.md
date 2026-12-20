@@ -3081,6 +3081,29 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合SHA-256: `f8e690d4261c78515cbb04d69678dddc00641647eae94ee77cf8e4633633852b`
 
+#### 9-2bv. 時間帯による主人公の移動速度
+
+【実装】昼・夕方・明け方は基準速度の1.25倍、夜は1倍とし、既存の速度強化を乗算する
+【検証】Unityコンパイル成功。独立した時計で昼3.75、夕方3.75、夜3、明け方3.75 m/sを確認した　実シーンの距離測定は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Movement/PlayerMovement.cs` | `4831efcceb1a48d75436cfabd3d2ed39d9333bdeda1e241db06bf64e1944a72c` | 2026-12-19 JST | 時間帯倍率を移動速度に適用 | 改修済 |
+
+対象集合SHA-256: `15f95ff56f6055153499d86b0921833b6987e1b128167afe096b9598e399939d`
+
+#### 9-2bw. 昼速度倍率の調整
+
+【実装】PlayerのDay Speed MultiplierをInspectorへ公開した。初期値は1.25とする
+【検証】Unityコンパイル成功。倍率2で昼6 m/s、夜3 m/sを確認した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Prefab/Player.prefab` | `b2ad28b480167d8e811ee49841ef47eb373fe4ddea259a2dba7fb004e0e6b009` | 2026-12-19 JST | 昼倍率のInspector公開 | 改修済 |
+| `Assets/_Project/Scripts/Movement/PlayerMovement.cs` | `3981c1c447691b660bf769231caf48de59c2d3df1cdc133c7d4f645a046f8c98` | 2026-12-19 JST | 昼倍率のInspector公開 | 改修済 |
+
+対象集合SHA-256: `39f270b484832dcec2cdc845082713c403571c9eeac5318fb050e0db137b62ce`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
