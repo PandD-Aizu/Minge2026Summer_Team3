@@ -10,7 +10,7 @@ namespace _Project.Scripts.Fishing
 {
     /// <summary>海面の指定範囲にゆっくり動く魚影を1体ずつ出現させる</summary>
     [DisallowMultipleComponent]
-    public sealed class FishingSpot : MonoBehaviour
+    public sealed partial class FishingSpot : MonoBehaviour
     {
         [Header("魚影")]
         [SerializeField] private FishShadow _shadowPrefab;
@@ -97,7 +97,7 @@ namespace _Project.Scripts.Fishing
 
         public bool CanReserveForScoop => IsFishAvailable && !_targetProvider.IsSpecialSpot && (!_isReserved || _isShadowReserved);
 
-        public FishingTargetProvider TargetProvider => _targetProvider;
+        public FishingTargetProvider TargetProvider => _targetProvider != null ? _targetProvider : GetComponent<FishingTargetProvider>();
         public bool CanReserveForShadow => IsFishAvailable && !_targetProvider.IsSpecialSpot && !_isReserved
             && _targetProvider != null && _targetProvider.FishDefinition != null;
 
@@ -179,6 +179,12 @@ namespace _Project.Scripts.Fishing
             _isShadowReserved = false;
             _targetProvider?.RefreshPendingSelection();
             if (!isActiveAndEnabled || _shadow == null || !_shadow.gameObject.activeSelf) return;
+            if (_targetProvider != null && _targetProvider.IsSpecialSpot)
+            {
+                _shadow.SetInteractionAvailable(false);
+                if (_targetProvider.IsSpecialAvailable) _shadow.SetOpacity(1f);
+                return;
+            }
             _returningToCenter = _fixedPosition;
             _movementTarget = _fixedPosition ? Vector3.zero : PickSwimTarget();
             _shadow.SetInteractionAvailable(!_scooped && _tutorial != null && _tutorial.CanCast);
@@ -210,6 +216,7 @@ namespace _Project.Scripts.Fishing
         /// <example>食いつきControllerの待機ループでSwimWhileWaiting(Time.deltaTime)を呼ぶ</example>
         public void SwimWhileWaiting(float deltaTime)
         {
+            if (_targetProvider != null && _targetProvider.IsSpecialSpot) return;
             if (_isReserved) Swim(deltaTime);
         }
 
@@ -286,6 +293,11 @@ namespace _Project.Scripts.Fishing
         {
             cancellation.ThrowIfCancellationRequested();
             if (!_isReserved || _shadow == null) throw new System.InvalidOperationException("浮きへ近づく魚影が確保されていない");
+            if (_targetProvider.IsSpecialSpot)
+            {
+                await ApproachLargeRayAsync(bobberPosition, cancellation);
+                return;
+            }
 
             Vector3 start = _shadow.transform.position;
             _biteDirection = bobberPosition - _shadow.VisualCenter;
@@ -340,7 +352,8 @@ namespace _Project.Scripts.Fishing
 
             _spawnCancellation = new CancellationTokenSource();
             _movementSubscription = Observable.EveryUpdate().Subscribe(_ => UpdateMovement());
-            SpawnCycleAsync(_spawnCancellation.Token).Forget();
+            if (_targetProvider.IsSpecialSpot) RunLargeRayRouteAsync(_spawnCancellation.Token).Forget();
+            else SpawnCycleAsync(_spawnCancellation.Token).Forget();
         }
 
         /// <summary>待機、出現、消滅を繰り返し、各スポットの魚影を1体に保つ</summary>

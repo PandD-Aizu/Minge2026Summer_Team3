@@ -72,6 +72,7 @@ namespace LifetimeScopes
             builder.RegisterEntryPoint<SeabirdFlight>().AsSelf();
             builder.RegisterEntryPoint<FishScoopPresenter>();
             builder.Register<FishingFlowPresenter>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<FishingInteractPresenter>().AsSelf();
 
             // ミニゲーム全体の進行と結果表示を登録
             builder.Register<MiniGameResultPresenter>(Lifetime.Singleton);

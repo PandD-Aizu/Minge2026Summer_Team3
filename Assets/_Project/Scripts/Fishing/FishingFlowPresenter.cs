@@ -102,7 +102,9 @@ namespace _Project.Scripts.Fishing
                         return;
                     }
             }
-            var reservation = spot.TryReserve();
+            Vector3 castPosition = spot.CastPosition;
+            var reservation = spot.TargetProvider != null && spot.TargetProvider.IsSpecialSpot
+                ? spot.TryReserveLargeRay(_reader, out castPosition) : spot.TryReserve();
             if (reservation == null) return;
             if (!_quota.TryBeginFishing())
             {
@@ -110,14 +112,14 @@ namespace _Project.Scripts.Fishing
                 return;
             }
             _session = CancellationTokenSource.CreateLinkedTokenSource(_reader.GetCancellationTokenOnDestroy(), spot.GetCancellationTokenOnDestroy());
-            RunWithQuotaAsync(fish, spot, reservation, _session, targets).Forget();
+            RunWithQuotaAsync(fish, spot, reservation, _session, targets, castPosition).Forget();
         }
 
         /// <summary>釣果と操作の復元が終わってから期限判定へ制御を渡す</summary>
         private async UniTask RunWithQuotaAsync(FishDefinition fish, FishingSpot spot, IDisposable reservation,
-            CancellationTokenSource session, FishingTargetProvider targets)
+            CancellationTokenSource session, FishingTargetProvider targets, Vector3 castPosition)
         {
-            try { await RunAsync(fish, spot, reservation, session, targets); }
+            try { await RunAsync(fish, spot, reservation, session, targets, castPosition); }
             finally { _quota.EndFishing(); }
         }
 
@@ -128,13 +130,14 @@ namespace _Project.Scripts.Fishing
         /// <param name="session">この実行が所有する中断元</param>
         /// <returns>釣りと後始末の完了までの待機</returns>
         /// <example>StartFishingから一度だけ実行する</example>
-        private async UniTask RunAsync(FishDefinition fish, FishingSpot spot, IDisposable reservation, CancellationTokenSource session, FishingTargetProvider targets)
+        private async UniTask RunAsync(FishDefinition fish, FishingSpot spot, IDisposable reservation, CancellationTokenSource session, FishingTargetProvider targets, Vector3 castPosition)
         {
             var token = session.Token;
             var specialTargets = spot.TargetProvider;
             bool special = specialTargets != null && specialTargets.IsSpecialSpot;
             using var clockPause = special ? _clock.Pause() : null;
             bool fishAdded = false;
+            AkaEiCatchPresentation presentation = null;
             bool wasPlayerEnabled = _input.Player.enabled;
             bool firstNightCast = _tutorial.IsFirstNightCastPending;
             var movement = _reader.BlockMovement();
@@ -149,7 +152,6 @@ namespace _Project.Scripts.Fishing
             {
                 _mode.SwitchToMiniGame();
                 State = FishingState.Casting;
-                var castPosition = spot.CastPosition;
                 using var encounterShot = firstNightCast ? _firstNightEncounter.BeginCast(castPosition) : null;
                 _se.PlayOneShot(FMODEventPath.SE_FISH_ROD_SWING.Reference);
                 _cast.BeginCast(castPosition);
@@ -187,10 +189,16 @@ namespace _Project.Scripts.Fishing
                 State = FishingState.Result;
                 if (special && (result == MiniGameResult.Good || result == MiniGameResult.Great))
                 {
-                    await _cast.PlayRetrieveAsync(fish.ItemImage, token);
+                    spot.HideLargeRayForPresentation();
+                    presentation = await AkaEiCatchPresentation.PlayAsync(_cast, _cast.WaterPosition, spot.LargeRayWidth, token);
                     token.ThrowIfCancellationRequested();
                     fishAdded = _save.TrySaveFinalCatch(fish);
-                    if (fishAdded) _quota.CompleteSpecialQuota(fish);
+                    if (fishAdded)
+                    {
+                        presentation.HoldUntilBlack();
+                        _quota.CompleteSpecialQuota(fish);
+                        presentation = null;
+                    }
                     return;
                 }
                 // ゲームのUIはPlayAsyncのfinallyで閉じられている Escだけは結果中も受け付ける
@@ -204,7 +212,8 @@ namespace _Project.Scripts.Fishing
             finally
             {
                 monitor.Dispose();
-                if (_cast != null) _cast.Hide();
+                presentation?.Dispose();
+                if (!fishAdded || !special) { if (_cast != null) _cast.Hide(); }
                 reservation.Dispose();
                 movement.Dispose();
                 _input.MiniGame.Disable();

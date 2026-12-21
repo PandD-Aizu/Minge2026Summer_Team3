@@ -148,6 +148,8 @@ namespace Quota
                 _black.color = new Color(0, 0, 0, alpha);
                 if (alpha < 1f) return;
 
+                _Project.Scripts.Fishing.AkaEiCatchPresentation.ReleaseAtBlack();
+
                 _dialogueStarted = true;
                 if (_pendingResult.Succeeded && _pendingResult.IsFinalWeek)
                 {

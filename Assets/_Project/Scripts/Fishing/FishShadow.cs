@@ -19,6 +19,94 @@ namespace _Project.Scripts.Fishing
         private float _rippleSize;
         private SpriteRenderer _fishVisual;
         private Sprite _currentFishImage;
+        private Material _underwaterMaterial;
+        private bool _underwater;
+        private GameObject _underwaterVisual;
+        private Mesh _underwaterMesh;
+        private MeshRenderer _underwaterRenderer;
+        private MaterialPropertyBlock _underwaterProperties;
+
+        /// <summary>専用魚の描画を水面下の不透明テクスチャへ含める</summary>
+        /// <param name="enabled">赤ゑいの遊泳中だけtrueにする</param>
+        /// <example>専用魚のConfigure直後にtrueを渡す</example>
+        public void SetUnderwater(bool enabled)
+        {
+            if (_visual == null || _underwater == enabled) return;
+            if (enabled && _underwaterMaterial == null)
+            {
+                var shader = Resources.Load<Shader>("LargeRayUnderwater");
+                if (shader == null) { Debug.LogError("赤ゑいの水中シェーダーがない", this); return; }
+                _underwaterMaterial = new Material(shader);
+            }
+
+            _underwater = enabled;
+            RefreshUnderwaterVisual();
+        }
+
+        /// <summary>水中の絵を不透明メッシュとして描き、海面の屈折入力に含める</summary>
+        private void RefreshUnderwaterVisual()
+        {
+            if (!_underwater)
+            {
+                if (_underwaterVisual != null) _underwaterVisual.SetActive(false);
+                if (_visual != null) _visual.forceRenderingOff = _currentFishImage != null;
+                if (_fishVisual != null) _fishVisual.forceRenderingOff = false;
+                return;
+            }
+
+            var source = _currentFishImage != null ? _fishVisual : _visual;
+            if (source == null || source.sprite == null) return;
+            if (_underwaterVisual == null)
+            {
+                _underwaterVisual = new GameObject("Underwater Mesh", typeof(MeshFilter), typeof(MeshRenderer));
+                _underwaterMesh = new Mesh { name = "Large Ray Sprite Mesh" };
+                _underwaterVisual.GetComponent<MeshFilter>().sharedMesh = _underwaterMesh;
+                _underwaterRenderer = _underwaterVisual.GetComponent<MeshRenderer>();
+                _underwaterRenderer.sharedMaterial = _underwaterMaterial;
+                _underwaterRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _underwaterRenderer.receiveShadows = false;
+                _underwaterProperties = new MaterialPropertyBlock();
+            }
+
+            var sprite = source.sprite;
+            var vertices = sprite.vertices;
+            var positions = new Vector3[vertices.Length];
+            var colors = new Color[vertices.Length];
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                positions[i] = new Vector3(source.flipX ? -vertices[i].x : vertices[i].x,
+                    source.flipY ? -vertices[i].y : vertices[i].y, 0f);
+                colors[i] = Color.white;
+            }
+            var triangles = System.Array.ConvertAll(sprite.triangles, x => (int)x);
+            _underwaterMesh.Clear();
+            _underwaterMesh.vertices = positions;
+            _underwaterMesh.colors = colors;
+            _underwaterMesh.uv = sprite.uv;
+            _underwaterMesh.triangles = triangles;
+            _underwaterMesh.RecalculateBounds();
+            _underwaterVisual.transform.SetParent(source.transform, false);
+            _underwaterVisual.transform.localPosition = Vector3.zero;
+            _underwaterVisual.transform.localRotation = Quaternion.identity;
+            _underwaterVisual.transform.localScale = Vector3.one;
+            // Visualの高さ補正を描画へ引き継がず、魚影ルートを基準に水面下へ置く
+            var worldPosition = _underwaterVisual.transform.position;
+            worldPosition.y = transform.position.y - 0.4f;
+            _underwaterVisual.transform.position = worldPosition;
+            _underwaterVisual.SetActive(true);
+            _visual.forceRenderingOff = true;
+            if (_fishVisual != null) _fishVisual.forceRenderingOff = true;
+            _underwaterProperties.SetTexture("_MainTex", sprite.texture);
+            _underwaterProperties.SetColor("_Color", _visual.color);
+            _underwaterRenderer.SetPropertyBlock(_underwaterProperties);
+        }
+
+        /// <summary>専用描画の実行時マテリアルを解放する</summary>
+        private void OnDestroy()
+        {
+            if (_underwaterMaterial != null) Destroy(_underwaterMaterial);
+            if (_underwaterMesh != null) Destroy(_underwaterMesh);
+        }
 
         public bool IsPlayerNearby => _connector.IsPlayerNearby;
 
@@ -86,6 +174,20 @@ namespace _Project.Scripts.Fishing
             return transform.position + headPosition - HeadPosition;
         }
 
+        /// <summary>頭を指定方向へ向けた場合の接触位置に対応するルート座標を求める</summary>
+        /// <param name="headPosition">頭の目標ワールド座標</param>
+        /// <param name="direction">海面上の頭の向き</param>
+        /// <returns>表示を回転させずに計算したルート座標</returns>
+        /// <example>着水先を選ぶ前に経路の終点を調べる</example>
+        public Vector3 RootPositionForHeadFacing(Vector3 headPosition, Vector3 direction)
+        {
+            if (_visual == null || direction.sqrMagnitude < 0.0001f) return RootPositionForHead(headPosition);
+            float angle = Vector3.SignedAngle(HeadDirection, direction, Vector3.up);
+            Vector3 pivot = _visual.transform.position;
+            Vector3 rotatedHead = pivot + Quaternion.AngleAxis(angle, Vector3.up) * (HeadPosition - pivot);
+            return transform.position + headPosition - rotatedHead;
+        }
+
         /// <summary>現在位置へ出現時または移動中の波紋を発生させる</summary>
         /// <param name="isAppearance">出現波ならtrue、移動による航跡ならfalse</param>
         /// <param name="velocity">海面のX・Z方向の移動速度、単位はメートル毎秒、出現時は省略できる</param>
@@ -136,7 +238,7 @@ namespace _Project.Scripts.Fishing
 
             _visual.forceRenderingOff = image != null;
             _fishVisual.enabled = image != null;
-            if (image == null) return;
+            if (image == null) { RefreshUnderwaterVisual(); return; }
 
             // 魚の絵の頭を魚影の頭方向へ反転し、縦横比を保つ
             _fishVisual.sprite = image;
@@ -154,6 +256,7 @@ namespace _Project.Scripts.Fishing
             _fishVisual.sortingLayerID = _visual.sortingLayerID;
             _fishVisual.sortingOrder = _visual.sortingOrder;
             _fishVisual.color = _visual.color;
+            if (_underwater) RefreshUnderwaterVisual();
         }
 
         /// <summary>画像の色を保ったまま透明度を設定する</summary>
@@ -166,6 +269,11 @@ namespace _Project.Scripts.Fishing
             color.a = Mathf.Clamp01(opacity);
             _visual.color = color;
             if (_fishVisual != null) _fishVisual.color = color;
+            if (_underwater && _underwaterRenderer != null)
+            {
+                _underwaterProperties.SetColor("_Color", color);
+                _underwaterRenderer.SetPropertyBlock(_underwaterProperties);
+            }
             if (_ripples != null) _ripples.SetOpacity(opacity);
         }
 
@@ -186,6 +294,7 @@ namespace _Project.Scripts.Fishing
         public void Configure(Sprite sprite, float width, Vector2 aspectCorrection, float heading)
         {
             if (_visual == null || sprite == null) return;
+            SetUnderwater(false);
             SetFishImage(null);
 
             // Spriteの元の縦横比を保ちつつ、カメラによるつぶれを補正する

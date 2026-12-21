@@ -607,7 +607,7 @@ namespace SaveSettings
                 return false;
             }
             SeabirdCooldownRemaining = data.hasSeabirdCooldown ? data.seabirdCooldownRemaining : 30f;
-            if (data.fishLamps != null) _fishLamp?.RestoreAll(data.fishLamps);
+            if (data.fishLamps != null && data.fishLamps.Count > 0) _fishLamp?.RestoreAll(data.fishLamps);
             else _fishLamp?.Restore(data.hasFishLamp ? data.fishLamp : null);
 
             if (_rules != null)
@@ -661,7 +661,8 @@ namespace SaveSettings
             if (data.hasSeabirdCooldown && (float.IsNaN(data.seabirdCooldownRemaining)
                 || float.IsInfinity(data.seabirdCooldownRemaining)
                 || data.seabirdCooldownRemaining < 0f || data.seabirdCooldownRemaining > 30f)) return false;
-            if (data.fishLamps != null)
+            // JsonUtilityが未設定のリストを空リストへ変換する場合は設置なしとして扱う
+            if (data.fishLamps != null && data.fishLamps.Count > 0)
             {
                 if (_fishLamp == null || data.fishLamps.Exists(lamp => lamp == null || !_fishLamp.IsValid(lamp))) return false;
             }

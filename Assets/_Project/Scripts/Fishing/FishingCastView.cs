@@ -61,6 +61,7 @@ namespace _Project.Scripts.Fishing
         private AsyncOperationHandle<Material> _splashMaterial;
         private Camera _retrieveCamera;
         private bool _isRetrieving;
+        private bool _specialTackle;
         private float _retrieveElapsed;
         private Vector3 _retrieveStart;
         private readonly Vector3[] _linePoints = new Vector3[16];
@@ -148,7 +149,7 @@ namespace _Project.Scripts.Fishing
         /// <example>ポーズ中は投射と浮きの揺れも停止する</example>
         private void LateUpdate()
         {
-            if (!_isFishing) return;
+            if (!_isFishing || _specialTackle) return;
 
             // 捕獲や会話が操作を占有した場合は道具をその場に残さない
             if (_input != null && (!_input.isActiveAndEnabled || _input.IsGameplayInputBlocked))
@@ -439,6 +440,34 @@ namespace _Project.Scripts.Fishing
             _rod.SetPositionAndRotation(_handAnchor.position, _aim * Quaternion.Euler(angle, 0f, 0f));
         }
 
+        /// <summary>専用演出の主人公側の基準位置を返す</summary>
+        public Vector3 SpecialHandPosition => _handAnchor.position;
+
+        /// <summary>浮きを隠し、専用演出から竿と糸を更新できるようにする</summary>
+        public void BeginSpecialTackle()
+        {
+            _specialTackle = true;
+            _bobber.gameObject.SetActive(false);
+            _line.useWorldSpace = true;
+            _line.positionCount = _linePoints.Length;
+        }
+
+        /// <summary>竿を起こし、動いた口元へ糸を接続する</summary>
+        /// <param name="socket">骨の姿勢を反映した口元のワールド座標</param>
+        /// <param name="progress">浮上の進行度</param>
+        public void UpdateSpecialTackle(Vector3 socket, float progress)
+        {
+            if (!_specialTackle || _rod == null || _rodTip == null) return;
+            _rod.SetPositionAndRotation(_handAnchor.position,
+                _aim * Quaternion.Euler(Mathf.Lerp(-_holdAngle, -75f, progress), 0f, 0f));
+            for (int i = 0; i < _linePoints.Length; i++)
+            {
+                float t = i / (float)(_linePoints.Length - 1);
+                _linePoints[i] = Vector3.Lerp(_rodTip.position, socket, t)
+                    + Vector3.down * (4f * _lineSag * t * (1f - t));
+            }
+            _line.SetPositions(_linePoints);
+        }
         /// <summary>釣り道具を非表示にして、次の投射に備える</summary>
         /// <example>成功、失敗、キャンセル、シーン終了のいずれでも呼ぶ</example>
         public void Hide()
@@ -446,6 +475,7 @@ namespace _Project.Scripts.Fishing
             _isFishing = false;
             _isBiting = false;
             _isRetrieving = false;
+            _specialTackle = false;
             _splashPending = false;
             _catchSplash?.Clear();
             if (_hook != null) _hook.gameObject.SetActive(false);

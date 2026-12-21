@@ -647,6 +647,33 @@ SRC-008の厳密TDD・全ソース台帳・既存資料統合の原則は、こ�
 回転 Normal → ゲージ Normal → 潮路 Hard → 波紋 Hard の固定順で既存ミニゲームを実行する　途中失敗は通常の釣り失敗とし、期限内は第1戦から再挑戦できる
 全戦成功で釣り上げた姿を `aka_ei_2.png` で見せ、暗転 → 汽笛 → 主人公の一言で迎えの到着を伝える → ゲームクリアの順に進む　実装順と確認項目は [赤ゑいの最終ノルマ実装計画](../Docs/GameLoopMockup/WorkPlan.md#赤ゑいの最終ノルマ実装計画) を参照する
 
+【確定：END-03】2026-12-20 JSTの追加回答により、1・2週目の釣り場への初回到着時に、釣れない赤ゑいの影を各週一度だけ見せる　1週目は沖に一瞬、2週目はもう少し岸寄りに出す　演出中もプレイヤー操作は続けられる
+【暫定】難易度はEND-02の記録から変更し、回転・ゲージ・潮路・波紋の全4戦をHardで試す
+
+【確定：END-04】2026-12-20 JSTの追加回答により、通常のプレイヤー追従と主人公の背後から赤ゑいを見上げる構図の2カットとする　岸から横のカメラは使用しない。画面内で大きさが伝わる専用サイズで赤ゑいを表示する
+
+【確定：END-05】2026-12-20 JSTの追加回答により、4連戦の全勝後に作成済み3Dモデルを使う　竿先から口元の `FishingLineSocket` まで糸をつなぎ、水しぶきとともに浮上する同じ瞬間を、通常の追従カメラと背後の見上げカメラで計2回見せる　各カットで浮上と水しぶきを同じタイミングから再生し、最後の背後カメラから完全暗転して既存の汽笛・主人公の一言・クリアへつなぐ
+実装担当はLunaとし、既存保存への引き継ぎ、完全暗転まで保持する表示、中断時の後始末、カットの確認は [作業計画](../Docs/GameLoopMockup/WorkPlan.md#赤ゑいを釣り上げるカメラ演出) を参照する
+
+【確定：END-06】2026-12-21 JSTのユーザー指定により、4週目の大きな赤ゑいの魚影は釣り場の水面を広く横断する　出現中は、普段釣りができる岸のほぼ全域から狙える　予約後は既存の合わせと4連戦へ進む
+【暫定】入口から出口への横断、出口での消滅、入口からの再出現を初期案とする　表示サイズと釣り受付を分け、岸に近い投げ先を使う　通常魚と受付が重なる場合は対象を選べるようにする　ルート、速度、表示サイズ、岸からの受付範囲は実プレイで調整する　実装担当はLunaとし、詳細は [赤ゑいの横断ルート](../Docs/GameLoopMockup/WorkPlan.md#赤ゑいの横断ルート) に記載する
+
+【確定：END-07】2026-12-21 JSTのユーザー指定により、赤ゑいの引き上げ成功時にカメラシェイク、スロー再生、白いフラッシュを入れる　本編の `FishingStage` では `CameraShaker` の試験入力を無効にして、Lキーでシェイクが起きないようにする　同じ試験入力のゲームパッド南ボタンも無効になり、演出からのシェイク呼び出しは維持する
+【暫定】追従カットの浮上で一度シェイクし、背後のリプレイは水面を破る前後をスローにして、浮上の瞬間に白く一度光らせる　強さ・再生速度・尺は試遊で調整する　実装担当はLunaとし、詳細は [赤ゑいを釣り上げるカメラ演出](../Docs/GameLoopMockup/WorkPlan.md#赤ゑいを釣り上げるカメラ演出) に記載する
+
+【確定：END-08】2026-12-21 JSTの追加依頼と「写真1.jpg」により、赤ゑいが手前を泳ぐときに通常の追従カメラで画面下半分近くを占め、岸の主人公が小さく見える大きさを目標とする　体の一部は画面外に出てよい
+【暫定】現行8.4mを起点に魚影の幅と横断経路を試遊で調整し、3D引き上げモデルにも幅を渡す　近岸の釣り受付と接続点は拡大後に再確認する　詳細は [通常のカメラでの大きさ](../Docs/GameLoopMockup/WorkPlan.md#通常のカメラでの大きさ) を参照する
+
+【確定：END-09】2026-12-21 JSTの追加依頼により、遊泳中の赤ゑいは水中に見えるようにし、元絵と同じ輪郭・配色・模様を保つ　現在の25m幅を比較基準にする
+魚影の描画を水面合成へ含め、水面の下に見せる　赤ゑい専用の白フラッシュは背後カットの飛沫に合わせて一度出し、暗転前に消す　詳細は [水中での見え方と魚影の解像度](../Docs/GameLoopMockup/WorkPlan.md#水中での見え方と魚影の解像度) を参照する
+
+### 8-12. 集魚灯の寄り先とVisionEnemyの捕獲ペナルティ
+
+【確定：LAMP-01】2026-12-21 JSTのユーザー指定により、集魚灯で魚が集まる餌の位置は灯りから最も近い有効な水面にする
+【確定：CAPTURE-01】VisionEnemyによる通常捕獲では、所持魚の半分を失い、強化段階を2段階下げる
+【暫定】魚は所持合計の半分を切り捨て、各強化はLv0を下限とする　交換所の段階付き強化と自動網の共通Lvを対象とする案で、道具や設置済みの設備は維持する
+【未確定】敵の強化は、発見範囲を外れた後に最後の目撃地点へ向かう案を第一候補とする　現状と比較して採否を決める　詳細は [追加調整の作業計画](../Docs/GameLoopMockup/WorkPlan.md#集魚灯の寄り先とvisionenemyの捕獲ペナルティ) を参照する
+
 ## 9. Minge2026Summer_Team3 現行の判断・分析台帳
 
 本章は現物に対する判断・固定証拠・未解決を管理する
@@ -3355,6 +3382,211 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 | $f | $h | 2026-12-20 JST | 最終ノルマの接続と関連検証 | 改修済 |
 
 対象集合: 22ファイル、SHA-256 $m`n
+#### 9-2cm. 赤ゑいの伏線と試遊時の難易度
+
+【計画】1・2週目の初回到着演出と、全4戦をHardにする試遊方針をEND-03と作業計画に記録した　画角と引き上げ後の間は未確定　製品コード・アセットの変更とUnityでの試遊は今回実施していない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Docs/GameLoopMockup/WorkPlan.md` | fa5ddd9e7662ceff5842970ac1b073e74d6151b88e47dbab41acf5d4b8c8a2af | 2026-12-20 JST | 序盤の影とHard試遊の方針・確認項目を反映 | 改修済 |
+
+対象集合: 1ファイル、SHA-256 `126fe6332db79ed5fb44de39272b76dac9c754b3051f51d3718d3f52cd78af98`
+
+#### 9-2cn. 赤ゑいを釣り上げるカメラ演出
+
+【計画】既存のプレイヤー追従を1カメ、添付ラフの横と見上げを2・3カメとし、専用サイズと試作時のカット順をEND-04と作業計画に記録した　通常の引き上げ表示は画像を共通サイズに収めていることを静的に確認した　製品コード・アセットの変更とUnityでの演出確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Fishing/FishingCastView.cs` | 90851789a732dfee0947c8e9b7ecb070a387055b9f1c2d9d1475d3239c8bf442 | 2026-12-20 JST | 画像を共通の釣果サイズに収める処理を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | 60015ec1930ac0ec67592e2a2a8b62a1551692080474b425b3d96ed8cfc73ebc | 2026-12-20 JST | 赤ゑい成功時に通常の引き上げ処理を呼び出す箇所を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | ff096243b430e1c8afaedc88aba4b7893a918a88d345797e9c57df2fb5b45005 | 2026-12-20 JST | 1〜3カメの構図と確認項目を反映 | 改修済 |
+
+対象集合: 3ファイル、SHA-256 `0146d6777d3d0da2d100dcd562efa06b737c8e6623976d3ee957acfb4b1c8f6b`
+
+#### 9-2co. 赤ゑいの3Dモデルとリグ
+
+【作成】`aka_ei_2.png` の輪郭と背面の模様を使い、約5.6m幅の立体モデルと赤みのある腹面を作成した　両ヒレに3本ずつ、尾に5本、胴体に1本の骨を付け、口元に `FishingLineSocket` を置いた　FBXとURPマテリアルは `Assets/_Project/Models/AkaEi/`、編集用データは `SourceAssets/AkaEi/` に置いた
+【検証】Blenderで横・見上げの2構図をレンダリングした　Unity 6000.6.0f1のPreview SceneでFBXを読み込み、Generic Avatar、URP Litとテクスチャ、左右ヒレと尾を個別に動かしたスキニング変形、胴体に追従する接続点を確認した
+【未確認】釣り場の2・3カメ、引き上げ演出、ゲーム中の釣り糸への接続は未実装で、実ゲームの画角と動きは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Models/AkaEi.meta` | dad5ff364ec4b69c3a1c9fc1a49d6ba74f28d7405cd9b0f56ed319d4a534d1de | 2026-12-20 JST | Unityのフォルダー参照 | 改修済 |
+| `Assets/_Project/Models/AkaEi/AkaEi.fbx` | 28965f32ca9892ab5de59c0de1bcb01d6218064400128385b7315ff6d99affb4 | 2026-12-20 JST | 赤ゑいのメッシュ、12本の骨、糸の接続点 | 改修済 |
+| `Assets/_Project/Models/AkaEi/AkaEi.fbx.meta` | a5c7d743b5a9eddeaa62291667515a8cf36e17275b263d321b5f767aae6b0809 | 2026-12-20 JST | Genericリグ、Transform階層、URPマテリアル参照 | 改修済 |
+| `Assets/_Project/Models/AkaEi/AkaEi_Albedo.png` | 85eeb740e2cb2423d8aacacaece62ea6f542ce22f17acf863896121315bc88a2 | 2026-12-20 JST | 元絵の背面と赤みのある腹面のテクスチャ | 改修済 |
+| `Assets/_Project/Models/AkaEi/AkaEi_Albedo.png.meta` | 7d48174bf9b9b270cbff8e8573ab66109baa436e3b81fb37a9dcc88890cc153c | 2026-12-20 JST | Unityでのテクスチャ設定 | 改修済 |
+| `Assets/_Project/Models/AkaEi/AkaEi_Skin.mat` | 7862ab5e0a17b65a73870f21844b66af9a5edeb238ca761eb5f6282fec8cc5fd | 2026-12-20 JST | Unity用URP Litマテリアル | 改修済 |
+| `Assets/_Project/Models/AkaEi/AkaEi_Skin.mat.meta` | 9df72bb426c3234ad6ee48549130c20a8ef66dd2547e3b24f45bcfedb4b78ae0 | 2026-12-20 JST | Unityのマテリアル参照 | 改修済 |
+| `SourceAssets/AkaEi/AkaEi.blend` | adc8fe741c4e91391ab1675308c3474a38d6c23ce916b30e9dd638a98ce5c087 | 2026-12-20 JST | テクスチャを同梱した編集用モデル | 改修済 |
+| `aka_ei_2.png` | b2a67eb0c8a7df2cfb404ff79778646a66b90df9cd851b3904127033f1d5a627 | 2026-12-20 JST | 元絵のシルエットと色を参照 | 分析済 |
+
+対象集合: 9ファイル、SHA-256 `80f9b4c66d140596caccfb160e4e9bbfa64ce20a06c3ab8234173602d201ddae`
+
+#### 9-2cp. Luna向けの赤ゑい引き上げ演出計画
+
+【計画】4連戦成功を起点に、作成済み3Dモデルと釣り糸で、同じ浮上と水しぶきを1・2・3カメで繰り返して見せる　演出区間の再生位置を戻し、最後のカット後にクリア保存を一度だけ行う方針をEND-05と作業計画に記録した　製品コード・シーン・アセットの変更とUnityでの演出確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Models/AkaEi/AkaEi.fbx` | 28965f32ca9892ab5de59c0de1bcb01d6218064400128385b7315ff6d99affb4 | 2026-12-20 JST | 専用演出で使うモデルと接続点 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingCastView.cs` | 90851789a732dfee0947c8e9b7ecb070a387055b9f1c2d9d1475d3239c8bf442 | 2026-12-20 JST | 竿先、糸、通常の引き上げ表示を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | 60015ec1930ac0ec67592e2a2a8b62a1551692080474b425b3d96ed8cfc73ebc | 2026-12-20 JST | 専用4連戦の成功分岐と後始末を確認 | 分析済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | b612793be220d7a3a23a2090f1497ec4c5df39873b8b662bc7259b782c924777 | 2026-12-20 JST | 最終成功の結果通知を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | 9d73b1a71d7990b6624941042c41fefa6af76e45d178a5aec27f2b54e92a9297 | 2026-12-20 JST | 釣果とクリアの保存経路を確認 | 分析済 |
+| `Assets/_Project/Scripts/View/QuotaResultView.cs` | 2cf9a7237b07756b98f399ae1eb0d5ddc105a7d4fcc8db8bd28a663cc5cb1d16 | 2026-12-20 JST | 完全暗転後の汽笛と会話を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | 410286b2deed05f46f0b89d3ff5ec49dd08e12cdad918b71fd723ffd39026fa0 | 2026-12-20 JST | Luna向けのリプレイ構成と受け入れ条件を記録 | 改修済 |
+
+対象集合: 7ファイル、SHA-256 `56fd5b0ab74efe4c92041b720a7e5445382fd037334e2943aa313e8df61ac989`
+
+#### 9-2cq. 赤ゑいの4連戦成功後に釣果が入らない不具合の調査
+
+【原因】2026-12-20 JST、`AkaEiPresentation.asset` の `Model` がFBXの `fileID: 100100000` を参照していた　Unityはこの参照を `Prefab` と認識し、フィールドが要求する `GameObject` と型が一致しないと報告した　4戦目の波紋成功から `AkaEiCatchPresentation.Initialize()` に入り、`Instantiate()` が `InvalidCastException` を出したため、後続の `TrySaveFinalCatch()` と `CompleteSpecialQuota()` に到達しないことを実ログと呼び出し順で確認した
+【検証】Unityで同じGUIDのFBXのルート `GameObject` を直接読み込んだ　設定の参照とルートが一致しないこと、および正しいルートをPreview Sceneで生成すると `FishingLineSocket` が見つかることを確認した　当初のツール出力では数値の精度が落ちていたため、正確なローカルIDは9-2crのUnity保存値 `919132149155446097` を参照する
+【引き継ぎ】Lunaは `Model` にProjectウィンドウの `AkaEi.fbx` のルート `GameObject` を割り当て直し、通常入力で4連戦を成功させて、3カット・1匹の保存・暗転・汽笛まで確認する　今回は原因の調査までで、演出設定と製品コードは未変更
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Models/AkaEi/AkaEi.fbx` | 28965f32ca9892ab5de59c0de1bcb01d6218064400128385b7315ff6d99affb4 | 2026-12-20 JST | ルートのローカルIDと接続点をUnityで確認 | 分析済 |
+| `Assets/_Project/Resources/AkaEiPresentation.asset` | a2aa99fe9c90cdd71418a58774eeb4932e499c9bc94930a9b75ba03394d72325 | 2026-12-20 JST | FBX内の参照先とフィールド型が不一致 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/AkaEiCatchPresentation.cs` | 0d88644ea0806e8e79a0a993ce027783c0674c0bd1a10d1afa153a03bd039c27 | 2026-12-20 JST | モデル生成時の例外をUnityログで確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | a9dbf8ff077d5ea02a6fe291184a042ffc86f2ef73863a1bdb63f6e0d5dcd97c | 2026-12-20 JST | 例外後に釣果保存とクリア通知に到達しないことを確認 | 分析済 |
+
+対象集合: 4ファイル、SHA-256 `a9d4dba0d5bd9cdda55f75559335859d8ee270d7fd891e0e1de0041770c131b5`
+
+#### 9-2cr. 赤ゑい演出モデルの参照修正
+
+【改修】UnityのAssetDatabaseからFBXのルートGameObjectを取得し、AkaEiPresentationのModelへ割り当てて保存した　実際のローカルIDは919132149155446097
+【検証】UnityのPreview Sceneで生成し、FishingLineSocketとRenderer 1個を確認した　通常入力で4連戦から保存・暗転・汽笛までの通し確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Models/AkaEi/AkaEi.fbx` | 28965f32ca9892ab5de59c0de1bcb01d6218064400128385b7315ff6d99affb4 | 2026-12-20 JST | 参照修正の確認対象 | 分析済 |
+| `Assets/_Project/Resources/AkaEiPresentation.asset` | 664231d54d9ec8860e512a360e2740f09647441429e4239b3327ed30b1c9a735 | 2026-12-20 JST | 参照修正の確認対象 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/AkaEiCatchPresentation.cs` | 0d88644ea0806e8e79a0a993ce027783c0674c0bd1a10d1afa153a03bd039c27 | 2026-12-20 JST | 参照修正の確認対象 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | a9dbf8ff077d5ea02a6fe291184a042ffc86f2ef73863a1bdb63f6e0d5dcd97c | 2026-12-20 JST | 参照修正の確認対象 | 分析済 |
+
+対象集合: 4ファイル、SHA-256 `efca4dcf49fd1392a9413bd55d68a9c8677ce09bfc4158dba0b36ab1a3086fc9`
+
+#### 9-2cs. 赤ゑいの横カメラ廃止
+
+【改修】ユーザー指定により岸から横のカットを廃止し、追従と背後の2カットに変更した　背後から暗転への引き継ぎを維持する
+【検証】Unityで演出スクリプトを再取込し、対象スクリプトのコンパイルエラーが出ていないことを確認した　実プレイの画角は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Fishing/AkaEiCatchPresentation.cs` | 1ed18bb02861ef35c4831eea131a33e5c71c8507fe0f3b5926d18a6933a124ec | 2026-12-20 JST | 横カメラ廃止と2カットへの変更 | 改修済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | 2a5005ed5425352d8aba0e3f2ee7c51cf4790bbc6c9bdf65e847ff80b6941ddb | 2026-12-20 JST | 横カメラ廃止と2カットへの変更 | 改修済 |
+
+対象集合: 2ファイル、SHA-256 `308376d8ebe3f6bce87982b99083572b905c73242eb20d3f2443dbaeccbd4386`
+
+#### 9-2ct. Luna向けの赤ゑい横断ルート計画
+
+【計画】2026-12-21 JST、釣り場を広く横断する巨大魚影、釣りができる岸のほぼ全域からのJ受付、通常魚との選択と予約、釣り中断後の復帰をEND-06と作業計画に記載した　シーンの専用スポットと既存の魚影、波紋、浮きへの接近、予約解放、Jの購読を静的に確認した　製品コード・シーン・アセットは未変更で、表示サイズと受付範囲のPlay確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/FishingStage.unity` | 3a5321f65a3cfbfca396f25daf2ddef8a1fce3a38ba714736fe8ff0a4357cc28 | 2026-12-21 JST | 専用スポットの配置と現行の遊泳範囲を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishShadow.cs` | 622bf5b231353a990823eca017566dd349ec713275f989c6273785b62af39556 | 2026-12-21 JST | 進行方向、波紋、受付切替の既存処理を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingBiteController.cs` | 26451134122e2722b437f041d797d50745d622b6402f7fccb37dc180892e4106 | 2026-12-21 JST | 予約中の遊泳と浮きへの接近を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | a9dbf8ff077d5ea02a6fe291184a042ffc86f2ef73863a1bdb63f6e0d5dcd97c | 2026-12-21 JST | キャスト位置の確定と予約解放を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingInteractPresenter.cs` | e4d16055d31139ca88a097abd98b49ebd5fbc0b5c065f6e3f3939748f14a627c | 2026-12-21 JST | 魚影ごとのJ購読と接近条件を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | 8b33a2ae1b0bfa38e16e509b6bcce8cdd07c8fa51e6aa51f36b6cb635282ed05 | 2026-12-21 JST | 遊泳、出現、予約の管理箇所を確認 | 分析済 |
+| `Assets/_Project/Scripts/InteractableObject/InteractableConnector.cs` | d3f0859d786159aa318c4d00b34105b1b92ac789de45011ca96f56fdffe59e9b | 2026-12-21 JST | 移動する影とプレイヤーの接近条件を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | eb8659f4f8c3dc61dacd1c3a8f4bda853dc4c3829c7576283f5af99bcc8377b1 | 2026-12-21 JST | Luna向けに広い横断と岸の釣り受付を記録 | 改修済 |
+
+対象集合: 8ファイル、SHA-256 `a71b86f4a54551ce353ad931f62e00995ad4d29ba530af543dca6317f7a8841f`
+
+#### 9-2cu. Luna向けの赤ゑい成功演出と試験入力の調整計画
+
+【計画】2026-12-21 JST、赤ゑい成功時のシェイク、演出区間のスロー再生、白フラッシュ、Lキーの試験入力無効化をEND-07と作業計画に追加した　`FishingStage` の `CameraShaker` が `_enableTestInput: 1` を持ち、Lとゲームパッド南ボタンが同じ試験入力を使うことを確認した　製品コード・シーン・アセットは未変更でUnityの実行確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/FishingStage.unity` | 3a5321f65a3cfbfca396f25daf2ddef8a1fce3a38ba714736fe8ff0a4357cc28 | 2026-12-21 JST | 本編で試験入力が有効な設定を確認 | 分析済 |
+| `Assets/_Project/Scripts/Controller/FirstNightEncounterPresentation.cs` | 6dcf46af265ac1a9b1dc82145601b2e0931e17accad93baed5193d53dee80295 | 2026-12-21 JST | 初回夜のイベントからのシェイクを確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/AkaEiCatchPresentation.cs` | 1ed18bb02861ef35c4831eea131a33e5c71c8507fe0f3b5926d18a6933a124ec | 2026-12-21 JST | 浮上の進行と水しぶきの発生点を確認 | 分析済 |
+| `Assets/_Project/Scripts/GameOver/OceanCaptureParticles.cs` | 75fa284f89c2d61a83d9325f90c8b56b4aeefa219f0ee01982ebdcda8aa65263 | 2026-12-21 JST | 飛沫の再生と消去の既存処理を確認 | 分析済 |
+| `Assets/_Project/Scripts/View/QuotaResultView.cs` | 84148729f56c55f6052f36b6753981ff0a942c1d1f8d4e4bd6102e697093f144 | 2026-12-21 JST | 最終暗転と汽笛の既存経路を確認 | 分析済 |
+| `Assets/_Project/Scripts/camerashake/camerashake.cs` | b48c02642caba839af8e7c746af402303ab1eb5259a8081dd6a02d84feacfc0f | 2026-12-21 JST | L・ゲームパッド南ボタンの試験入力とImpulseを確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | e5840f58630eeb1ed07dbfd3293d1ff5619309b5977d7886b176a95c3f277364 | 2026-12-21 JST | 成功演出の試作順、入力無効化、確認項目を反映 | 改修済 |
+
+対象集合: 7ファイル、SHA-256 `f71ecca1151a07fb74a19929b3664776cb35dc61888b84f84508934a727ebe98`
+
+#### 9-2cv. 赤ゑいの横断ルートとPlay検証
+
+【改修】水面の経路、岸からの着水先探索、通常魚との選択、予約中の接近と中断後の復帰を実装した　引き上げモデルの幅を魚影と共有する
+【検証】Unityで経路3区間を確認し、コンパイルに合格した　実シーンでJ選択・合わせ・中断・復帰を確認した
+【検証】ゲーム成績を検証用に制御し、途中失敗・保存失敗・再挑戦・4戦成功後の演出と一度だけの保存を確認した　実際の4戦の操作難易度と全岸の目視は未確認
+【検証】保存失敗試験で一時保存先への書込エラーを意図的に発生させ、進捗が戻ることを確認した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/FishingStage.unity` | 2bccc3b5e6a92f8b1971fd4c7d656dab0e7264dbb40ee2ec21d4b855f8979aa6 | 2026-12-21 JST | 横断経路と受付の実装・検証 | 改修済 |
+| `Assets/_Project/Scripts/Editor/LargeRayRoutePlayChecks.cs` | b88d162540f54b2cf559338609d611f5957785aaf8d38fd1270f14f6f3b72373 | 2026-12-21 JST | 横断経路と受付の実装・検証 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/AkaEiCatchPresentation.cs` | 9269ad24126584f8afc50cf2cc0304a167c1a3efb54ecc1228dc40573c2d7073 | 2026-12-21 JST | 横断経路と受付の実装・検証 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | a5d68de23d82b1f5fa292fe8d2830b53430fa1557a0f51281fa050e1a40e63e1 | 2026-12-21 JST | 横断経路と受付の実装・検証 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingInteractPresenter.cs` | 2e117037e4520191dfc3bea8b558ac2420a7a3c48cacc4d4f728fcaa45b38eb5 | 2026-12-21 JST | 横断経路と受付の実装・検証 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.LargeRay.cs` | 006465c3c550bab3a39660ca29e768a167f534f676c6a75ab8ad204e1190c1e9 | 2026-12-21 JST | 横断経路と受付の実装・検証 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | 7ff7c4713c864dd960033cf8069467b9b78c488b8e64246b5e6d757c8b040f70 | 2026-12-21 JST | 横断経路と受付の実装・検証 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/LargeRayWater.cs` | b81d7f97a2067066e7c0b2a7ded6a98b8bf770efaf58bc82d571204b289b789f | 2026-12-21 JST | 横断経路と受付の実装・検証 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | e40ec6faf9be87c3b8bb0b08a5eeae25b279a29641bfd52aa69ac30f74e6ce6f | 2026-12-21 JST | 横断経路と受付の実装・検証 | 改修済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSpotLifetimeScope.cs` | a67e2bcc626bfcfe11372fe2915207cc7aeab1a37a6906fcc133f6a898cddbc0 | 2026-12-21 JST | 横断経路と受付の実装・検証 | 改修済 |
+
+対象集合: 10ファイル、SHA-256 `4ca40c0852998c164c118cdf1cf2077cda0dafb087f43f221bc58a711a1b690d`
+
+#### 9-2cw. 集魚灯とVisionEnemyの追加調整計画
+
+【計画】2026-12-21 JST、餌の寄り先、魚と強化段階をまとめて減らす捕獲ペナルティ、追跡を強める3候補を作業計画に記録した　集魚灯の水面座標、捕獲からの帰還、保存、現行シーンの敵設定を静的に確認した　製品コード・シーン・アセットの変更とUnityでの比較は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/FishingStage.unity` | 2bccc3b5e6a92f8b1971fd4c7d656dab0e7264dbb40ee2ec21d4b855f8979aa6 | 2026-12-21 JST | VisionEnemyの発見半径と追跡速度・上限を確認 | 分析済 |
+| `Assets/_Project/Scripts/AutoNet/AutoNetService.cs` | c6a8c667f6a4c3e145aec48d1f18c7bddf74a2848057c4212d45f3c09f2cadac | 2026-12-21 JST | 全網共通レベルと設置・蓄積状態の分離を確認 | 分析済 |
+| `Assets/_Project/Scripts/Enemy/VisionEnemyController.cs` | 9ac29071ebcb3d9410962d0bd45a1c721460fcc4408bc7777856961feab3d110 | 2026-12-21 JST | 視界離脱、逃走終了、気配消しの挙動を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/LargeRayWater.cs` | 59f6502a28cf3e202e8e59b640c54be5f1f65a1dece4ca5d90e832b8053dd64b | 2026-12-21 JST | 水面と地形を判定する既存処理を確認 | 分析済 |
+| `Assets/_Project/Scripts/GameOver/GameOverPresenter.cs` | 9aa7706a3f4a84baf8626d21838215605d9fb8c5c61ce34a4eabaf8e96bfd6c7 | 2026-12-21 JST | 通常捕獲の入口、多重通知防止、帰還を確認 | 分析済 |
+| `Assets/_Project/Scripts/Inventory/FishLampPresenter.cs` | 3f60860459ecb2d29f9de2561a2fb0b3a413bb1a70370d1bc7bdb9e6949ffde6 | 2026-12-21 JST | 水面座標を参照する輪・魚影と復元処理を確認 | 分析済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | 88873aa4e5f7d82d7fd2b0ee70da3f5cf6360ca08a2036caf49062f82f30ae8e | 2026-12-21 JST | 所持魚・強化・網を保存する一括確定を確認 | 分析済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | bb50bbba9ded272f5951b1e1b47af508e865613902fcb8d4ceaf27847d9cfd84 | 2026-12-21 JST | 候補魚の抽選元と寄り先の選択を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | c7d73d27ce71f4714f1b74ea9e92becd72b182d0f8aa36f8f8b309993dca7b3d | 2026-12-21 JST | 集魚灯、捕獲ペナルティ、敵強化候補の計画を記録 | 改修済 |
+
+対象集合: 9ファイル、SHA-256 `0fd8c84cc645ccbc87c24c61ba2258c08badc73c32d29383cacf96f6279ffd86`
+
+#### 9-2cx. 赤ゑいを画面手前で大きく見せる計画
+
+【計画】2026-12-21 JST、添付の「写真1.jpg」を通常カメラの基準とし、画面下の占有率、主人公との比較、8.4mからの試作幅をEND-08と作業計画に記録した　現行の幅設定、頭の位置と浮きの接続、引き上げモデルへの幅の引き継ぎを静的に確認した　製品コード・シーン・アセットは未変更で、見え方のUnity比較は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/FishingStage.unity` | 2bccc3b5e6a92f8b1971fd4c7d656dab0e7264dbb40ee2ec21d4b855f8979aa6 | 2026-12-21 JST | 専用スポットの8.4m設定と追従カメラを確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/AkaEiCatchPresentation.cs` | 9269ad24126584f8afc50cf2cc0304a167c1a3efb54ecc1228dc40573c2d7073 | 2026-12-21 JST | 共有幅での引き上げモデルの拡大を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishShadow.cs` | ed575ae68fa14d0d947c40a2214c289febb96f8122fda8327df2dc237450f3c0 | 2026-12-21 JST | 表示サイズが頭の位置の計算に反映されることを確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | a5d68de23d82b1f5fa292fe8d2830b53430fa1557a0f51281fa050e1a40e63e1 | 2026-12-21 JST | 魚影の幅を引き上げ演出に渡す経路を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.LargeRay.cs` | b191548d34148aade96a3e22931882c6c815116f1ce95d51487b5b1f84cf713d | 2026-12-21 JST | 魚影の幅と岸から浮きへ寄せる計算を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | 463e196dea8af6dc435f46ca2765acd0c685ee2c71ee38c61b37a19e6dc91433 | 2026-12-21 JST | 添付画像の画面占有率を目安に模擬幅と確認項目を追加 | 改修済 |
+
+対象集合: 6ファイル、SHA-256 `778301176bf839338ceb41eea6c3960e4511b1d73168189ccfbf3b42369c4789`
+
+#### 9-2cy. 赤ゑい魚影の原寸取込と水中表示・白フラッシュの調査
+
+【改修】2026-12-21 JST、元絵1024×1024がUnityで128×128に縮小されていることを確認し、既定の取込上限を1024に戻した　圧縮なしのRGBA32で1024×1024になり、Sprite GUID・fileID `21300000`・ワールド寸法と元PNGの生バイトが同じことを確認した
+【調査と計画】専用魚影が海面より0.03m上に置かれ、水面はOpaque Textureを使うため、専用の水中表示を計画に追加した　成功処理には2カット・飛沫・保持時間があり、赤ゑい専用の白フラッシュと再生速度変更は未接続　演出コード・シーンは未変更で、修正後の通常プレイによる見た目は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/aka_ei_2.png` | b2a67eb0c8a7df2cfb404ff79778646a66b90df9cd851b3904127033f1d5a627 | 2026-12-21 JST | 元絵の生バイトと1024四方の原寸を確認 | 分析済 |
+| `Assets/_Project/Graphics/Fishing/Fish/Normal/aka_ei_2.png.meta` | d5ba38e84dc6801cfd9b85d029b1ca816552d66bd735fac4e51702dbe77e3ffb | 2026-12-21 JST | 取り込み上限を128から1024に戻して圧縮を無効化 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/AkaEiCatchPresentation.cs` | 00c9b20ae0eba93af8c8ac8239bfa838d25781d4fd88f5a6b557814d274aa212 | 2026-12-21 JST | 2カット・飛沫・保持時間と白フラッシュ未接続を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishShadow.cs` | ed575ae68fa14d0d947c40a2214c289febb96f8122fda8327df2dc237450f3c0 | 2026-12-21 JST | 通常のSpriteRendererでの表示を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.LargeRay.cs` | 195bfdf507464c73df06d5ebcf13993f3cf3c13e446d5f61def3de5cfd977ad3 | 2026-12-21 JST | 横断時の海面より上の座標を確認 | 分析済 |
+| `Assets/_Project/Scripts/View/QuotaResultView.cs` | 84148729f56c55f6052f36b6753981ff0a942c1d1f8d4e4bd6102e697093f144 | 2026-12-21 JST | 最終結果の黒フェードを確認 | 分析済 |
+| `Assets/_Project/Shaders/Ocean/HD2DOcean.shader` | b7f4e5c8c5ccec6a5c334b2336ff2d46f2ff74310771020fa8a45ac51ef5fe10 | 2026-12-21 JST | 水面のOpaque Texture参照と合成を確認 | 分析済 |
+| `Docs/GameLoopMockup/WorkPlan.md` | 151f5bc0dc11ee1de5eb19f03fb97d8a38a80de307ca749456fb7331afd7f832 | 2026-12-21 JST | 水中の表示計画、取り込み結果、白フラッシュの現状を反映 | 改修済 |
+
+対象集合: 8ファイル、SHA-256 `bb90c20fa9ff5d99673a944a763754bab5062d3bbf7a184d4ae3a05757f55597`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -3424,6 +3656,36 @@ AC-01〜AC-12のUnityでの合格は未確認とする
 | Unity Pipeline | manifestでは0.7.0-exp.1 | 既存参照あり　SRC-007では今回の接続に未使用と報告されている |
 
 ### 9-8. 文書検証・最終レビューの判断
+
+【赤ゑい魚影の原寸取込と水中表示のQA】2026-12-21 JST、9-2cyの8ファイルの生バイトSHA-256と対象集合、節番号、対象のgit diff --checkを照合した　Unityで取込後の寸法とSprite参照を確認し、通常プレイでの画面確認は未実施と記録した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `05857f9ba29b2b379615025f74266f1e65f737c665fb7c5225b9916ad9ff29c4`
+
+【赤ゑいを画面手前で大きく見せる計画の文書QA】2026-12-21 JST、9-2cxの6ファイルの生バイトSHA-256と対象集合、節番号、参考構図と見た目の条件、対象文書のgit diff --checkを照合した　Unityの実行確認は未実施
+9-8より前の本文SHA-256（改行LF・UTF-8）: `b10a697fdd4c9c49b23ed316e4b71b103da5abd68ab8a243596567ab82543116`
+
+【集魚灯とVisionEnemyの追加調整計画の文書QA】2026-12-21 JST、9-2cwの9ファイルの生バイトSHA-256と対象集合、節番号、現行の敵設定、3項目と確認条件、対象文書のgit diff --checkを照合した　Unityの実行確認は未実施
+9-8より前の本文SHA-256（改行LF・UTF-8）: `feb40eb8c9e45e37a01212963783a756e89c4bfbabc77b45b6aefd56180ce6a2`
+
+【赤ゑい成功演出と試験入力の文書QA】2026-12-21 JST、9-2cuの7ファイルの生バイトSHA-256と対象集合、節番号、成功演出とLキーの試験入力無効化、対象文書のgit diff --checkを照合した　Unityの実行確認は未実施
+9-8より前の本文SHA-256（改行LF・UTF-8）: `76a2477168d449c0f995ba96646715053a23bfe242b5a557e5ebc5dafdd13807`
+
+【赤ゑい横断ルートと釣り受付の文書QA】2026-12-21 JST、9-2ctの8ファイルの生バイトSHA-256と対象集合、節番号、広い魚影と岸の受付仕様、対象文書のgit diff --checkを照合した　Unityの実行確認は未実施
+9-8より前の本文SHA-256（改行LF・UTF-8）: `2ceeaf97ed3b64af61a1246c9fe9ffe99832c5fa22b7336f718d7a4a9fe49d9f`
+
+【赤ゑいの釣果が入らない不具合の調査QA】2026-12-20 JST、9-2cqの4ファイルの生バイトSHA-256と対象集合、対象文書のgit diff --checkを照合した　Unityログの型不一致と例外、正しいルートの生成を確認した　演出設定の修正と修正後の通しプレイは未実施
+9-8より前の本文SHA-256（改行LF・UTF-8）: `8b828fcbea9f8e954bca89115040e825ab23a84f2a17092f98f604f26e14ce31`
+
+【Luna向けの赤ゑい引き上げ演出計画の文書QA】2026-12-20 JST、9-2cpの7ファイルの生バイトSHA-256と対象集合、同じ浮上と水しぶきを3カットで見せる条件、既存クリア処理への接続、対象文書のgit diff --checkを照合した　演出の実装とUnity確認は未実施
+9-8より前の本文SHA-256（改行LF・UTF-8）: `ee097f6f9f9e34a122c6673ac5ab87076e811d4ecb2b47f04e9dac4b9e57901b`
+
+【赤ゑいモデルの素材QA】2026-12-20 JST、9-2coの9ファイルの生バイトSHA-256と対象集合、対象文書のgit diff --checkを照合した　Unityでのモデル取込と変形確認を9-2coへ記録した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `644094122fc4d9dd7b2c2c08e4908cd3b5f637705d95972ff997fb8d53f01a34`
+
+【赤ゑいを釣り上げるカメラ演出の文書QA】2026-12-20 JST、9-2cnの3ファイルの生バイトSHA-256と対象集合、節番号、作業計画へのリンク、1〜3カメの構図、git diff --checkを照合した　Unityの実行確認は未実施
+9-8より前の本文SHA-256（改行LF・UTF-8）: `c81098b54b67f966a4021c2a0f1d9123809276a4e83b92c1f1ed58a4331e0835`
+
+【赤ゑいの伏線と試遊時の難易度の文書QA】2026-12-20 JST、9-2cmの対象ファイルの生バイトSHA-256と対象集合、節番号、合意事項、git diff --checkを照合した　Unityの実行確認は未実施
+9-8より前の本文SHA-256（改行LF・UTF-8）: `de302eca3afa4b8bf28b2fa90fc12df9c2da402210efa54496406098909f13e4`
 
 【赤ゑいの最終ノルマ実装計画の文書QA】2026-12-20 JST、9-2ckの8ファイルの生バイトSHA-256と対象集合、節番号、合意事項と作業計画へのリンク、git diff --checkを照合し合格　Unityの実行確認は未実施
 9-8より前の本文SHA-256（改行LF・UTF-8）: `95939626fc7bb0e8ea68e2fea6f9b1dd03a9a78498bbe37e8d14e1174daaa4d2`

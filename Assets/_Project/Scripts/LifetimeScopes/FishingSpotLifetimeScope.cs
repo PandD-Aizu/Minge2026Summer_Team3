@@ -13,7 +13,6 @@ namespace LifetimeScopes
         {
             builder.RegisterComponent(GetComponent<FishingSpot>());
             builder.RegisterComponent(GetComponent<FishingTargetProvider>());
-            builder.RegisterEntryPoint<FishingInteractPresenter>().AsSelf();
         }
     }
 }
