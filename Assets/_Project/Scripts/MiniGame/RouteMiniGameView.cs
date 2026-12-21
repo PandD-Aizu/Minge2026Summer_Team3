@@ -32,7 +32,7 @@ namespace MiniGame
         private static readonly Color Gold = new Color32(243, 210, 122, 255);
         private static readonly Color GoldShade = new Color32(42, 29, 8, 255);
         private static readonly Color Parchment = new Color32(244, 230, 194, 255);
-        private static readonly Color Ink = new Color32(74, 38, 20, 255);
+        private static readonly Color Ink = new Color32(12, 39, 67, 255);
         private static readonly Color Warning = new Color32(255, 155, 124, 255);
         private static readonly Color Vermilion = new Color(1, 0.45f, 0.35f);
         private static readonly Color FocusBright = new Color32(255, 242, 196, 255);
@@ -57,8 +57,17 @@ namespace MiniGame
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             CreateEffectSprites();
 
-            // 画面上部をノルマ表示に空け、270×172ドットの海図を4倍で配置する
-            _paper = Picture(transform, "海図", chart.ChartAt(time), new Vector2(0, -56), new Vector2(1080, 688)).rectTransform;
+            // 水面のタイルを各マスに合わせ、時計と操作欄は盤面の外に置く
+            var panel = Picture(transform, "海図", null, new Vector2(0, -56), new Vector2(1040, 660));
+            panel.color = Ink;
+            _paper = panel.rectTransform;
+            var tile = chart.ChartAt(time);
+            for (int cell = 0; cell < RouteMiniGameSettings.Columns * RouteMiniGameSettings.Rows; cell++)
+            {
+                var water = Picture(_paper, "水面", tile, Center(cell), new Vector2(191, 111));
+                if (time == TimeOfDay.Evening) water.color = new Color(1f, 0.72f, 0.76f);
+            }
+            Picture(_paper, "海図の縁", chart.Focus, Vector2.zero, _paper.sizeDelta).type = Image.Type.Sliced;
 
             // 上位存在の目は障害物より奥に置き、残り時間が少ないときだけにじませる
             _eyes = new[]
@@ -94,6 +103,8 @@ namespace MiniGame
 
             _focusCenter = Center(round.Cells[1]);
             _focus = Picture(_paper, "次のマス", chart.Focus, _focusCenter, new Vector2(192, 112));
+            _focus.type = Image.Type.Sliced;
+            _focus.pixelsPerUnitMultiplier = 0.5f;
             _fishCenter = Center(round.Cells[last]) + Vector2.left * 20;
             _fishGlow = Picture(_paper, "魚の光", _glowSprite, _fishCenter, new Vector2(112, 112));
             _fishGlow.color = new Color(0.63f, 0.8f, 1, 0.22f);
@@ -105,7 +116,8 @@ namespace MiniGame
                 _arrows[i] = Picture(_paper, "進入方向", chart.Arrow, Center(round.Cells[i]) + offset, Vector2.one * 64);
                 _arrows[i].enabled = i <= last;
                 var direction = RouteRound.Direction(round.Cells[i - 1], round.Cells[i]);
-                float angle = Vector2.SignedAngle(Vector2.up, direction);
+                // チームの矢印原画は右を向いている
+                float angle = Vector2.SignedAngle(Vector2.right, direction);
                 _arrows[i].rectTransform.localRotation = Quaternion.Euler(0, 0, angle);
             }
 
@@ -117,14 +129,15 @@ namespace MiniGame
             _hookGlow = Picture(_paper, "ウキの灯り", _glowSprite, _to, new Vector2(120, 120));
             _hookGlow.color = new Color(1, 0.65f, 0.33f, 0.5f);
             _hook = Picture(_paper, "釣り針", chart.Hook, _to, Vector2.one * 88).rectTransform;
+            _hook.GetComponent<Image>().preserveAspect = true;
 
-            // 操作の説明と手数は下欄の羊皮紙に置く
+            // 操作の説明と手数は下欄の濃紺の背景に置く
             _hint = Label("操作", new Vector2(-142, -288), new Vector2(680, 64), 28);
             _hint.text = Hint;
-            _hint.color = Ink;
+            _hint.color = Parchment;
             _count = Label("手数", new Vector2(388, -288), new Vector2(160, 64), 30);
             _count.alignment = TextAnchor.MiddleRight;
-            _count.color = Ink;
+            _count.color = Gold;
             _count.text = $"0 / {last}";
 
             // 残り時間は右から欠ける月と金の棒を併用する　朝は日、夕方は夕日の色に染める

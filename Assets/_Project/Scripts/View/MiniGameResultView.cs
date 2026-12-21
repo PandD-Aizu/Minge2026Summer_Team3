@@ -19,6 +19,9 @@ namespace _Project.Scripts.View
         [SerializeField] private TMP_FontAsset _fishFont;
         [SerializeField] private Sprite _messageBackground;
         [SerializeField] private Sprite _fishBubble;
+        [SerializeField] private Sprite _resultWater;
+        [SerializeField] private Sprite _resultFrame;
+        private RectTransform _resultPlate;
         [SerializeField, Min(0.1f)] private float _zoomSeconds = 0.7f;
         [SerializeField, Min(0.01f)] private float _fishFadeSeconds = 0.3f;
         [SerializeField, Min(1f)] private float _fishDisplaySeconds = 5f;
@@ -39,21 +42,24 @@ namespace _Project.Scripts.View
         /// <param name="player">頭上表示の基準となるプレイヤー</param>
         /// <param name="quantity">保存済みの獲得匹数</param>
         /// <param name="cancellation">シーン終了時に演出を中断するトークン</param>
+        /// <param name="extraCount">分裂竿で追加された各魚種の獲得数</param>
+        /// <param name="bonus">海底の宝で同時に獲得した貝の数</param>
         /// <returns>釣果表示とカメラ復帰が完了するまでの待機</returns>
         /// <example>魚の追加後にawait ShowFishAsync(fish, player, token)を呼ぶ</example>
         public async UniTask ShowFishAsync(FishDefinition fish, Transform player, CancellationToken cancellation,
-            int count = 1, IReadOnlyList<FishDefinition> extras = null)
+            int count = 1, IReadOnlyList<FishDefinition> extras = null, int extraCount = 1, int bonus = 0)
         {
             if (fish == null || player == null) return;
             EnsureFishUI();
 
             // 釣り開始時に確定したSOを使い、次の魚の抽選には影響されないようにする
             _fishImage.sprite = fish.ItemImage;
+            _fishImage.color = fish.IconTint;
             _fishImage.enabled = fish.ItemImage != null;
             _fishName.text = $"{fish.ItemName} ×{count}";
-            _fishDescription.text = fish.Description;
-            UpdateExtraFishImages(extras);
-            _resultText.enabled = false;
+            _fishDescription.text = bonus > 0 ? $"海底の宝　＋{bonus}貝\n{fish.Description}" : fish.Description;
+            UpdateExtraFishImages(extras, extraCount);
+            HideResult();
             _canvas.enabled = true;
             _fishCanvasGroup.alpha = 0f;
             _fishRoot.gameObject.SetActive(true);
@@ -149,8 +155,9 @@ namespace _Project.Scripts.View
 
         /// <summary>追加魚の画像を説明パネルに並べ、前回の画像を片付ける</summary>
         /// <param name="extras">今回釣れた追加魚</param>
+        /// <param name="extraCount">追加魚1種類あたりの獲得数</param>
         /// <example>UpdateExtraFishImages(extras)を釣果表示前に呼ぶ</example>
-        private void UpdateExtraFishImages(IReadOnlyList<FishDefinition> extras)
+        private void UpdateExtraFishImages(IReadOnlyList<FishDefinition> extras, int extraCount = 1)
         {
             int total = extras?.Count ?? 0;
             int count = Mathf.Min(total, 5);
@@ -187,6 +194,7 @@ namespace _Project.Scripts.View
                 label.rectTransform.sizeDelta = new Vector2(0f, 56f);
                 label.rectTransform.anchoredPosition = new Vector2(0f, -36f);
                 label.text = summary ? $"ほか{total - count + 1}種類" : "＋" + extras[i].ItemName;
+                if (!summary && extraCount > 1) label.text += $" ×{extraCount}";
             }
             for (int i = count; i < _extraFishImages.Count; i++)
             {
@@ -357,11 +365,36 @@ namespace _Project.Scripts.View
         public void HideResult()
         {
             _resultText.enabled = false;
+            if (_resultPlate != null) _resultPlate.gameObject.SetActive(false);
         }
 
+        /// <summary>成績を表示する間だけ共通の水面タイルと金枠を文字の背面へ置く</summary>
+        /// <example>GreatResultから呼び出し、HideResultで閉じる</example>
         private void BringToFront()
         {
             transform.SetAsLastSibling();
+            if (_resultPlate == null && _resultWater && _resultFrame)
+            {
+                var label = _resultText.rectTransform;
+                _resultPlate = CreateRect("ResultPlate", label.parent, new Vector2(620, 204), label.anchoredPosition);
+                _resultPlate.anchorMin = label.anchorMin;
+                _resultPlate.anchorMax = label.anchorMax;
+                var water = _resultPlate.gameObject.AddComponent<UnityEngine.UI.Image>();
+                water.sprite = _resultWater;
+                water.type = UnityEngine.UI.Image.Type.Tiled;
+                water.color = new Color(0.36f, 0.45f, 0.57f);
+                water.raycastTarget = false;
+                var frame = CreateRect("Frame", _resultPlate, _resultPlate.sizeDelta, Vector2.zero)
+                    .gameObject.AddComponent<UnityEngine.UI.Image>();
+                frame.sprite = _resultFrame;
+                frame.type = UnityEngine.UI.Image.Type.Sliced;
+                frame.raycastTarget = false;
+            }
+            if (_resultPlate != null)
+            {
+                _resultPlate.gameObject.SetActive(true);
+                _resultPlate.SetAsLastSibling();
+            }
             _resultText.transform.SetAsLastSibling();
         }
     }

@@ -12,14 +12,16 @@ namespace MiniGame
     {
         private readonly RotationMiniGameView _view;
         private readonly PlayerInputAction _input;
+        private readonly WeeklyRuleService _rules;
         public MiniGameType GameType => MiniGameType.Rotation;
 
         /// <summary>目押し画面と共通入力を受け取る</summary>
         /// <param name="view">目押し画面</param>
         /// <param name="input">共有入力アクション</param>
+        /// <param name="rules">針の回転速度を決める掟</param>
         /// <example>VContainerから生成する</example>
-        public RotationMiniGameController(RotationMiniGameView view, PlayerInputAction input)
-        { _view = view; _input = input; }
+        public RotationMiniGameController(RotationMiniGameView view, PlayerInputAction input, WeeklyRuleService rules = null)
+        { _view = view; _input = input; _rules = rules; }
 
         /// <inheritdoc />
         public bool CanPlay(MiniGameSettings settings) => settings is RotationMiniGameSettings;
@@ -32,7 +34,7 @@ namespace MiniGame
             var gate = new MiniGameInputGate();
             try
             {
-                _view.ApplySettings(rotation);
+                _view.ApplySettings(rotation, _rules?.DifficultyMultiplier ?? 1f);
                 _view.ShowMiniGameCanvas();
                 _view.StartRotatingPin();
                 while (true)

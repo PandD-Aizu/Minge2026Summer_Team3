@@ -448,9 +448,9 @@ TIME-03の具体的なAPI契約は2026-11-04 JSTの作業続行依頼に基づ�
 ### 8-4. 通常の一日と掟
 
 【確定：LOOP-01】朝の掟選び → ラジオ → 昼の釣り → 夕方に帰還 → 夜のラジオ → 交換 → 強化・調合 → 夜の探索・釣り → 明け方に帰還 → 翌朝の順を基本とする
-【確定：RULE-01】本編では毎朝3候補から1つ選ぶ　初回夜は9-2afの2026-12-14 JSTのユーザー指示により掟選択を挟まず、ラジオ報告から同夜の再出発へ進む　初回夜に選択する過去の記述を現在の実装条件へ戻さない
+【確定：RULE-01】本編では毎朝7時に3候補から1つ選び、週末まで重ねがけする　選択済みの掟と矛盾する掟は候補から除外する　初回夜は9-2afの2026-12-14 JSTのユーザー指示により掟選択を挟まず、ラジオ報告から同夜の再出発へ進む　初回夜に選択する過去の記述を現在の実装条件へ戻さない
 【確定：RULE-02】候補選択と確定を区別し、未選択では確定させず、確定済みの内容を確認画面で参照する
-【部分確定：RULE-03】日付更新・掟更新・期限切れを重複実行しない　更新条件と違反の詳細はTBD-02・TBD-04・TBD-09に従う
+【部分確定：RULE-03】日付更新・掟更新・期限切れを重複実行しない　アジの掟は選択日から毎日ちょうど3匹、違反時は翌日だけアジの売値が半額　更新条件と違反の詳細はTBD-02・TBD-04・TBD-09に従う
 【確定：RULE-04】2026-12-15 JSTのユーザー回答により、掟の定義は既存のRule_** ScriptableObjectを基準とし、今後のSO追加に対応する　現在の4件や個別のSO名へ候補数・UI・保存の処理を固定しない　同じ効果型の追加は共通の登録元から扱い、新しい効果型は対応する処理を登録して接続する
 
 ### 8-5. 交換・強化・魚の調合・ノルマ
@@ -3300,6 +3300,43 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 | $f | $h | 2026-12-20 JST | 選択変更時に枠の色を更新 | 改修済 |
 
 対象集合SHA-256: $m
+
+#### 9-2ck. 本編の掟を毎朝選び、週末まで重ねがけ
+
+【出所】2026-12-21 JSTのユーザー指示　朝7時に前日の掟を精算し、未選択かつ既存の掟と両立する候補から1件を追加する　同種の掟も候補から除外する　通常セーブに候補・確定済みの掟・日次進捗を保存し、週初めの再挑戦では週初めの3候補へ戻す
+
+【実装】アジは選択日から毎朝7時に獲得数を照合し、3匹未満または4匹以上ならその朝から翌朝までアジにだけ半額補正を適用する　通常の竿以外から獲得または回収した匹数も含める　旧セーブの掟を引き継ぎ、旧形式で週累計しか持たないアジは復元日から日次集計を始める
+
+【検証】Unity 6000.6.0f1で再コンパイルとWeeklyRuleChecks.RunIntegrationを実行　掟・時刻・釣り・網・経済・強化・期限・セーブをEditor検査で確認　ルール帳の実シーンでの操作確認とビルドは未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/CampfirePresenter.cs` | `eff3d00f18ba6361faa617969de3ef27172237744459ade752357b25845fd6de` | 2026-12-21 17:43 JST | 焚火が翌朝の掟選択を越えないようにする | 改修済 |
+| `Assets/_Project/Scripts/Core/GameClock.cs` | `2b0eb6bc7d03ffb1e923e6cea2ca27b2cb798a5a9aeba98a3558f25f0d87e88c` | 2026-12-21 17:43 JST | 朝7時の境界で止め、選択待ちに時計を進めない | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingContentChecks.cs` | `8d4bddd69ef8aacb6f1bb91e5191c3f707853213b1771478cfa9eaddc3e27e9f` | 2026-12-21 17:43 JST | アジ4匹分の獲得と日次集計を照合 | 改修済 |
+| `Assets/_Project/Scripts/Editor/WeeklyRuleChecks.cs` | `1456f923ef78d4af80d5a1281e5db63f2b5df63785f951369471ca9bbe44cdac` | 2026-12-21 17:43 JST | 日替わりの重複・矛盾除外、候補復元、日次精算、週の切替を検査 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingTargetProvider.cs` | `d4607675131e66d6e8256b5972a1708941682d21d33a7f12540be3eba4ad6def` | 2026-12-21 17:43 JST | 赤い餌の確率を有効な赤い餌の掟から取得 | 改修済 |
+| `Assets/_Project/Scripts/Rule/RuleDay.cs` | `47ae0e0e6d40731b08e8548140a858fa10de81ae04cd73f2dc1cd658744bbe84` | 2026-12-21 17:43 JST | 各掟の日次精算とアジの獲得数を管理 | 改修済 |
+| `Assets/_Project/Scripts/Rule/RuleListPanel.cs` | `bc0948ea7b7ad6d61e1d68e5775b04d1d279f7398fdfdf1c538b84fbc01e1a4a` | 2026-12-21 17:43 JST | 有効な掟をルール帳に表示してスクロールに対応 | 改修済 |
+| `Assets/_Project/Scripts/Rule/RuleModifiers.cs` | `dd66e5026b884df6de9b139b4289250595d8dfe8e73d36eb3262a4ca0e3153d2` | 2026-12-21 17:43 JST | 複数の効果を参照しアジの売値半額を反映 | 改修済 |
+| `Assets/_Project/Scripts/Rule/Rule_CatchExactCount.asset` | `e1fcbadf17e436bff47b115b8f221b7f7ba06e6592f29c60ff8db0249d53a729` | 2026-12-21 17:43 JST | 日次条件と違反時の効果を表示文へ反映 | 改修済 |
+| `Assets/_Project/Scripts/Rule/WeeklyRuleSelectionView.cs` | `1ba943379b509e2f95c8273ff19a211eae17e9f8faf6fe9de7fbf80400ba693a` | 2026-12-21 17:43 JST | 当日追加する掟の選択として表示 | 改修済 |
+| `Assets/_Project/Scripts/Rule/WeeklyRuleService.cs` | `3f3b67793fe8f93f0ea3af5d86062693124a89a34157a26ba2bf86c14a99c35e` | 2026-12-21 17:43 JST | 朝の抽選、競合判定、重ねがけ、旧セーブ移行 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `701630f50dd3afe03aac10a1aab52b62040139125aeb8bd15d62f4c54650aa7a` | 2026-12-21 17:43 JST | 宝の獲得額を有効な宝の掟から取得 | 改修済 |
+
+対象集合 12 ファイル、SHA-256 `b5f6f590ccd719c3f795d38bde1aeba707d949e047526f229cc68a5bf23c3de9`
+
+#### 9-2cl. ルール帳の縦スクロールバー
+
+【出所】2026-12-21 JSTのユーザー指示　ルール帳の文字はPrefabの50を使い、右端の縦スクロールバーで長い一覧を読めるようにする
+
+【検証】Unity 6000.6.0f1でコンパイル成功　RuleCanvasの一時プレビューに40行を表示し、文字サイズ50、つまみの幅と表示範囲、ドラッグによる本文の末尾への移動を確認　実シーンでの操作確認は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Rule/RuleListPanel.cs` | `5882c9ba294db9c9d15a439b2a4a5a9d63dc22dba0545b99b0855a080fe2046a` | 2026-12-21 18:08 JST | ルール帳の縦スクロールバーと文字サイズ | 改修済 |
+
+対象集合 1 ファイル、SHA-256 `e031072f30da0cb582f363485a70ac9176b38efc2fcb35eb750eb2cbc46481b7`
 
 ### 9-3. 未解決所見・検証限界
 

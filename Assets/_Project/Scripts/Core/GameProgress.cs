@@ -7,6 +7,8 @@ namespace _Project.Scripts.Core
 {
     public class GameProgress : IDisposable
     {
+        // 共有時計に接続した本編の掟をシーン内の各処理から参照する
+        public WeeklyRuleService Rules { get; internal set; }
         /// <summary>時計・本編開始日・進行フラグ・最後の釣果と帰還予約を保持する</summary>
         public sealed class Snapshot
         {

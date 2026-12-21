@@ -14,6 +14,8 @@ namespace _Project.Scripts.Data.Fish
     {
         [SerializeField]
         private Sprite _fishImage;
+        [SerializeField] private Color _iconTint = Color.white;
+        public override Color IconTint => _iconTint;
 
         [Header("魚の分類")]
         [SerializeField, Tooltip("チェックすると異形魚として扱う 未チェックなら普通の魚")]

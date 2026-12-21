@@ -12,6 +12,7 @@ public class RotationMiniGameView : MonoBehaviour
     [SerializeField] private TextMeshProUGUI _text;
 
     private RotationMiniGameSettings _settings;
+    private float _speedMultiplier = 1f;
     private bool _isRotating;
 
     void Awake()
@@ -24,16 +25,20 @@ public class RotationMiniGameView : MonoBehaviour
     {
         if (!_isRotating) return;
         if (!_settings) return;
-        float rotate = _settings.RotationSpeed * Time.deltaTime;
+        float rotate = _settings.RotationSpeed * _speedMultiplier * Time.deltaTime;
         _pin.transform.Rotate(0, 0, rotate, Space.Self);
     }
 
     /// <summary>
     /// RotationMiniGameの設定を渡す
     /// </summary>
-    public void ApplySettings(RotationMiniGameSettings settings)
+    /// <param name="settings">共有する角度と速度の設定</param>
+    /// <param name="speedMultiplier">今回の釣りに限り適用する速度倍率</param>
+    /// <example>ApplySettings(settings, 0.8f)で針を2割遅くする</example>
+    public void ApplySettings(RotationMiniGameSettings settings, float speedMultiplier = 1f)
     {
         _settings = settings;
+        _speedMultiplier = speedMultiplier;
     }
 
     /// <summary>

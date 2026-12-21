@@ -21,6 +21,7 @@ public static class GameSaveCycleChecks
     public static string Run()
     {
         RunManualSaveAndRestore();
+        RunRuleSaveAndRestore();
         RunTutorialSaveAndResume();
         RunMorningAndNightAutosave();
         RunWeeklyAdvanceAndRetry();
@@ -29,6 +30,32 @@ public static class GameSaveCycleChecks
         RunFishDiscovery();
         RunSeabirds();
         return "PASS: 手動保存と再起動復元、初回夜ノルマ途中・達成後の再開、朝・夜の自動保存、週達成と未達復帰、新規開始時の状態初期化";
+    }
+
+    /// <summary>日次の一括獲得・翌日効果・週初めへの巻き戻しを実ファイル経由で確認する</summary>
+    /// <example>Runで通常の手動保存と合わせて実行する</example>
+    private static void RunRuleSaveAndRestore()
+    {
+        using var source = new Fixture();
+        source.Progress.BeginMainGame();
+        source.SetTutorialStep(TutorialStep.Completed);
+        source.Quota.StartQuota(source.Quotas[1]);
+        source.Coordinator.UpdateQuotaState(1, source.Progress.GameSeconds.CurrentValue + 7 * 86400, true);
+        Check(source.Coordinator.CaptureWeekStart(), "掟選択前の保存");
+        var limit = AssetDatabase.LoadAssetAtPath<RuleData>("Assets/_Project/Scripts/Rule/Rule_CatchLimit.asset");
+        Check(source.Rules.Select(limit.RuleId), "匹数制限の確定");
+        Check(source.Coordinator.TrySaveRodCatch(
+            new System.Collections.Generic.Dictionary<int, int> { [1001] = 9, [1002] = 2 },
+            1001, new[] { 1002 }), "複数匹の保存");
+
+        using var resumed = new Fixture(source.SavePath, false);
+        Check(resumed.Rules.Is(RuleType.CatchLimit) && resumed.Rules.Capture().day.fishCount == 11, "匹数制限の進捗復元");
+        resumed.Progress.AdvanceGameTimeSeconds(86400);
+        Check(resumed.Coordinator.SaveManual(), "翌日効果の保存");
+        using var next = new Fixture(source.SavePath, false);
+        Check(next.Rules.ActiveItem(WeeklyRuleEffect.HalfPrice).HasValue, "半額の復元");
+        Check(next.Coordinator.TryRestoreWeekStart(out _) && next.Rules.NeedsSelection
+            && next.Rules.ActiveItem(WeeklyRuleEffect.HalfPrice) == null, "週初めで違反を取り消す");
     }
 
     /// <summary>海鳥の混合運搬、ノルマ、売却、保存復元と強化データを検証する</summary>
@@ -384,6 +411,9 @@ public static class GameSaveCycleChecks
         public readonly TutorialController Tutorial;
         public readonly DayStartController DayStart;
         public readonly Inventory Inventory;
+        public readonly WeeklyRuleService Rules;
+        private readonly global::Input.MenuInputService _menus = new();
+        private readonly FishLampService _lamps;
         public readonly ConsumableEffects Effects;
         public readonly QuotaService Quota = new();
         public readonly QuotaData[] Quotas;
@@ -422,7 +452,16 @@ public static class GameSaveCycleChecks
             Tutorial = new TutorialController(Progress, Clock);
             DayStart = new DayStartController(Progress, Clock);
             DayStart.Initialize();
-            Inventory = new Inventory(Save);
+            var assets = EconomyChecks.Assets;
+            Inventory = new Inventory(Save, assets);
+            const string path = "Assets/_Project/Scripts/Rule/Rule_";
+            Rules = new WeeklyRuleService(new[]
+            {
+                AssetDatabase.LoadAssetAtPath<RuleData>(path + "CatchLimit.asset"),
+                AssetDatabase.LoadAssetAtPath<RuleData>(path + "NightDuty.asset"),
+                AssetDatabase.LoadAssetAtPath<RuleData>(path + "SeekEnemy.asset")
+            }, Progress, _menus, Clock, assets, Inventory);
+            _lamps = new FishLampService(Progress, Inventory, assets.Items, Rules, assets);
             Effects = new ConsumableEffects(Progress, Inventory);
             Quotas = new[]
             {
@@ -433,7 +472,7 @@ public static class GameSaveCycleChecks
                 CreateQuota(1, QuotaData.QuotaType.CatchSpecialFish)
             };
             Coordinator = new GameSaveCoordinator(Save, Progress, Tutorial, DayStart,
-                Inventory, Effects, Quota, Quotas);
+                Inventory, Effects, Quota, Quotas, Rules, _lamps);
             Coordinator.Initialize();
 
             if (withPresenter)
@@ -487,6 +526,9 @@ public static class GameSaveCycleChecks
             Presenter?.Dispose();
             _resultSubscription?.Dispose();
             Coordinator.Dispose();
+            _lamps.Dispose();
+            Rules.Dispose();
+            _menus.Dispose();
             DayStart.Dispose();
             Tutorial.Dispose();
             Progress.Dispose();

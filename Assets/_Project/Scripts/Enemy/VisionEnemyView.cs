@@ -43,6 +43,7 @@ public sealed class VisionEnemyView : MonoBehaviour
     private Material[][] _cloakMaterials;
     private UnityEngine.Rendering.ShadowCastingMode[] _originalShadows;
     private bool _usingCloak;
+    private bool _outOfSight;
     private static readonly int OpacityId = Shader.PropertyToID("_Opacity");
 
     public Vector3 Position => transform.position;
@@ -102,6 +103,17 @@ public sealed class VisionEnemyView : MonoBehaviour
     {
         EnsureRenderers();
         foreach (var renderer in _renderers) renderer.enabled = visible;
+    }
+
+    /// <summary>出現や迷彩の状態を保ち、視界の外で描画だけを止める</summary>
+    /// <param name="outOfSight">プレイヤーから見えない場合はtrue</param>
+    /// <example>捕獲演出ではSetOutOfSight(false)で解除する</example>
+    public void SetOutOfSight(bool outOfSight)
+    {
+        if (_outOfSight == outOfSight) return;
+        _outOfSight = outOfSight;
+        EnsureRenderers();
+        foreach (var renderer in _renderers) renderer.forceRenderingOff = outOfSight;
     }
 
     /// <summary>迷彩用マテリアルで輪郭を揺らし、不透明度を反映する</summary>

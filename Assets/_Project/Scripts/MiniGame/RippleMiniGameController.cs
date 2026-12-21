@@ -12,16 +12,19 @@ namespace MiniGame
     {
         private readonly PlayerInputAction _input;
         private readonly Upgrades.UpgradeService _upgrades;
+        private readonly WeeklyRuleService _rules;
         public MiniGameType GameType => MiniGameType.Ripple;
 
         /// <summary>釣りに使用する入力と釣り道具の強化を共有する</summary>
         /// <param name="input">釣りフローが切り替える入力マップ</param>
         /// <param name="upgrades">現在の釣り道具の強化　nullなら未強化として扱う</param>
+        /// <param name="rules">波紋の進行速度を決める掟</param>
         /// <example>FishingSceneLifetimeScopeから登録する</example>
-        public RippleMiniGameController(PlayerInputAction input, Upgrades.UpgradeService upgrades)
+        public RippleMiniGameController(PlayerInputAction input, Upgrades.UpgradeService upgrades, WeeklyRuleService rules = null)
         {
             _input = input;
             _upgrades = upgrades;
+            _rules = rules;
         }
 
         /// <inheritdoc />
@@ -42,6 +45,7 @@ namespace MiniGame
                 var stop = _input.MiniGame.Stop;
                 gate.Sample(stop.IsPressed());
                 float elapsed = 0;
+                float speed = _rules?.DifficultyMultiplier ?? 1f;
 
                 // ウキが一定の間隔で3回沈んでから波紋が動き出す　この間の押下は判定せず捨てる
                 for (float cue = 0; cue < RippleRound.CueSeconds;)
@@ -81,7 +85,7 @@ namespace MiniGame
                         continue;
                     }
 
-                    elapsed += Time.deltaTime;
+                    elapsed += Time.deltaTime * speed;
                     view.Draw(round.RadiusAt(elapsed));
                     if (view.Radius <= 0) round.Press(0);
                 }

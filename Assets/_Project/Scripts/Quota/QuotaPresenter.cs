@@ -18,6 +18,7 @@ namespace Quota
         public bool Succeeded => Current >= Target;
         public bool IsFinalWeek { get; }
         public int Week { get; }
+        public bool Transformed { get; }
 
         /// <summary>判定時点の目標と数量を保持する</summary>
         /// <param name="goal">達成目標の説明</param>
@@ -25,8 +26,9 @@ namespace Quota
         /// <param name="target">目標数量</param>
         /// <param name="isFinalWeek">本編4週目の期限判定ならtrue　練習や途中週はfalse</param>
         /// <example>期限判定から結果UIへ通知する</example>
-        public QuotaResult(string goal, int current, int target, bool isFinalWeek = false, int week = -1)
+        public QuotaResult(string goal, int current, int target, bool isFinalWeek = false, int week = -1, bool transformed = false)
         {
+            Transformed = transformed;
             Goal = goal;
             Current = current;
             Target = target;
@@ -149,7 +151,18 @@ namespace Quota
             _fishCaughtSubscription = _gameProgress.OnFishCaught.Subscribe(CheckQuotaFishCaught);
             _exchangePoint.MoneyEarned += CheckQuotaMoneyEarned;
             if (_gameSave != null) _gameSave.SessionReset += ResetForNewGame;
+            if (_rules != null) _rules.Transformation += OnTransformation;
             if (!RestoreQuotaFromSave()) OnTutorialStepChanged(_tutorialController.CurrentStep);
+        }
+
+        /// <summary>怪物化した場合はノルマの残り時間に関係なく週初めへ戻す</summary>
+        /// <example>捕食が確定し、所持品画面が閉じた後に呼ぶ</example>
+        private void OnTransformation()
+        {
+            if (_isJudged || _issuedWeek <= 0) return;
+            _isJudged = _isGameOver = _awaitingResult = true;
+            _quotaView.Hide();
+            _results.OnNext(new QuotaResult("怪物化", 0, 1, week: _issuedWeek, transformed: true));
         }
 
         /// <summary>保存済みノルマを二度目の発表なしで画面へ戻す</summary>
@@ -378,6 +391,7 @@ namespace Quota
             _fishCaughtSubscription?.Dispose();
             _exchangePoint.MoneyEarned -= CheckQuotaMoneyEarned;
             if (_gameSave != null) _gameSave.SessionReset -= ResetForNewGame;
+            if (_rules != null) _rules.Transformation -= OnTransformation;
         }
 
     }

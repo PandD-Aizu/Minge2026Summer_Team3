@@ -111,9 +111,46 @@ public static class AutoNetChecks
             Check(save.WriteSaveData(damaged) && !new Wallet(new Inventory(save, assets)).TryDeposit(1), "未知の魚IDを拒否");
             CheckWeights(assets);
             CheckFailedWrites(assets);
+            CheckWeeklyRules(assets);
             Debug.Log("AUTO NET CHECKS PASSED");
         }
         finally { save.DeleteSaveData(); }
+    }
+
+    /// <summary>網の捕獲と回収で、異なる時点の掟を二重に適用しないことを検証する</summary>
+    /// <param name="assets">実際の網と魚種の設定</param>
+    /// <example>通常の購入と強化の検証後に実行する</example>
+    private static void CheckWeeklyRules(EconomyAssets assets)
+    {
+        const string path = "Assets/_Project/Scripts/Rule/Rule_";
+        var doubleNet = AssetDatabase.LoadAssetAtPath<RuleData>(path + "NetsOnly.asset");
+        var limit = AssetDatabase.LoadAssetAtPath<RuleData>(path + "CatchLimit.asset");
+        var polar = AssetDatabase.LoadAssetAtPath<RuleData>(path + "EndlessNight.asset");
+        var inventory = new Inventory();
+        using var clock = new GameProgress();
+        using var menus = new Input.MenuInputService();
+        using var rules = new WeeklyRuleService(new[] { doubleNet, limit, polar }, clock, menus,
+            new Controller.ClockController(), assets, inventory);
+        using var nets = new AutoNetService(inventory, assets, clock, () => 0f);
+        nets.Initialize();
+        rules.BeginWeek(1);
+        Check(rules.Select(doubleNet.RuleId) && !rules.CanUseRod, "竿を止めて設置物を強化");
+        Check(new Wallet(inventory).TryDeposit(1000) && nets.TryBuyNet(1, out _), "設置物の検証用の網");
+        clock.AdvanceGameTimeByHours(4);
+        Check(nets.GetStoredCount(0) == 4, "倍率は捕獲時だけ反映");
+        rules.BeginWeek(2);
+        Check(rules.Select(limit.RuleId), "匹数制限を選択");
+        clock.AdvanceGameTimeByHours(2);
+        Check(nets.GetStoredCount(0) == 5 && rules.Capture().day.fishCount == 0, "未回収分は数えない");
+        Check(nets.TryCollect(0, out var catchCounts) && catchCounts.Values.Sum() == 5 && !nets.TryCollect(0, out _)
+            && rules.Capture().day.fishCount == 5, "前週分を含む回収で一度だけ数える");
+
+        // 昼のまま極夜を選び、夜の魚と専用魚の区別を確認する
+        rules.BeginWeek(3);
+        Check(rules.Select(polar.RuleId), "極夜を選択");
+        clock.AdvanceGameTimeByHours(2);
+        Check(nets.TryCollect(0, out var night) && night.Keys.All(f => f.IsAbnormal && !f.IsSpecialFishingOnly),
+            "極夜の昼は通常の夜魚を捕獲");
     }
 
     /// <summary>保存を意図的に失敗させ全操作の状態と通知を確認する</summary>

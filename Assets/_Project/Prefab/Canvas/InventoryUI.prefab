@@ -1265,6 +1265,7 @@ MonoBehaviour:
   scrollViewFish: {fileID: 8413095483125703820}
   itemSlotTemplate: {fileID: 2163748671108089526, guid: 9d257696b3df7de4c8e9794f8517fabc, type: 3}
   closeButton: {fileID: 3585244895191086565}
+  controls: {fileID: 8149419056661991658}
   detailView: {fileID: 0}
   detailIcon: {fileID: 0}
   detailNameText: {fileID: 0}

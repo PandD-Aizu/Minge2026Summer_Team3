@@ -65,6 +65,8 @@ public class MiniGameResultPresenter
         bool fishAdded = false;
         var extras = new List<FishDefinition>();
         int mainCount = 0;
+        int bonus = 0;
+        int multiplier = firstDayCatch ? 1 : _rules?.RodMultiplier ?? 1;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, _view.GetCancellationTokenOnDestroy());
         try
         {
@@ -96,13 +98,13 @@ public class MiniGameResultPresenter
             if (quantity > 0 && fish != null)
             {
                 // 初回昼は案内どおり1匹に制限し、追加魚も出さない
-                mainCount = firstDayCatch ? quantity : GetMainCount(result, _upgrades.MultiHookLevel);
+                mainCount = firstDayCatch ? quantity : GetMainCount(result, _upgrades.MultiHookLevel) * multiplier;
                 if (mainCount > 0)
                 {
                     if (!firstDayCatch && targets != null) extras = targets.SelectExtras(fish, _upgrades.SplitRodLevel);
                     var items = new Dictionary<int, int> { [fish.ItemId] = mainCount };
-                    foreach (var extra in extras) items.Add(extra.ItemId, 1);
-                    if (_save.TrySaveRodCatch(items, fish.ItemId, extras.ConvertAll(extra => extra.ItemId)))
+                    foreach (var extra in extras) items.Add(extra.ItemId, multiplier);
+                    if (_save.TrySaveRodCatch(items, fish.ItemId, extras.ConvertAll(extra => extra.ItemId), out bonus))
                     {
                         // 保存と進行通知は共通の保存処理で確定済み
                         fishAdded = true;
@@ -121,7 +123,7 @@ public class MiniGameResultPresenter
             await UniTask.Delay(delay, cancellationToken: linked.Token);
             _view.HideResult();
             if (fishAdded && !_input.IsGameplayInputBlocked)
-                await _view.ShowFishAsync(fish, _player.PlayerPosition, linked.Token, mainCount, extras);
+                await _view.ShowFishAsync(fish, _player.PlayerPosition, linked.Token, mainCount, extras, multiplier, bonus);
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) { Debug.LogException(exception); }
