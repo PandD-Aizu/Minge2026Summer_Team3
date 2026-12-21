@@ -39,6 +39,7 @@ namespace _Project.Scripts.Fishing
         private readonly QuotaPresenter _quota;
         private readonly ClockController _clock;
         private readonly EconomyAssets _assets;
+        private readonly WeeklyRuleService _rules;
         private GameObject _notice;
         private CancellationTokenSource _session;
         private bool _disposed;
@@ -55,17 +56,20 @@ namespace _Project.Scripts.Fishing
         /// <param name="tutorial">初回釣果の進行</param>
         /// <param name="se">キャスト音</param>
         /// <param name="firstNightEncounter">初回夜だけ着水から帰還までを進める演出</param>
+        /// <param name="rules">竿の使用可否と夜の釣り開始を管理する掟</param>
         /// <example>FishingSceneLifetimeScopeから生成する</example>
         public FishingFlowPresenter(PlayerInputReader reader, PlayerInputAction input, InputModeService mode,
             FishingBiteController bite, MiniGameFlowPresenter games, MiniGameResultPresenter results,
             TutorialController tutorial, FMODSEService se, FirstNightEncounterSequence firstNightEncounter,
-            UpgradeService upgrades, GameSaveCoordinator save, QuotaPresenter quota, ClockController clock, EconomyAssets assets)
+            UpgradeService upgrades, GameSaveCoordinator save, QuotaPresenter quota, ClockController clock, EconomyAssets assets,
+            WeeklyRuleService rules = null)
         {
             _reader = reader; _input = input; _mode = mode; _bite = bite;
             _games = games; _results = results; _tutorial = tutorial; _se = se;
             _cast = reader.GetComponent<FishingCastView>();
             _firstNightEncounter = firstNightEncounter;
             _upgrades = upgrades; _save = save; _quota = quota; _clock = clock; _assets = assets;
+            _rules = rules;
         }
 
         /// <summary>魚影を確保し、操作可能なチュートリアル段階で一回の釣りを開始する</summary>
@@ -83,7 +87,7 @@ namespace _Project.Scripts.Fishing
                 if (!_quota.IsActiveSpecialQuota(fish)) return;
                 if (!_upgrades.LargeFishingGearEnabled)
                 {
-                    ShowGearNotice();
+                    ShowNotice("大物用釣り具が必要");
                     return;
                 }
                 if (!_games.CanPlay(spot.TargetProvider.SpecialFirstGame) || !_games.CanPlay(spot.TargetProvider.SpecialSecondGame))
@@ -92,6 +96,13 @@ namespace _Project.Scripts.Fishing
                     return;
                 }
             }
+            // 最終ノルマの専用釣りは竿が必須なので、通常の釣り場だけを制限する
+            else if (_rules?.CanUseRod == false)
+            {
+                ShowNotice("掟の効果で釣り竿を使えない");
+                return;
+            }
+
             var reservation = spot.TryReserve();
             if (reservation == null) return;
             if (!_quota.TryBeginFishing())
@@ -143,6 +154,7 @@ namespace _Project.Scripts.Fishing
                 using var encounterShot = firstNightCast ? _firstNightEncounter.BeginCast(castPosition) : null;
                 _se.PlayOneShot(FMODEventPath.SE_FISH_ROD_SWING.Reference);
                 _cast.BeginCast(castPosition);
+                _rules?.RecordCast();
                 await UniTask.WaitUntil(() => _cast.HasLanded, cancellationToken: token);
 
                 if (encounterShot != null)
@@ -216,8 +228,10 @@ namespace _Project.Scripts.Fishing
             if (_notice != null) UnityEngine.Object.Destroy(_notice);
         }
 
-        /// <summary>専用釣り具が必要なことを短く表示する</summary>
-        private void ShowGearNotice()
+        /// <summary>釣りを開始できない理由を短く表示する</summary>
+        /// <param name="message">必要な道具や掟による制限</param>
+        /// <example>ShowNotice("大物用釣り具が必要")</example>
+        private void ShowNotice(string message)
         {
             if (_notice != null) UnityEngine.Object.Destroy(_notice);
             _notice = new GameObject("Large fishing gear notice", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
@@ -230,7 +244,7 @@ namespace _Project.Scripts.Fishing
             var label = new GameObject("Message", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             label.transform.SetParent(_notice.transform, false);
             if (_assets.Font != null) label.font = _assets.Font;
-            label.text = "大物用釣り具が必要";
+            label.text = message;
             label.fontSize = 36;
             label.color = Color.white;
             label.outlineWidth = 0.25f;

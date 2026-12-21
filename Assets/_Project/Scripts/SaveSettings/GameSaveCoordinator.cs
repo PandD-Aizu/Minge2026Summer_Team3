@@ -279,13 +279,22 @@ namespace SaveSettings
 
         /// <summary>主人公の竿の釣果と発見履歴をまとめて保存する</summary>
         public bool TrySaveRodCatch(IReadOnlyDictionary<int, int> items, int mainId, IEnumerable<int> extras)
+            => TrySaveRodCatch(items, mainId, extras, out _);
+
+        /// <summary>竿の釣果と宝の追加報酬を同じ保存に含め、実際の入金額を渡す</summary>
+        /// <param name="items">魚種ごとの匹数</param><param name="mainId">主な魚のID</param>
+        /// <param name="extras">分裂竿で得た魚のID</param><param name="bonus">保存できた追加の貝</param>
+        /// <returns>保存成功時にtrue</returns><example>釣果画面で入金額も表示する場合に呼ぶ</example>
+        public bool TrySaveRodCatch(IReadOnlyDictionary<int, int> items, int mainId, IEnumerable<int> extras, out int bonus)
         {
+            bonus = 0;
             if (_disposed) return false;
             var progress = _progress.CreateSnapshot();
             var quota = _quota.CurrentQuota;
             int quotaProgress = _quota.Progress;
             var rules = _rules?.Capture();
-            return _inventory.TryAddCatch(items, () =>
+            int reward = _rules?.RollMoney() == true ? Math.Min(int.MaxValue - _inventory.Balance, _rules.Selected.requireCount) : 0;
+            bool saved = _inventory.TryAddCatch(items, () =>
             {
                 bool committed = false;
                 try
@@ -293,7 +302,9 @@ namespace SaveSettings
                     _committingFishLamp = true;
                     _progress.DiscoverFish(mainId);
                     foreach (int id in extras) _progress.DiscoverFish(id);
-                    foreach (int id in extras) _progress.RecordFishCaught(id);
+                    _rules?.RecordRodCatch();
+                    foreach (int id in extras)
+                        for (int i = 0; i < items[id]; i++) _progress.RecordFishCaught(id);
                     for (int i = 0; i < items[mainId]; i++) _progress.RecordFishCaught(mainId);
                     return committed = SaveCurrent();
                 }
@@ -307,7 +318,9 @@ namespace SaveSettings
                         if (rules != null) _rules.Restore(rules);
                     }
                 }
-            });
+            }, reward);
+            if (saved) bonus = reward;
+            return saved;
         }
 
         /// <summary>補助釣果1匹を所持品・ノルマ・掟と一緒に保存する</summary>
@@ -406,6 +419,8 @@ namespace SaveSettings
         private void SaveRules()
         {
             if (_committingFishLamp) return;
+            // 期限を超えたノルマは復元できないので、判定中は次週の保存点確定を待つ
+            if (_hasQuota && _progress.GameSeconds.CurrentValue >= _quotaDeadline) return;
             if (!SaveCurrent()) Debug.LogError("掟の選択を保存できない");
         }
 
@@ -599,6 +614,8 @@ namespace SaveSettings
             _fishLamp?.Restore(null);
             // 時計が変わる前に保存点の網へ戻して、捕獲処理に復元前の網を渡さない
             if (!_inventory.TryRestorePersistentData(data.economy, out error)) return false;
+            // 時計の復元時に復元前の日次違反を新しい所持品へ適用しない
+            _rules?.Reset();
             if (!_progress.TryRestorePersistentData(data.progress, out error)) return false;
             if (!_tutorial.TryRestorePersistentData(data.tutorial, false, out error)) return false;
             if (!_effects.TryRestorePersistentData(data))

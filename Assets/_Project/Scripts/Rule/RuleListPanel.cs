@@ -13,6 +13,17 @@ public class RuleListPanel : MonoBehaviour
 
     private RuleManager _subscribedManager;
     private WeeklyRuleService _weeklyRules;
+    private float _refreshAt;
+
+    /// <summary>掟一覧を開いている間だけ進捗と効果の期限を更新する</summary>
+    /// <example>夜の活動時間や日替わり時の表示を追従させる</example>
+    private void Update()
+    {
+        if (listPanel == null || !listPanel.activeInHierarchy || _weeklyRules == null
+            || Time.unscaledTime < _refreshAt) return;
+        _refreshAt = Time.unscaledTime + 0.25f;
+        RefreshList();
+    }
 
     /// <summary>本編で選択した掟の共有先を表示へ接続する</summary>
     /// <param name="rules">Rootの週の掟</param>
@@ -72,11 +83,11 @@ public class RuleListPanel : MonoBehaviour
 
     private void RefreshList()
     {
-        if (rulesText == null || ruleManager == null)
+        if (rulesText == null || (ruleManager == null && _weeklyRules == null))
             return;
 
-        RuleData currentRule = ruleManager.CurrentRule;
-        if (currentRule != null && currentRule.ruleType == RuleType.TutorialNarrative)
+        RuleData currentRule = ruleManager != null ? ruleManager.CurrentRule : null;
+        if (_weeklyRules?.Selected == null && currentRule != null && currentRule.ruleType == RuleType.TutorialNarrative)
         {
             var selectedRuleText = new StringBuilder("今夜の掟\n").Append(currentRule.ruleName);
             if (!string.IsNullOrWhiteSpace(currentRule.description))
@@ -89,8 +100,10 @@ public class RuleListPanel : MonoBehaviour
         if (_weeklyRules != null)
         {
             var selected = _weeklyRules.Selected;
+            rulesText.enableAutoSizing = true;
+            rulesText.fontSizeMax = 50;
             rulesText.text = selected == null ? "今週の掟は未選択" :
-                "今週の掟\n" + selected.ruleName + "\n" + selected.DisplayDescription;
+                "今週の掟\n" + selected.ruleName + "\n" + selected.DisplayDescription + _weeklyRules.ProgressText;
             return;
         }
 

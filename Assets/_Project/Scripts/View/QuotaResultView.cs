@@ -149,6 +149,14 @@ namespace Quota
                 if (alpha < 1f) return;
 
                 _dialogueStarted = true;
+                // 怪物化ではノルマ未達成用の会話を挟まず週の再挑戦へ進む
+                if (_pendingResult.Transformed)
+                {
+                    _gameOver = true;
+                    _gameOverElapsed = 0f;
+                    _gameOverWindow.SetActive(true);
+                    return;
+                }
                 if (_pendingResult.Succeeded && _pendingResult.IsFinalWeek)
                 {
                     PlayEndingWhistle();

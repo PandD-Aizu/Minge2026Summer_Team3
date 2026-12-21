@@ -17,12 +17,24 @@ namespace _Project.Scripts.Enemy
         private bool _active;
         private float _nextRepathTime;
         private float _nextRecoveryTime;
+        private float _baseSpeed;
 
         /// <summary>参照が未設定の場合は同じオブジェクトのAgentを使用する</summary>
         /// <example>Unityが生成時に呼ぶ</example>
         private void Awake()
         {
             if (_navMeshAgent == null) _navMeshAgent = GetComponent<NavMeshAgent>();
+            _baseSpeed = _navMeshAgent.speed;
+        }
+
+        /// <summary>シーンで指定された追跡速度に掟の倍率を適用する</summary>
+        /// <param name="multiplier">通常時を1とした倍率</param>
+        /// <example>夜明けにSetSpeedMultiplier(1f)で戻す</example>
+        public void SetSpeedMultiplier(float multiplier)
+        {
+            if (_navMeshAgent == null) return;
+            float speed = _baseSpeed * multiplier;
+            if (_navMeshAgent.speed != speed) _navMeshAgent.speed = speed;
         }
 
         /// <summary>目的地を近傍の歩行面へ投影し、一定間隔で追跡経路を更新する</summary>

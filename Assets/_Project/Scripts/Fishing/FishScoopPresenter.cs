@@ -28,6 +28,8 @@ namespace _Project.Scripts.Fishing
         private readonly ClockController _clock;
         private readonly GameSaveCoordinator _save;
         private readonly EconomyAssets _assets;
+        private readonly WeeklyRuleService _rules;
+        private float _cooldownDuration = CooldownSeconds;
         private readonly ScoopSession _session = new();
         private FishingSpot[] _spots = Array.Empty<FishingSpot>();
         private IDisposable _input;
@@ -43,13 +45,17 @@ namespace _Project.Scripts.Fishing
         private int _displayedCooldownSeconds = -1;
         private float _noticeUntil;
         private bool _disposed;
+        // 仕掛けの漁を初週に選んでも所持金や購入状況に依存せず釣果を得られる
+        private bool CanUseScoop => _upgrades.FishScoopEnabled || _rules?.Is(RuleType.NetsOnly) == true;
 
         /// <summary>釣り場の入力、購入状態、保存と表示設定を受け取る</summary>
         public FishScoopPresenter(PlayerInputReader player, FishingFlowPresenter fishing, UpgradeService upgrades,
-            TutorialController tutorial, ClockController clock, GameSaveCoordinator save, EconomyAssets assets)
+            TutorialController tutorial, ClockController clock, GameSaveCoordinator save, EconomyAssets assets,
+            WeeklyRuleService rules = null)
         {
             _player = player; _fishing = fishing; _upgrades = upgrades; _tutorial = tutorial;
             _clock = clock; _save = save; _assets = assets;
+            _rules = rules;
         }
 
         /// <summary>シーン内の魚影とK入力を登録する</summary>
@@ -75,7 +81,7 @@ namespace _Project.Scripts.Fishing
 
         /// <summary>購入、接地、入力と釣りの状態を確認する</summary>
         private bool CanStart() => !_disposed && _cooldownRemaining <= 0f && _tutorial.IsCompleted &&
-            FishScoopRules.CanStart(_upgrades.FishScoopEnabled, _player.IsGrounded,
+            FishScoopRules.CanStart(CanUseScoop, _player.IsGrounded,
                 _player.CanStartGameplayAction && !_clock.IsPaused, _fishing.IsFishing,
                 _operation != null, _player.IsMenuOpen);
 
@@ -111,6 +117,7 @@ namespace _Project.Scripts.Fishing
             var reservation = spot.TryReserveForScoop();
             if (reservation == null) return;
             if (!_session.TryBegin()) { reservation.Dispose(); return; }
+            _rules?.RecordPassiveUse();
             _operation = new CancellationTokenSource();
             SwingAsync(spot, fish, reservation, _operation).Forget();
         }
@@ -143,12 +150,15 @@ namespace _Project.Scripts.Fishing
                 }
 
                 if (spot != null && _player.IsGrounded && reservation.IsValid && spot.TargetProvider.IsCurrentFishAllowed() &&
-                    spot.TargetProvider.FishDefinition == fish &&
-                    _session.TryCommit(() => _save.TrySaveSingleCatch(fish.ItemId, true)))
+                    spot.TargetProvider.FishDefinition == fish)
                 {
-                    _cooldownRemaining = CooldownSeconds;
+                    // 取り逃がした場合も魚影と待ち時間を消費し、同じ魚で再抽選させない
+                    bool lost = _rules?.RollPassiveLoss() == true;
+                    if (!_session.TryCommit(() => lost || _save.TrySaveSingleCatch(fish.ItemId, true))) return;
+                    _cooldownDuration = CooldownSeconds / (_rules?.Is(RuleType.NoRod) == true ? _rules.PassiveMultiplier : 1);
+                    _cooldownRemaining = _cooldownDuration;
                     spot.ConsumeScoop(reservation);
-                    SetLabel($"{fish.ItemName} ×1");
+                    SetLabel(lost ? "掟の効果で魚が逃げた" : $"{fish.ItemName} ×1");
                     _noticeUntil = Time.unscaledTime + 2f;
                 }
             }
@@ -193,7 +203,7 @@ namespace _Project.Scripts.Fishing
         /// <summary>購入済みの網の待機時間を画面右端に表示する</summary>
         private void UpdateCooldownUi()
         {
-            bool visible = _tutorial.IsCompleted && _upgrades.FishScoopEnabled &&
+            bool visible = _tutorial.IsCompleted && CanUseScoop &&
                 !_player.IsMenuOpen && !_player.IsGameplayInputBlocked;
             if (!visible)
             {
@@ -212,7 +222,7 @@ namespace _Project.Scripts.Fishing
                 _coolingFill.SetActive(!ready);
             }
             _cooldownFill.rectTransform.anchorMax = new Vector2(
-                1f - Mathf.Clamp01(_cooldownRemaining / CooldownSeconds), 1f);
+                1f - Mathf.Clamp01(_cooldownRemaining / _cooldownDuration), 1f);
         }
 
         /// <summary>右端に網の状態、残り秒数、回復ゲージを作成する</summary>

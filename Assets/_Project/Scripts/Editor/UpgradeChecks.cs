@@ -33,7 +33,10 @@ public static class UpgradeChecks
             }), "検証用セーブ");
             var inventory = new Inventory(save);
             var service = new UpgradeService(inventory, EconomyChecks.Assets);
-            Check(service.Definitions.Count == 6, "強化6種類");
+            Check(service.Definitions.Count == 9
+                && service.Definitions.Any(d => d.Effect == UpgradeEffect.FishScoop)
+                && service.Definitions.Any(d => d.Effect == UpgradeEffect.FishVisibility)
+                && service.Definitions.Any(d => d.Effect == UpgradeEffect.DodgeStep), "網・視認・回避を含む強化9種類");
             var movement = service.Definitions.Single(d => d.Effect == UpgradeEffect.MoveSpeed);
             var fishing = service.Definitions.Single(d => d.Effect == UpgradeEffect.FishingGain);
             Check(service.MoveSpeedMultiplier == 1 && service.FishingGainMultiplier == 1, "初期倍率");

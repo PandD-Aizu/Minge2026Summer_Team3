@@ -23,7 +23,55 @@ public static class GameTimeChecks
         ValidateNotificationState();
         ValidateDurationAndNextDay();
         ValidateInvalidTargetsAndDisposal();
+        ValidateNightActivity();
         return "PASS: チュートリアル0週目、本編開始朝、同時間帯の時刻変更、同時刻、翌日指定、経過時間指定、日週境界、不正入力、時間帯切替、通知時の状態一致、破棄後更新の拒否";
+    }
+
+    /// <summary>夜の活動時間の境界、時間延長、自然進行と焚火の夜スキップを確認する</summary>
+    /// <example>Runから一時的な進行状態で実行する</example>
+    private static void ValidateNightActivity()
+    {
+        var rule = AssetDatabase.LoadAssetAtPath<RuleData>("Assets/_Project/Scripts/Rule/Rule_HalfNight.asset");
+        Check(rule != null, "夜の半分は眠れの掟が見つからない");
+        using var progress = new GameProgress();
+        var clock = new Controller.ClockController();
+        var ticker = new GameClock(progress, clock);
+        using var menus = new Input.MenuInputService();
+        using var rules = new WeeklyRuleService(new[] { rule }, progress, menus, clock, null);
+        Check(rules.Restore(new WeeklyRuleSaveData
+        {
+            week = 1, candidates = new() { rule.RuleId }, selectedId = rule.RuleId
+        }), "夜の活動時間を検証する保存状態を復元できない");
+
+        // 通常の夜の半分ちょうど。停止中と休憩中の時間を加算すると失敗する
+        Campfire.CampfirePresenter.RestUntil(progress, 19);
+        using (clock.Pause()) ticker.AdvanceFrame(1f);
+        ticker.AdvanceFrame(56.25f);
+        Check(rules.Capture().day.activeSeconds == 16200, "夜の活動時間が4時間30分でない");
+        Campfire.CampfirePresenter.RestUntil(progress, 7);
+        Check(rules.NightDurationMultiplier == 2, "夜の半分ちょうどで延長されない");
+
+        // 翌夜は同じ実時間で半分だけ進む。上限超過の翌日は焚火でも夜にならない
+        Campfire.CampfirePresenter.RestUntil(progress, 19);
+        ticker.AdvanceFrame(56.25f);
+        Check(rules.Capture().day.activeSeconds == 8100, "延長された夜の進行速度が違う");
+        ticker.AdvanceFrame(57f);
+        Campfire.CampfirePresenter.RestUntil(progress, 7);
+        Check(rules.NightSkipped, "半分を超えても夜がなくならない");
+        Campfire.CampfirePresenter.RestUntil(progress, 19);
+        Check(progress.CurrentTimeOfDay == TimeOfDay.Dawn, "焚火で夜のスキップを回避できる");
+        progress.StartDay();
+        Check(rules.NightDurationMultiplier == 1, "スキップされた夜を活動実績に含めている");
+
+        // 時計が自然に19時へ進んだ場合にも日付をまたいで翌4時に着く
+        progress.StartNight();
+        ticker.AdvanceFrame(57f);
+        progress.StartDay();
+        progress.AdvanceGameTimeHours(18);
+        progress.AdvanceGameTimeSeconds(3599f);
+        ticker.AdvanceFrame(1f / 60f);
+        Check(progress.CurrentTimeOfDay == TimeOfDay.Dawn && rules.Capture().day.activeSeconds == 0,
+            "自然進行で夜を飛ばせないか活動時間が残っている");
     }
 
     /// <summary>チュートリアル中の0週目と、本編開始の朝・日付・週の境界と二重開始を検証する</summary>

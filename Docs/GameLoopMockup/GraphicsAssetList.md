@@ -81,7 +81,21 @@
 | 波紋ミニゲームのウキ | `Assets/_Project/Graphics/Fishing/Bobber/uki.png` を `SO_Ripple` から参照する。[PR #151](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/151) |
 | 矢印ミニゲームのワカメ | `Assets/_Project/Graphics/Fishing/MiniGames/Moonlit/RouteKelp_Transparent.png` を `SO_TidalRoute` から参照する。[PR #152](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/152) |
 | 未採用の昼魚・夜魚 | `SourceAssets/Graphics/Fishing/Fish/` 配下の `Normal` と `Strange` に保管する。[PR #156](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/156) · [PR #145](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/145) |
-| 未採用のミニゲーム素材 | `SourceAssets/Graphics/Fishing/MiniGames/` 配下の `Timing` と `Route` に保管する。`wakame-original.png` は背景付きの初稿。[PR #147](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/147) · [PR #148](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/148) · [PR #150](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/150) |
+| ミニゲームの原画 | `SourceAssets/Graphics/Fishing/MiniGames/` 配下の `Timing` と `Route` から11点を採用。[PR #147](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/147) · [PR #148](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/148) · [PR #150](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/150) |
+
+### ミニゲームの採用素材と不足分（2026-12-21）
+
+Unity用のコピーは `Assets/_Project/Graphics/Fishing/MiniGames/Team/` に配置。原画は変更せず、既存のウキ・透過ワカメ・魚種別の画像は元の参照を利用。以下の寸法は現在のUIに合わせた制作目安
+
+| 画面 | 現在の表示 | 専用の手描き素材が不足している箇所 |
+| --- | --- | --- |
+| 回転 | 木枠の水面に緑のGreatと黄色のGoodを角度に合わせて表示 | 回転針1点。右向き矢印を流用中。100×100程度、下向きに中心を指す透過PNG |
+| ゲージ | 水面タイルと金枠を流用し、魚種別の画像を表示 | 縦長の枠、操作バー、捕獲量と制限時間のバー。枠166×544、操作バー幅84、進捗バー幅14を目安に縦へ伸縮できる形 |
+| 矢印 | 2種の海タイル、金枠、矢印、長靴、太陽、月、ワカメ、ウキを使用 | 夕方用の水面タイル96×64。現在は昼用を着色。専用の釣り針を使う場合はウキと差し替える |
+| 波紋 | 木枠の水面、魚影、ウキを使用 | 判定帯、動く波紋、操作説明の札。判定帯は強化で内外径が変わるため、縁と帯を分けた素材が必要。現在はコードで描画 |
+| リザルト | 水面タイルと金枠の上に文字を表示。釣果の吹き出しと説明窓は既存素材 | Great、Good、Miss! の文字画像各1点。620×204の枠に収まる透過PNG |
+
+`Timing/mini_game.png` は判定帯と盤面が一体になっており可変の判定幅に対応しないため未使用。`Route/wakame-original.png` は背景付きの初稿のため透過版を優先
 
 2026-12-17 JST、保管中の通常魚4点・異形魚8点が魚SOに未登録であることを照合した　名称・説明の候補と、Sprite・カタログ・釣り場・保存を含む追加計画は[作業計画](WorkPlan.md)へ記録した
 Assets内の `sanana002_maguro.png` も魚SOの参照がないため追加・差し替え候補とする　この調査では画像の移動やSOの作成は行っていない

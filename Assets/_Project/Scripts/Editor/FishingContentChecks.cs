@@ -26,7 +26,8 @@ public static class FishingContentChecks
         Check(catalog != null && catalog.Items.All(x => x != null), "カタログ参照");
         Check(catalog.Items.Select(x => x.ItemId).Distinct().Count() == catalog.Items.Length, "ID重複");
         var fish = catalog.Items.OfType<FishDefinition>().ToArray();
-        Check(fish.Length == 26, "魚の登録数");
+        Check(fish.Length == 27 && fish.Any(f => f.ItemId == WeeklyRuleService.RedFishId
+            && f.IsSpecialFishingOnly && f.IsAbnormal), "赤い餌の専用魚を含む登録数");
         var regularFish = fish.Where(item => !item.IsSpecialFishingOnly).ToArray();
         Check(regularFish.Length == 25, "通常抽選の魚の登録数");
         Check(fish.Select(item => item.Rank).Distinct().Count() == 5, "魚の売値が5ランクある");
@@ -58,7 +59,7 @@ public static class FishingContentChecks
         VerifySelection(providers[0]);
         VerifyAwards(catalog);
         VerifySave(catalog);
-        return "PASS: 魚26種、釣り場25か所、昼夜と重み付き抽選、成績別釣果・ノルマ・掟・売却";
+        return "PASS: 魚27種、釣り場25か所、昼夜と重み付き抽選、成績別釣果・ノルマ・掟・売却";
     }
 
     /// <summary>実際の候補を使い、昼の異形除外と夜の抽選を確認する</summary>
@@ -103,12 +104,62 @@ public static class FishingContentChecks
                 .Sum(fish => fish.SpawnWeight) / provider.FishCandidates.Sum(fish => fish.SpawnWeight);
             Check(seen.Count == 25 && Mathf.Abs(enemy - expected) <= 5f * Mathf.Sqrt(expected),
                 "夜の候補または魚ごとの重み付き抽選");
+            VerifyRuleSpawns(provider, progress);
         }
         finally
         {
             UnityEngine.Object.DestroyImmediate(go);
             UnityEngine.Random.state = randomState;
         }
+    }
+
+    /// <summary>専用の夜魚、翌昼の出現停止とレア度補正を実際の釣り場で確認する</summary>
+    /// <param name="provider">通常の候補を設定した検証用の釣り場</param>
+    /// <param name="progress">夜19時まで進めた時計</param>
+    /// <example>通常の昼夜の抽選を確認した後に呼ぶ</example>
+    private static void VerifyRuleSpawns(FishingTargetProvider provider, GameProgress progress)
+    {
+        const string path = "Assets/_Project/Scripts/Rule/Rule_";
+        var bait = AssetDatabase.LoadAssetAtPath<RuleData>(path + "RedBait.asset");
+        var depth = AssetDatabase.LoadAssetAtPath<RuleData>(path + "DeepNight.asset");
+        var polar = AssetDatabase.LoadAssetAtPath<RuleData>(path + "EndlessNight.asset");
+        using var menus = new MenuInputService();
+        using var rules = new WeeklyRuleService(new[] { bait, depth, polar }, progress, menus, new ClockController(), EconomyChecks.Assets);
+        provider.Construct(progress, rules);
+        rules.BeginWeek(1);
+        Check(rules.Select(bait.RuleId), "赤い餌の掟を選択");
+        for (int i = 0; i < 100; i++)
+        {
+            provider.SelectFish();
+            Check(provider.FishDefinition.ItemId != WeeklyRuleService.RedFishId, "餌を撒く前は専用魚が出ない");
+        }
+
+        Check(rules.TryScatterBait() && !rules.TryScatterBait(), "赤い餌を一夜に一度だけ使う");
+        bool found = false;
+        for (int i = 0; i < 100 && !found; i++)
+        {
+            provider.SelectFish();
+            found = provider.FishDefinition == rules.RedFish && provider.IsCurrentFishAllowed();
+        }
+        Check(found, "餌を撒いた夜は専用魚を獲得できる");
+
+        // 一度達成してから翌晩の餌を忘れたときだけ昼の魚を止める
+        progress.AdvanceGameTimeHours(7);
+        Check(provider.CanSpawn && !rules.RedBaitActive, "達成翌朝は通常の昼");
+        progress.AdvanceGameTimeHours(7, true);
+        Check(!provider.CanSpawn && provider.GetFishForCatch() == null, "未達成翌昼の魚影停止");
+        progress.AdvanceGameTimeHours(19);
+        Check(provider.CanSpawn && provider.GetFishForCatch() != null, "夜になると出現を再開");
+
+        rules.BeginWeek(2);
+        Check(rules.Select(depth.RuleId) && provider.SpawnMultiplier == 1f, "夜の開始時は通常の出現頻度");
+        progress.AdvanceGameTimeHours(3);
+        var rare = provider.FishCandidates.First(f => f.Rank == 5);
+        var common = provider.FishCandidates.First(f => f.Rank == 1);
+        Check(provider.SpawnMultiplier > 1f && FishSpawnLottery.Weight(rare, rules.RarityMultiplier) > rare.SpawnWeight
+            && FishSpawnLottery.Weight(common, rules.RarityMultiplier) == common.SpawnWeight, "深夜の出現頻度と希少魚の上昇");
+        progress.AdvanceGameTimeHours(7);
+        Check(provider.SpawnMultiplier == 1f && rules.RarityMultiplier == 1f, "朝に深夜の補正を解除");
     }
 
     /// <summary>実際の所持品・進行・掟・取引へ獲得数が反映されることを確認する</summary>

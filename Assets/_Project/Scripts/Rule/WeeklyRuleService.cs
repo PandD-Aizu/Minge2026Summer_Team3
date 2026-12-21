@@ -9,12 +9,13 @@ using UnityEngine;
 using VContainer.Unity;
 
 /// <summary>週の掟、判定途中の値、翌朝に始まる効果をシーン間で共有する</summary>
-public sealed class WeeklyRuleService : ITickable, IDisposable
+public sealed partial class WeeklyRuleService : ITickable, IDisposable
 {
     public const int MiniGameMissLimit = 3;
     public const int GrassItemId = 4001;
 
     private readonly RuleData[] _catalog;
+    private readonly InventoryData.Inventory _inventory;
     private readonly GameProgress _progress;
     private readonly MenuInputService _menus;
     private readonly ClockController _clock;
@@ -28,9 +29,11 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
 
     public event Action SelectionConfirmed;
     public event Action ProgressChanged;
+    public event Action Transformation;
+    private bool _reportedTransformation;
     private bool _dirty;
     public event Action FishAvailabilityChanged;
-    public RuleData Selected => Find(_state.selectedId);
+    public RuleData Selected { get; private set; }
     public bool NeedsSelection => _state.week > 0 && string.IsNullOrEmpty(_state.selectedId);
     public IReadOnlyList<string> Candidates => _state.candidates;
 
@@ -40,18 +43,21 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
     /// <param name="menus">選択画面の入力所有権</param>
     /// <param name="clock">選択中の時計停止</param>
     /// <param name="assets">日本語表示に使う共有フォント</param>
+    /// <param name="inventory">日次精算で所持金と当日分の釣果を確認する先</param>
     /// <example>RootのEntryPointとして生成する</example>
     public WeeklyRuleService(RuleData[] catalog, GameProgress progress, MenuInputService menus,
-        ClockController clock, EconomyAssets assets)
+        ClockController clock, EconomyAssets assets, InventoryData.Inventory inventory = null)
     {
         _catalog = catalog ?? Array.Empty<RuleData>();
         _progress = progress;
+        _inventory = inventory;
+        progress.Rules = this;
         _menus = menus;
         _clock = clock;
         _font = assets != null ? assets.Font : null;
         _items = assets != null ? assets.Items : null;
         _fishSubscription = progress.OnFishCaught.Subscribe(RecordFishCaught);
-        _timeSubscription = progress.GameSeconds.Subscribe(_ => RefreshFishAvailability());
+        _timeSubscription = progress.GameSeconds.Subscribe(_ => OnClockChanged());
     }
 
     /// <summary>保存IDから登録された掟を探す</summary>
@@ -82,7 +88,11 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
         }
 
         _state.week = week;
+        _state.firstMorning = MorningId;
+        _state.day = new RuleDay { morning = MorningId };
+        Selected = null;
         _state.selectedId = "";
+        _reportedTransformation = false;
         _state.fishCount = 0;
         _state.misses = 0;
         _state.violated = false;
@@ -94,6 +104,7 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
             valid.RemoveAt(index);
         }
         if (_state.candidates.Count < 3) Debug.LogError("本編の掟を3件以上登録してください");
+        RefreshFishAvailability();
     }
 
     /// <summary>候補の1件だけを確定し、保存を通知する</summary>
@@ -104,6 +115,9 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
     {
         if (!NeedsSelection || Find(id) == null || !_state.candidates.Contains(id)) return false;
         _state.selectedId = id;
+        Selected = Find(id);
+        StartDay(MorningId);
+        RefreshFishAvailability();
         SelectionConfirmed?.Invoke();
         return true;
     }
@@ -113,6 +127,7 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
     /// <example>GameProgressの釣果通知から呼ぶ</example>
     private void RecordFishCaught(int fishId)
     {
+        RecordCatch(fishId, 1);
         var rule = Selected;
         if (_state.violated || rule == null || rule.targetFish == null || rule.targetFish.ItemId != fishId) return;
         if (rule.ruleType != RuleType.CatchExactCount && rule.ruleType != RuleType.MustCatchFish) return;
@@ -203,6 +218,8 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
     {
         int mask = ActiveItem(WeeklyRuleEffect.OnlyFish) ?? 0;
         mask = unchecked(mask * 397 ^ (ActiveItem(WeeklyRuleEffect.ExcludeFish) ?? 0));
+        mask = unchecked(mask * 397 ^ (NoFish ? 1 : 0) ^ (RedBaitActive ? 2 : 0)
+            ^ (NightFish ? 4 : 0) ^ (CanUseRod ? 8 : 0) ^ (IsBloodMoon ? 16 : 0));
         if (_activeEffectMask == mask) return;
         _activeEffectMask = mask;
         FishAvailabilityChanged?.Invoke();
@@ -227,6 +244,9 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
         foreach (string id in data.candidates)
             if (string.IsNullOrEmpty(id) || !ids.Add(id)) return false;
         if (!string.IsNullOrEmpty(data.selectedId) && !ids.Contains(data.selectedId)) return false;
+        var selected = Find(data.selectedId);
+        if (selected != null && selected.ruleType >= RuleType.NightDuty
+            && data.day != null && !data.day.IsValid(data.firstMorning)) return false;
         foreach (var effect in data.effects)
             if (effect == null || !Enum.IsDefined(typeof(WeeklyRuleEffect), effect.kind)
                 || effect.itemId <= 0 || effect.endMorning <= effect.startMorning) return false;
@@ -251,6 +271,11 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
             }
         }
         _state = restored;
+        _reportedTransformation = false;
+        Selected = Find(_state.selectedId);
+        _state.day ??= new RuleDay { morning = MorningId };
+        _state.day.held ??= new();
+        if (Selected == null) _state.day = new RuleDay { morning = MorningId };
         _dirty = false;
         RefreshFishAvailability();
         return true;
@@ -261,6 +286,8 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
     public void Reset()
     {
         _state = new WeeklyRuleSaveData();
+        _reportedTransformation = false;
+        Selected = null;
         _dirty = false;
         RefreshFishAvailability();
     }
@@ -274,6 +301,16 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
         {
             _dirty = false;
             ProgressChanged?.Invoke();
+        }
+        if (Transformed && !_reportedTransformation && !_menus.IsOpen && Transformation != null)
+        {
+            // タイトルでセーブを読んだ時はゲームシーンに入るまで敗北画面を保留する
+            var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            if (active == "CampStage" || active == "FishingStage")
+            {
+                _reportedTransformation = true;
+                Transformation.Invoke();
+            }
         }
         if (!NeedsSelection || _state.candidates.Count == 0) return;
         // Rootはタイトルでも保存を読むため、探索シーンに入るまで選択を開かない
@@ -293,6 +330,7 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
     /// <example>Root破棄時に呼ぶ</example>
     public void Dispose()
     {
+        if (_progress.Rules == this) _progress.Rules = null;
         _fishSubscription.Dispose();
         _timeSubscription.Dispose();
         if (_view != null) UnityEngine.Object.Destroy(_view.gameObject);
@@ -300,7 +338,12 @@ public sealed class WeeklyRuleService : ITickable, IDisposable
 
 }
 
-public enum WeeklyRuleEffect { OnlyFish, ExcludeFish, BlockSale, GrassShop }
+public enum WeeklyRuleEffect
+{
+    OnlyFish, ExcludeFish, BlockSale, GrassShop,
+    NightEmbargo, CheapDayFish, HalfPrice, ExpensiveUpgrades, EmptyDay, RodBan,
+    EasyFishing, HardFishing, LongNight, SkipNight, HelperLoss
+}
 
 [Serializable]
 public sealed class WeeklyRuleEffectData
@@ -314,6 +357,8 @@ public sealed class WeeklyRuleEffectData
 [Serializable]
 public sealed class WeeklyRuleSaveData
 {
+    public int firstMorning;
+    public RuleDay day = new();
     public int week;
     public List<string> candidates = new();
     public string selectedId = "";

@@ -28,6 +28,9 @@ public class PlayerMovement : MonoBehaviour , IPlayerPosition
     private Vector3 _lastDirection;
     private float _dodgeRemaining;
     private DodgeStepParameters _dodgeParameters;
+    private Vector3 _iceMomentum;
+    private WinterCrossing _crossing;
+    private bool _winter;
 
     public Transform PlayerPosition => transform;
 
@@ -69,7 +72,8 @@ public class PlayerMovement : MonoBehaviour , IPlayerPosition
                 && (_progress.HasStoryFlag(StoryFlag.NightWalkingUnlocked)
                     || _progress.HasStoryFlag(StoryFlag.FirstNightFishingCompleted));
             float timeMultiplier = slowNight ? 1f : _daySpeedMultiplier;
-            return _moveSpeed * timeMultiplier * (_upgrades?.MoveSpeedMultiplier ?? 1f);
+            return _moveSpeed * timeMultiplier * (_upgrades?.MoveSpeedMultiplier ?? 1f)
+                * (_progress?.Rules?.PlayerSpeedMultiplier ?? 1f);
         }
     }
 
@@ -98,6 +102,7 @@ public class PlayerMovement : MonoBehaviour , IPlayerPosition
     /// <summary>入力、操作制限、捕獲通知を解放する</summary>
     private void OnDisable()
     {
+        _iceMomentum = Vector3.zero;
         _dodgeInput?.Dispose();
         _dodgeInput = null;
         StopDodge();
@@ -106,6 +111,7 @@ public class PlayerMovement : MonoBehaviour , IPlayerPosition
     /// <summary>捕獲通知の購読を解除する</summary>
     private void OnDestroy()
     {
+        _crossing?.Dispose();
         if (_progress != null) _progress.CaptureStarted -= StopDodge;
     }
 
@@ -139,8 +145,37 @@ public class PlayerMovement : MonoBehaviour , IPlayerPosition
         _dodgeMovementBlock = null;
     }
 
+    /// <summary>冬に入った時に氷を張り、冬が終わる時は氷上の主人公を先に岸へ戻す</summary>
+    /// <example>移動処理の前に呼ぶ</example>
+    private void UpdateWinter()
+    {
+        bool winter = _progress?.Rules?.Is(RuleType.Winter) == true;
+        if (winter == _winter) return;
+        _winter = winter;
+
+        if (winter)
+        {
+            _crossing = WinterCrossing.TryCreate(gameObject.scene);
+            return;
+        }
+
+        if (_crossing == null) return;
+        if (_crossing.TryGetReturnPosition(transform.position, out var shore))
+        {
+            StopDodge();
+            _characterController.enabled = false;
+            transform.position = shore;
+            _characterController.enabled = true;
+            _verticalVelocity = 0f;
+        }
+        _crossing.Dispose();
+        _crossing = null;
+    }
+
     private void Update()
     {
+        UpdateWinter();
+
         // 入力の左右・上下を、地面のX・Z方向へ変換する
         Vector2 input = _inputReader.MoveInput;
         var direction = new Vector3(input.x, 0f, input.y);
@@ -163,6 +198,17 @@ public class PlayerMovement : MonoBehaviour , IPlayerPosition
         _verticalVelocity += _gravity * Time.deltaTime;
 
         Vector3 velocity = direction * CurrentMoveSpeed;
+        // 全力移動の後は少し滑らせる。メニュー、会話、回避中には慣性を残さない
+        if (_winter && _inputReader.CanStartGameplayAction && _clock?.IsPaused != true)
+        {
+            if (_iceMomentum.sqrMagnitude > 0f || direction.sqrMagnitude >= 0.81f)
+            {
+                _iceMomentum = Vector3.MoveTowards(_iceMomentum, velocity, CurrentMoveSpeed * 3.5f * Time.deltaTime);
+                velocity = _iceMomentum;
+            }
+        }
+        else _iceMomentum = Vector3.zero;
+
         velocity.y = _verticalVelocity;
 
         Vector3 displacement = velocity * Time.deltaTime;
@@ -191,6 +237,7 @@ public class PlayerMovement : MonoBehaviour , IPlayerPosition
         if (target == null) return;
 
         StopDodge();
+        _iceMomentum = Vector3.zero;
         bool wasEnabled = _characterController.enabled;
 
         try

@@ -8,7 +8,27 @@ public enum RuleType
     MustCatchFish,
     DontSellFish,
     HardMinigame,
-    TutorialNarrative = 4
+    TutorialNarrative = 4,
+    NightDuty = 5,
+    NightBan = 6,
+    CatchLimit = 7,
+    PurseLimit = 8,
+    SeekEnemy = 9,
+    RedBait = 10,
+    NoRod = 11,
+    NightVariety = 12,
+    HalfNight = 13,
+    NoHelpers = 14,
+    DeepNight = 15,
+    Market = 16,
+    FastEnemy = 17,
+    NetsOnly = 18,
+    EndlessNight = 19,
+    ShortSight = 20,
+    Treasure = 21,
+    Feast = 22,
+    Winter = 23,
+    BloodMoon = 24
 }
 
 [CreateAssetMenu(fileName = "NewRule", menuName = "FishingGame/Rule")]
@@ -27,6 +47,7 @@ public class RuleData : ScriptableObject
 
     public int reward;
     public float rewardMultiplier;
+    [Range(0, 1)] public float chance;
 
     public string DisplayDescription => targetFish != null
         ? description + "\n対象　" + targetFish.ItemName : description;

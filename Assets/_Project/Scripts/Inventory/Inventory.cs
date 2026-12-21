@@ -234,8 +234,10 @@ namespace InventoryData
         /// <summary>網の更新と素材や釣果の増減を同じ保存にまとめる</summary>
         /// <param name="state">確定予定の全網</param><param name="changes">所持数の差分</param>
         /// <param name="payment">支払う貝</param><param name="error">失敗理由</param>
+        /// <param name="weeklyRules">回収によって更新された掟の進行、変更なしならnull</param>
         /// <returns>保存成功時だけtrue</returns><example>回収時は空の網と釣果をまとめて渡す</example>
-        internal bool TryCommitNets(AutoNetState state, Dictionary<int, int> changes, long payment, out string error)
+        internal bool TryCommitNets(AutoNetState state, Dictionary<int, int> changes, long payment, out string error,
+            WeeklyRuleSaveData weeklyRules = null)
         {
             var next = _items;
             if (changes != null)
@@ -246,7 +248,7 @@ namespace InventoryData
                     if (!Apply(next, pair.Key, pair.Value))
                     { error = "素材が不足しているか、所持数が上限を超えている"; return false; }
             }
-            return TryCommit(next, Balance - payment, _upgradeLevels, out error, state);
+            return TryCommit(next, Balance - payment, _upgradeLevels, out error, state, weeklyRules);
         }
 
         /// <summary>指定したアイテムの所持数を返す</summary>
@@ -301,18 +303,42 @@ namespace InventoryData
             return TryCommit(next, Balance, _upgradeLevels, out _);
         }
 
-        /// <summary>釣果と進行を一つの保存にまとめ、保存失敗時は所持品を戻す</summary>
+        /// <summary>釣果の魚・貝と進行を一つの保存にまとめ、失敗時は所持品と残高を戻す</summary>
         /// <param name="items">追加する魚と匹数</param>
         /// <param name="commitProgress">仮反映した所持品を含めて進行を保存する処理</param>
+        /// <param name="money">魚の代わりに釣り上げた貝の合計額</param>
         /// <returns>進行を含めて保存できた場合true</returns>
-        internal bool TryAddCatch(IReadOnlyDictionary<int, int> items, Func<bool> commitProgress)
+        /// <example>貝だけの釣果では空の辞書と獲得額を渡す</example>
+        internal bool TryAddCatch(IReadOnlyDictionary<int, int> items, Func<bool> commitProgress, int money = 0)
         {
-            if (_loadFailed || items == null || items.Count == 0 || commitProgress == null) return false;
+            if (_loadFailed || items == null || commitProgress == null || money < 0 || money > int.MaxValue - Balance
+                || (items.Count == 0 && money == 0)) return false;
             var next = new Dictionary<int, int>(_items);
             foreach (var pair in items)
                 if (pair.Value <= 0 || !Apply(next, pair.Key, pair.Value)) return false;
 
-            return CommitWithProgress(next, commitProgress);
+            return CommitWithProgress(next, commitProgress, money);
+        }
+
+        /// <summary>保留中の当日分の釣果だけを没収し、永続化は同フレームの掟の進行保存に委ねる</summary>
+        /// <param name="counts">保留した魚IDごとの匹数</param>
+        /// <param name="error">取り消した理由</param>
+        /// <returns>全件を検証してメモリ上の所持品に反映できた場合true</returns>
+        /// <example>発見されずに朝を迎えた場合に呼ぶ</example>
+        internal bool TryForfeit(IReadOnlyDictionary<int, int> counts, out string error)
+        {
+            error = "没収する釣果と所持数が一致しない";
+            if (_loadFailed || counts == null) return false;
+            var next = new Dictionary<int, int>(_items);
+            foreach (var pair in counts)
+            {
+                if (_economy != null && !(_economy.Items.FindById(pair.Key) is FishDefinition)) return false;
+                if (pair.Value <= 0 || !Apply(next, pair.Key, -(long)pair.Value)) return false;
+            }
+
+            _items = next;
+            error = null;
+            return true;
         }
 
         /// <summary>所持品1個の消費と進行を一緒に保存する</summary>
@@ -329,15 +355,25 @@ namespace InventoryData
 
         /// <summary>所持品を仮反映して進行を保存し、失敗時は元に戻す</summary>
         /// <param name="next">保存する所持品</param><param name="commitProgress">進行保存</param>
+        /// <param name="money">釣果として仮反映する検証済みの貝の額</param>
         /// <returns>進行の保存結果</returns>
         /// <example>釣果や消耗品と進行を同時に保存するときに呼ぶ</example>
-        private bool CommitWithProgress(Dictionary<int, int> next, Func<bool> commitProgress)
+        private bool CommitWithProgress(Dictionary<int, int> next, Func<bool> commitProgress, int money = 0)
         {
             var previous = _items;
+            int previousBalance = Balance;
             _items = next;
+            Balance += money;
             bool committed = false;
             try { return committed = commitProgress(); }
-            finally { if (!committed) _items = previous; }
+            finally
+            {
+                if (!committed)
+                {
+                    _items = previous;
+                    Balance = previousBalance;
+                }
+            }
         }
 
         /// <summary>所持品を減らして保存する</summary>
@@ -385,7 +421,9 @@ namespace InventoryData
         /// <param name="levels">確定予定の強化段階</param><param name="error">失敗理由</param>
         /// <returns>保存できた場合true</returns><example>購入と調合の共通確定処理に使う</example>
         /// <param name="nets">変更後の網、未指定なら現在の状態を保持する</param>
-        private bool TryCommit(Dictionary<int, int> next, long balance, Dictionary<int, int> levels, out string error, AutoNetState nets = null)
+        /// <param name="weeklyRules">獲得した魚と同時に保存する掟の進行</param>
+        private bool TryCommit(Dictionary<int, int> next, long balance, Dictionary<int, int> levels, out string error,
+            AutoNetState nets = null, WeeklyRuleSaveData weeklyRules = null)
         {
             error = "保存データを読み込めない";
             if (_loadFailed) return false;
@@ -406,7 +444,10 @@ namespace InventoryData
                 data.upgradeLevels = new List<UpgradeLevelData>();
                 foreach (var pair in levels) data.upgradeLevels.Add(new UpgradeLevelData { upgradeId = pair.Key, level = pair.Value });
                 if (data.hasGameplay && data.gameplay != null)
+                {
                     data.gameplay.economy = CaptureEconomy(next, levels, (int)balance, data.autoNets);
+                    if (weeklyRules != null) data.gameplay.weeklyRules = weeklyRules;
+                }
                 if (!_save.WriteSaveData(data)) { error = "保存に失敗したため取引を中止した"; return false; }
             }
             Nets = nets ?? Nets;

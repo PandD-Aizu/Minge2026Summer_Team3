@@ -16,5 +16,6 @@ namespace _Project.Scripts.Data.Item
         public string Description => description;
         public abstract ItemType ItemType { get; }
         public abstract Sprite ItemImage { get; }
+        public virtual Color IconTint => Color.white;
     }
 }

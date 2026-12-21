@@ -11,6 +11,42 @@ using UnityEngine;
 /// <summary>抽選、入力境界、魚の動きとゲージを描画なしで再現検証する</summary>
 public static class FishingMiniGameChecks
 {
+    /// <summary>実際のPrefabと設定からチームの原画が読み込めることを確認する</summary>
+    /// <param name="chart">矢印の盤面設定</param><param name="ripple">波紋の表示設定</param>
+    /// <example>ミニゲームの抽選検査と同時に実行する</example>
+    private static void VerifyArtwork(RouteMiniGameSettings chart, RippleMiniGameSettings ripple)
+    {
+        const string folder = "Assets/_Project/Prefab/Canvas/";
+        var rotation = AssetDatabase.LoadAssetAtPath<GameObject>(folder + "RotationMiniGameCanvas.prefab");
+        var gauge = AssetDatabase.LoadAssetAtPath<GameObject>(folder + "GaugeMiniGameCanvas.prefab");
+        var result = AssetDatabase.LoadAssetAtPath<GameObject>(folder + "MiniGameResultCanvas.prefab");
+        var sprites = rotation.GetComponentsInChildren<UnityEngine.UI.Image>(true)
+            .Concat(gauge.GetComponentsInChildren<UnityEngine.UI.Image>(true))
+            .Select(image => image.sprite).Where(sprite => sprite).ToArray();
+        foreach (string name in new[] { "mini_game_back", "mini_game_bar_001", "mini_game_bar_002", "yazirusi", "tile002", "waku" })
+            Check(sprites.Any(s => s.name == name && s.texture.filterMode == FilterMode.Point), "ドット絵の参照 " + name);
+        Check(chart.IsPlayable() && chart.Arrow.name == "yazirusi" && chart.Boot.name == "nagakutu"
+            && chart.Sun.name == "taiyou" && chart.Moon.name == "tuki" && chart.Focus.border.x > 0
+            && chart.MorningChart.name == "tile001" && chart.Chart.name == "tile002", "時間帯別の盤面と金枠");
+        Check(ripple.Water.name == "mini_game_back" && ripple.FishShadow.name == "sakana"
+            && ripple.BobberSprite == chart.Hook, "波紋の水面・魚影・ウキ");
+
+        // 連続した表示で背景が増えたり釣果画面に残ったりしないことを確認する
+        var instance = UnityEngine.Object.Instantiate(result);
+        try
+        {
+            var view = instance.GetComponent<_Project.Scripts.View.MiniGameResultView>();
+            view.GreatResult();
+            view.GoodResult();
+            view.MissResult();
+            var plate = instance.GetComponentsInChildren<UnityEngine.UI.Image>(true).Single(i => i.name == "ResultPlate");
+            Check(plate.sprite == chart.Chart && plate.gameObject.activeSelf, "成績背景の再利用");
+            view.HideResult();
+            Check(!plate.gameObject.activeSelf, "成績背景の非表示");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(instance); }
+    }
+
     /// <summary>固定乱数と時間刻みで釣りの主要な境界条件を検証する</summary>
     /// <returns>すべて成功した場合の検証結果</returns>
     /// <example>Tools/Fishing/Validate Mini Gamesから実行する</example>
@@ -159,6 +195,7 @@ public static class FishingMiniGameChecks
             }
             // 難易度は円の個数だけを変え、同じ道具なら帯の位置と通過時間は一致する
             var rippleBase = AssetDatabase.LoadAssetAtPath<RippleMiniGameSettings>("Assets/_Project/SO/MiniGame/SO_Ripple.asset");
+            VerifyArtwork(chart, rippleBase);
             foreach (_Project.Scripts.MiniGame.Difficulty rank in Enum.GetValues(typeof(_Project.Scripts.MiniGame.Difficulty)))
             foreach (float gear in new[] { 1f, 1.7f, 3f })
             {

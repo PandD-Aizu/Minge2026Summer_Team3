@@ -96,6 +96,8 @@ namespace _Project.Scripts.Fishing
         /// <example>通常はTickから表示付きで呼ぶ</example>
         private void Dispatch(bool showFlight)
         {
+            // 魚がいない時間帯は出発せず、次の出現まで待つ
+            if (_rules?.NoFish == true) return;
             int level = _upgrades.SeabirdLevel;
             // 魚影が消えている間もスポットの候補を使い、主人公の釣果を要求しない
             if (_targets == null)
@@ -118,7 +120,7 @@ namespace _Project.Scripts.Fishing
                 selected = spot;
             }
             var candidates = new List<FishDefinition>();
-            bool night = _progress.CurrentTimeOfDay == TimeOfDay.Night;
+            bool night = _rules?.NightFish ?? _progress.CurrentTimeOfDay == TimeOfDay.Night;
             int? excluded = _rules?.ActiveItem(WeeklyRuleEffect.ExcludeFish);
             var forced = _rules?.ForcedFish;
             if (forced != null)
@@ -128,12 +130,15 @@ namespace _Project.Scripts.Fishing
             else
             {
                 foreach (var fish in selected.FishCandidates)
-                    if (fish != null && fish.ItemId != excluded && (night || !fish.IsAbnormal)) candidates.Add(fish);
+                    if (fish != null && fish.ItemId != excluded && fish.ItemId != WeeklyRuleService.RedFishId
+                        && (night || !fish.IsAbnormal)) candidates.Add(fish);
             }
 
             var items = new Dictionary<int, int>();
             var fishIds = new List<int>();
             int birds = Birds(level);
+            int fishAmount = _rules != null && (_rules.Is(RuleType.NoRod) || _rules.IsBloodMoon) ? _rules.PassiveMultiplier : 1;
+            float rarity = _rules?.RarityMultiplier ?? 1f;
             var cargo = new int[birds];
             int cans = 0, wood = 0, stone = 0;
             for (int i = 0; i < birds; i++)
@@ -145,15 +150,15 @@ namespace _Project.Scripts.Fishing
                 int id;
                 if (roll < 4)
                 {
-                    id = candidates[FishSpawnLottery.DrawIndex(candidates)].ItemId;
-                    fishIds.Add(id);
+                    id = candidates[FishSpawnLottery.DrawIndex(candidates, rarity)].ItemId;
+                    for (int j = 0; j < fishAmount; j++) fishIds.Add(id);
                 }
                 else if (roll < 6) { id = EmptyCanId; cans++; }
                 else if (roll == 6) { id = AutoNetSettings.WoodId; wood++; }
                 else { id = AutoNetSettings.StoneId; stone++; }
                 cargo[i] = id;
                 items.TryGetValue(id, out int count);
-                items[id] = count + 1;
+                items[id] = count + (roll < 4 ? fishAmount : 1);
             }
 
             // 運搬物と次の出発までの時間を同じ保存に含める
