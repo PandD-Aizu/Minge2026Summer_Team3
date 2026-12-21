@@ -188,7 +188,7 @@ public static class FishingContentChecks
         int id = rule.targetFish.ItemId;
         Check(FishingCatchQuantity.TryAward(inventory, progress, id, 2, out _), "最初の2匹");
         Check(FishingCatchQuantity.TryAward(inventory, progress, id, 2, out _), "次の2匹");
-        Check(inventory.GetCount(id) == 4 && quota.Progress == 4 && rules.Capture().violated, "数量と掟の境界");
+        Check(inventory.GetCount(id) == 4 && quota.Progress == 4 && rules.Capture().day.exactFishCount == 4, "数量と掟の境界");
 
         // 上限を超える保存失敗では通知も所持数の変更も起こさない
         var full = new Inventory();

@@ -10,6 +10,7 @@ public sealed class RuleDay
 {
     public int morning;
     public int fishCount;
+    public int exactFishCount;
     public bool castAtNight;
     public bool detected;
     public bool usedBait;
@@ -30,7 +31,7 @@ public sealed class RuleDay
     public bool IsValid(int firstMorning)
     {
         if (firstMorning < -1 || morning < firstMorning || morning > firstMorning + 7L
-            || fishCount < 0 || risk < 0 || risk > 100 || marketPercent < 50 || marketPercent > 150
+            || fishCount < 0 || exactFishCount < 0 || risk < 0 || risk > 100 || marketPercent < 50 || marketPercent > 150
             || !(activeSeconds >= 0 && activeSeconds <= 32400)
             || !float.IsFinite(speedUntil) || !float.IsFinite(easyUntil)) return false;
 
@@ -47,7 +48,6 @@ public sealed partial class WeeklyRuleService
     private RuleDay Day => _state.day;
     private float Seconds => _progress.GameSeconds.CurrentValue;
     private bool AtNight => _progress.CurrentTimeOfDay == TimeOfDay.Night;
-    private bool IsDaily => Selected != null && Selected.ruleType >= RuleType.NightDuty;
     private int GameCount
     {
         get
@@ -61,7 +61,7 @@ public sealed partial class WeeklyRuleService
     /// <summary>選択中の掟を照合する</summary>
     /// <param name="type">判定する種類</param><returns>選択が一致するときtrue</returns>
     /// <example>Is(RuleType.RedBait)</example>
-    public bool Is(RuleType type) => Selected != null && Selected.ruleType == type;
+    public bool Is(RuleType type) => GetActiveRule(type) != null;
 
     /// <summary>新しい日の進捗を用意し、相場は日替わり時に一度だけ決める</summary>
     /// <param name="morning">朝7時を境にした通算日</param>
@@ -69,21 +69,31 @@ public sealed partial class WeeklyRuleService
     private void StartDay(int morning)
     {
         _state.day = new RuleDay { morning = morning };
-        if (Is(RuleType.Market)) Day.marketPercent = UnityEngine.Random.Range(50, 151);
+        if (Is(RuleType.Market)) RollMarket();
     }
 
-    /// <summary>睡眠で日をまたいだ場合も経過した日の条件を一度ずつ精算する</summary>
+    /// <summary>その日の取引で使う相場を一度抽選する</summary>
+    /// <example>朝の更新時と相場の掟を追加したときに呼ぶ</example>
+    private void RollMarket() => Day.marketPercent = UnityEngine.Random.Range(50, 151);
+
+    /// <summary>朝7時に前日の掟を精算し、週内なら朝の候補を更新する</summary>
     /// <example>共有時計の時刻通知から呼ぶ</example>
     private void OnClockChanged()
     {
-        // 週の期限を越えた時刻でも、次週の選択までは前週の7日分だけを処理する
-        if (IsDaily && Day.risk < 100)
+        // 週の期限を越えても、次週までは前週の7日分だけを精算する
+        if (_state.week > 0 && !Transformed)
         {
-            int today = Math.Min(MorningId, _state.firstMorning + 7);
-            while (Day.morning < today)
+            int today = (int)Math.Min(MorningId, (long)_state.firstMorning + 7);
+            if (Day.morning < today)
             {
-                SettleDay();
-                StartDay(Day.morning + 1);
+                while (Day.morning < today)
+                {
+                    SettleDay();
+                    StartDay(Day.morning + 1);
+                }
+                _state.selectedId = "";
+                if ((long)today < (long)_state.firstMorning + 7) DrawCandidates();
+                else _state.candidates.Clear();
                 _dirty = true;
             }
         }
@@ -99,22 +109,36 @@ public sealed partial class WeeklyRuleService
         bool skipped = ActiveItemAt(WeeklyRuleEffect.SkipNight, morning).HasValue;
         // 前週の違反で竿を使えない日は、投竿を条件とする掟を免除する
         bool canCast = !skipped && !ActiveItemAt(WeeklyRuleEffect.RodBan, morning).HasValue;
-        var rule = Selected;
-        WeeklyRuleEffect? effect = rule.ruleType switch
+        // それぞれの掟を精算し、同じ日に発生した効果をすべて予約する
+        foreach (var rule in _activeRules)
         {
-            RuleType.NightDuty when canCast && !Day.castAtNight => WeeklyRuleEffect.NightEmbargo,
-            RuleType.NightBan when Day.castAtNight => WeeklyRuleEffect.CheapDayFish,
-            RuleType.CatchLimit when Day.fishCount > rule.requireCount => WeeklyRuleEffect.HalfPrice,
-            RuleType.PurseLimit when _inventory?.Balance > rule.requireCount => WeeklyRuleEffect.ExpensiveUpgrades,
-            RuleType.RedBait when !skipped && !Day.usedBait => WeeklyRuleEffect.EmptyDay,
-            RuleType.NoRod when Day.usedRod => WeeklyRuleEffect.RodBan,
-            RuleType.NightVariety when canCast => GameCount >= rule.requireCount
-                ? WeeklyRuleEffect.EasyFishing : WeeklyRuleEffect.HardFishing,
-            RuleType.HalfNight when !skipped => Day.activeSeconds <= rule.requireCount
-                ? WeeklyRuleEffect.LongNight : WeeklyRuleEffect.SkipNight,
-            RuleType.NoHelpers when Day.usedHelpers && rule.chance > 0 => WeeklyRuleEffect.HelperLoss,
-            _ => null
-        };
+            WeeklyRuleEffect? effect = rule.ruleType switch
+            {
+                RuleType.CatchExactCount when rule.targetFish != null && Day.exactFishCount != rule.requireCount
+                    => WeeklyRuleEffect.HalfPriceFish,
+                RuleType.NightDuty when canCast && !Day.castAtNight => WeeklyRuleEffect.NightEmbargo,
+                RuleType.NightBan when Day.castAtNight => WeeklyRuleEffect.CheapDayFish,
+                RuleType.CatchLimit when Day.fishCount > rule.requireCount => WeeklyRuleEffect.HalfPrice,
+                RuleType.PurseLimit when _inventory?.Balance > rule.requireCount => WeeklyRuleEffect.ExpensiveUpgrades,
+                RuleType.RedBait when !skipped && !Day.usedBait => WeeklyRuleEffect.EmptyDay,
+                RuleType.NoRod when Day.usedRod => WeeklyRuleEffect.RodBan,
+                RuleType.NightVariety when canCast => GameCount >= rule.requireCount
+                    ? WeeklyRuleEffect.EasyFishing : WeeklyRuleEffect.HardFishing,
+                RuleType.HalfNight when !skipped => Day.activeSeconds <= rule.requireCount
+                    ? WeeklyRuleEffect.LongNight : WeeklyRuleEffect.SkipNight,
+                RuleType.NoHelpers when Day.usedHelpers && rule.chance > 0 => WeeklyRuleEffect.HelperLoss,
+                _ => null
+            };
+            if (!effect.HasValue) continue;
+
+            int itemId = effect.Value switch
+            {
+                WeeklyRuleEffect.HalfPriceFish => rule.targetFish.ItemId,
+                WeeklyRuleEffect.HelperLoss => Mathf.Max(1, Mathf.RoundToInt(rule.chance * 100)),
+                _ => 1
+            };
+            ScheduleEffect(effect.Value, itemId, next);
+        }
 
         // 夜がない日は発見義務を免除し、前日以前の在庫は没収しない
         if (Is(RuleType.SeekEnemy) && !skipped && !Day.detected && Day.held.Count > 0 && _inventory != null)
@@ -129,12 +153,6 @@ public sealed partial class WeeklyRuleService
                 Debug.LogError($"掟の釣果没収に失敗　{error}");
         }
 
-        if (!effect.HasValue) return;
-        _state.effects.Add(new WeeklyRuleEffectData
-        {
-            kind = effect.Value, startMorning = next, endMorning = next + 1,
-            itemId = effect == WeeklyRuleEffect.HelperLoss ? Mathf.Max(1, Mathf.RoundToInt(rule.chance * 100)) : 1
-        });
     }
 
     /// <summary>確定した獲得分だけを当日の匹数または未発見の保留分に加える</summary>
@@ -143,14 +161,19 @@ public sealed partial class WeeklyRuleService
     public void RecordCatch(int fishId, int count)
     {
         if (count <= 0 || fishId <= 0) return;
-        if (Is(RuleType.CatchLimit)) Day.fishCount += count;
-        else if (Is(RuleType.SeekEnemy) && !Day.detected && !NightSkipped)
+        // 同じ釣果を、対象魚の条件と総数の条件の両方へ反映する
+        bool countExact = GetActiveRule(RuleType.CatchExactCount)?.targetFish?.ItemId == fishId;
+        bool countTotal = Is(RuleType.CatchLimit);
+        bool holdCatch = Is(RuleType.SeekEnemy) && !Day.detected && !NightSkipped;
+        if (!countExact && !countTotal && !holdCatch) return;
+        if (countExact) Day.exactFishCount += count;
+        if (countTotal) Day.fishCount += count;
+        if (holdCatch)
         {
             var entry = Day.held.Find(x => x.itemId == fishId);
             if (entry == null) Day.held.Add(new SaveSettings.OwnedItemData { itemId = fishId, count = count });
             else entry.count += count;
         }
-        else return;
         _dirty = true;
     }
 

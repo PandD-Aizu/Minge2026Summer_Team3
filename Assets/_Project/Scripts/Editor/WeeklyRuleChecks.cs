@@ -38,7 +38,8 @@ public static class WeeklyRuleChecks
             {
                 case RuleType.CatchExactCount:
                     for (int i = 0; i <= rule.requireCount; i++) progress.RecordFishCaught(rule.targetFish.ItemId);
-                    expected = WeeklyRuleEffect.ExcludeFish;
+                    Check(service.Capture().day.exactFishCount == 4, "当日のアジを全数集計する");
+                    expected = WeeklyRuleEffect.HalfPriceFish;
                     break;
                 case RuleType.DontSellFish:
                     service.RecordFishSold(rule.targetFish.ItemId);
@@ -56,26 +57,32 @@ public static class WeeklyRuleChecks
             }
 
             var saved = service.Capture();
-            Check(saved.violated && saved.effects.Count == 1, "違反効果が一度だけ記録されない");
+            int queued = rule.ruleType == RuleType.CatchExactCount ? 0 : 1;
+            Check(saved.effects.Count == queued, "朝の精算前に予約された効果の数");
             Check(service.ActiveItem(expected) == null, "翌日より前に効果が出た");
             Check(service.Restore(saved) && service.Capture().selectedId == rule.RuleId, "選択状態を復元できない");
             var removed = service.Capture();
             int index = removed.candidates.IndexOf(removed.selectedId);
             removed.candidates[index] = "removed-rule";
             removed.selectedId = "removed-rule";
+            removed.activeIds[0] = removed.selectedId;
             Check(service.Restore(removed) && service.NeedsSelection
-                && service.Capture().effects.Count == 1, "削除された掟から安全に復元できない");
+                && service.Capture().effects.Count == queued, "削除された掟から安全に復元できない");
             Check(service.Restore(saved), "元の保存へ戻せない");
             progress.AdvanceGameTimeSeconds(86400);
             Check(service.ActiveItem(expected) != null, "翌日の効果がない");
             progress.AdvanceGameTimeSeconds(86400);
-            Check(service.ActiveItem(expected) == null, "翌々朝に効果が残る");
+            if (rule.ruleType == RuleType.CatchExactCount)
+                service.RecordCatch(rule.targetFish.ItemId, 3);
+            progress.AdvanceGameTimeSeconds(rule.ruleType == RuleType.CatchExactCount ? 86400 : 0);
+            Check(service.ActiveItem(expected) == null, "違反がなかった翌朝に効果が残る");
             service.BeginWeek(2);
             Check(service.NeedsSelection && service.Capture().fishCount == 0, "次週へ進めない");
             service.Reset();
             Check(!service.NeedsSelection && service.Capture().effects.Count == 0, "新規開始に効果が残る");
         }
         CheckNewRules();
+        CheckStackedRules();
         Debug.Log("WeeklyRuleChecks PASS");
     }
 
@@ -243,6 +250,74 @@ public static class WeeklyRuleChecks
             }
             Check(service.Restore(start) && service.Is(type) && !service.Transformed, $"週初めへ復元 {type}");
         }
+    }
+
+    /// <summary>日替わりの追加、矛盾の除外、保存復元、アジの精算を確認する</summary>
+    /// <example>週の掟のEditor検査から呼ぶ</example>
+    private static void CheckStackedRules()
+    {
+        var duty = Load("Rule_NightDuty");
+        var ban = Load("Rule_NightBan");
+        var exact = Load("Rule_CatchExactCount");
+        var limit = Load("Rule_CatchLimit");
+        var nets = Load("Rule_NetsOnly");
+        var shortSight = Load("Rule_ShortSight");
+
+        using var progress = new GameProgress();
+        using var menus = new MenuInputService();
+        var clock = new ClockController();
+        var assets = EconomyChecks.Assets;
+        using var rules = new WeeklyRuleService(new[] { duty, ban, exact, limit, nets, shortSight },
+            progress, menus, clock, assets);
+
+        // 旧形式の途中セーブから有効な掟を引き継ぎ、次の朝は同じ掟と矛盾する掟を除外する
+        Check(rules.Restore(new WeeklyRuleSaveData
+        {
+            week = 1, candidates = new() { duty.RuleId }, selectedId = duty.RuleId
+        }), "旧形式の掟を引き継げない");
+        progress.StartNight();
+        Campfire.CampfirePresenter.RestUntil(progress, 19);
+        Check(progress.GameSeconds.CurrentValue == 86400 + 25200 && rules.NeedsSelection, "焚火が朝の選択を飛ばした");
+        var candidates = rules.Candidates.ToArray();
+        Check(candidates.Length == 3 && candidates.All(id => id != duty.RuleId && id != ban.RuleId && id != nets.RuleId),
+            "同じ掟か矛盾する掟が候補に含まれる");
+        Check(rules.Restore(rules.Capture()) && rules.Candidates.SequenceEqual(candidates), "朝の候補を再抽選した");
+
+        var ticker = new GameClock(progress, clock);
+        ticker.AdvanceFrame(1);
+        Check(progress.GameSeconds.CurrentValue == 86400 + 25200, "選択待ちに時計が進む");
+        Check(!rules.Select(ban.RuleId) && rules.Select(exact.RuleId) && rules.Is(RuleType.NightDuty)
+            && !rules.Select(limit.RuleId), "重ねがけまたは当日の二重選択");
+
+        var aji = (FishDefinition)exact.targetFish;
+        var otherFish = (FishDefinition)Load("Rule_MustCatchFish").targetFish;
+        progress.RecordFishCaught(aji.ItemId);
+        Check(rules.Restore(rules.Capture()) && rules.Capture().day.exactFishCount == 1, "アジの当日進捗の復元");
+        Check(rules.SalePrice(aji) == aji.SellPrice, "精算より前にアジが半額になった");
+
+        progress.AdvanceGameTimeSeconds(86400);
+        Check(rules.Capture().day.exactFishCount == 0 && rules.SalePrice(aji) == Mathf.RoundToInt(aji.SellPrice * 0.5f)
+            && rules.SalePrice(otherFish) == otherFish.SellPrice, "不足した翌日のアジだけを半額にする");
+        Check(rules.Select(limit.RuleId) && rules.ActiveRules.Count == 3, "3日目の掟を追加できない");
+        rules.RecordCatch(aji.ItemId, 3);
+        Check(rules.Capture().day.exactFishCount == 3 && rules.Capture().day.fishCount == 3,
+            "同じ釣果を日次の掟それぞれに加算する");
+
+        progress.AdvanceGameTimeSeconds(86400);
+        Check(rules.ActiveItem(WeeklyRuleEffect.HalfPriceFish) == null, "ちょうど3匹の翌日も半額になる");
+        rules.RecordCatch(aji.ItemId, 4);
+        progress.AdvanceGameTimeSeconds(86400);
+        Check(rules.ActiveItem(WeeklyRuleEffect.HalfPriceFish) == aji.ItemId, "取りすぎの翌日が半額にならない");
+        rules.RecordCatch(aji.ItemId, 3);
+        progress.AdvanceGameTimeSeconds(86400);
+        rules.RecordCatch(aji.ItemId, 3);
+        progress.AdvanceGameTimeSeconds(86400);
+        progress.AdvanceGameTimeSeconds(86400);
+        Check(!rules.NeedsSelection && rules.ActiveItem(WeeklyRuleEffect.HalfPriceFish) == aji.ItemId,
+            "週末に余分な選択を出すか最終日のアジを精算していない");
+        rules.BeginWeek(2);
+        Check(rules.NeedsSelection && rules.ActiveRules.Count == 0 && rules.ActiveItem(WeeklyRuleEffect.HalfPriceFish) == aji.ItemId,
+            "新しい週に掟が残るか前週の効果が消えた");
     }
 
     /// <summary>指定名の掟を取得し、参照切れを検出する</summary>

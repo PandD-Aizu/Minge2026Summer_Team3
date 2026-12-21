@@ -293,7 +293,7 @@ namespace SaveSettings
             var quota = _quota.CurrentQuota;
             int quotaProgress = _quota.Progress;
             var rules = _rules?.Capture();
-            int reward = _rules?.RollMoney() == true ? Math.Min(int.MaxValue - _inventory.Balance, _rules.Selected.requireCount) : 0;
+            int reward = _rules?.RollMoney() == true ? Math.Min(int.MaxValue - _inventory.Balance, _rules.GetActiveRule(RuleType.Treasure).requireCount) : 0;
             bool saved = _inventory.TryAddCatch(items, () =>
             {
                 bool committed = false;

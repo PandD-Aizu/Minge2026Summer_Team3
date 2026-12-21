@@ -37,6 +37,8 @@ public class GameClock : ITickable
         var rules = _gameProgress.Rules;
         if (rules != null)
         {
+            if (rules.NeedsSelection) return;
+
             float current = _gameProgress.GameSeconds.CurrentValue;
             float local = current % 86400f;
             bool night = _gameProgress.CurrentTimeOfDay == TimeOfDay.Night;
@@ -56,6 +58,11 @@ public class GameClock : ITickable
                 float untilDawn = (local < 4 * 3600f ? 4 : 28) * 3600f - local;
                 elapsed = Mathf.Min(elapsed, untilDawn);
                 rules.RecordNightActivity((current + elapsed) - current);
+            }
+            else if (local < 7 * 3600f)
+            {
+                // 朝の精算と掟選びを7時ちょうどから始める
+                elapsed = Mathf.Min(elapsed, 7 * 3600f - local);
             }
             else if (local < 19 * 3600f && current + elapsed >= current - local + 19 * 3600f)
             {

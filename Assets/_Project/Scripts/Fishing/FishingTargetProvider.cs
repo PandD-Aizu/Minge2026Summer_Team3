@@ -167,7 +167,7 @@ namespace Fishing
             // 赤い夜魚は餌を撒いた夜だけ通常の抽選に先立って候補に入れる
             if (allowAbnormal && _rules?.RedBaitActive == true && _rules.RedFish != null
                 && excluded != WeeklyRuleService.RedFishId && _gameProgress?.LastCaughtFishId != WeeklyRuleService.RedFishId
-                && Random.value < _rules.Selected.chance)
+                && Random.value < _rules.GetActiveRule(RuleType.RedBait).chance)
             {
                 _fishDefinition = _rules.RedFish;
                 return;
