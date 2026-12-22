@@ -193,10 +193,13 @@ namespace _Project.Scripts.Fishing
                     return;
                 }
                 // ゲームのUIはPlayAsyncのfinallyで閉じられている Escだけは結果中も受け付ける
+                bool firstDayCatch = _tutorial.CurrentStep == TutorialStep.CatchDayFish;
+                // 初回成功の演出中に17時を越え、保存時と異なる日に進むことを防ぐ
+                using var firstCatchPause = firstDayCatch && result != MiniGameResult.Miss ? _clock.Pause() : null;
                 fishAdded = await _results.PlayResultAsync(result, fish, token,
                     (count, extras, retrieveToken) => _cast.PlayRetrieveAsync(result == MiniGameResult.Miss ? null : fish.ItemImage, retrieveToken, extras, count),
                     targets,
-                    _tutorial.CurrentStep == TutorialStep.CatchDayFish);
+                    firstDayCatch);
             }
             catch (OperationCanceledException) { }
             catch (Exception exception) { Debug.LogException(exception); }

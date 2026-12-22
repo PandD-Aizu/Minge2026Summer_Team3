@@ -160,6 +160,21 @@ namespace SaveSettings
             }
         }
 
+        /// <summary>既存の進行を保持したまま音量だけを更新する</summary>
+        /// <param name="settings">各音量の現在値</param>
+        /// <returns>既存データを読み込めない場合や保存失敗時はfalse</returns>
+        /// <example>設定画面とポーズ画面から音量変更時に呼ぶ</example>
+        public bool TrySaveAudioSettings(AudioSettingsData settings)
+        {
+            var data = LoadSaveData();
+            if (data == null && Exists) return false;
+
+            data ??= new GameData();
+            data.useDefaultAudioSettings = false;
+            data.audioSettings = settings;
+            return WriteSaveData(data);
+        }
+
         /// <summary>
         /// セーブデータを削除する
         /// </summary>

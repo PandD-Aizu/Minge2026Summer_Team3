@@ -402,7 +402,9 @@ namespace InventoryData
         /// <summary>複数の商品と売上を一度の保存で確定する</summary>
         /// <param name="itemCounts">商品IDと売却数</param><param name="revenue">受取額</param><param name="error">失敗理由</param>
         /// <returns>全件を保存できた場合true</returns><example>一括売却の確定時に呼ぶ</example>
-        internal bool TrySellBatch(IReadOnlyDictionary<int, int> itemCounts, long revenue, out string error)
+        /// <param name="saveProgress">売却後の残高と進行を保存する処理、経済単体では省略</param>
+        internal bool TrySellBatch(IReadOnlyDictionary<int, int> itemCounts, long revenue, out string error,
+            Func<bool> saveProgress = null)
         {
             error = "売却対象が不正";
             if (_loadFailed || itemCounts == null || itemCounts.Count == 0 || revenue <= 0
@@ -413,7 +415,11 @@ namespace InventoryData
             foreach (var pair in itemCounts)
                 if (pair.Value <= 0 || !Apply(next, pair.Key, -(long)pair.Value)) return false;
 
-            return TryCommit(next, Balance + revenue, _upgradeLevels, out error);
+            if (saveProgress == null) return TryCommit(next, Balance + revenue, _upgradeLevels, out error);
+
+            bool saved = CommitWithProgress(next, saveProgress, (int)revenue);
+            error = saved ? null : "保存に失敗したため売却を中止した";
+            return saved;
         }
 
         /// <summary>所持品・残高・強化段階を保存し、成功後にだけ公開する</summary>

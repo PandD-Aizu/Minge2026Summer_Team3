@@ -80,7 +80,7 @@ namespace Quota
         private bool _isJudged;
         private bool _fishingInProgress;
         private bool _deadlinePending;
-        public bool CanStartFishing => !_deadlinePending && !_isJudged;
+        public bool CanStartFishing => !_deadlinePending && !_isJudged && _rules?.NeedsSelection != true;
 
         /// <summary>開始した釣りを期限判定の待機対象にする</summary>
         /// <returns>開始できた場合はtrue</returns>
@@ -88,6 +88,7 @@ namespace Quota
         {
             if (!CanStartFishing || _fishingInProgress) return false;
             _fishingInProgress = true;
+            if (_rules != null) _rules.FishingInProgress = true;
             return true;
         }
 
@@ -95,6 +96,7 @@ namespace Quota
         public void EndFishing()
         {
             _fishingInProgress = false;
+            if (_rules != null) _rules.FishingInProgress = false;
             if (!_deadlinePending) return;
             _deadlinePending = false;
             CheckMorningDeadline(_gameProgress.GameSeconds.CurrentValue);
@@ -301,6 +303,8 @@ namespace Quota
         {
             // 夜に発行した練習ノルマの期限は、翌暦日の朝7時
             IssueQuota(0, 1, "明日の朝まで", !_gameProgress.IsRetryReturnPending);
+            if (_gameSave != null && !_gameSave.CaptureTutorialStart())
+                Debug.LogError("初回夜釣りの再挑戦地点を保存できない");
         }
 
 
@@ -391,7 +395,11 @@ namespace Quota
             _fishCaughtSubscription?.Dispose();
             _exchangePoint.MoneyEarned -= CheckQuotaMoneyEarned;
             if (_gameSave != null) _gameSave.SessionReset -= ResetForNewGame;
-            if (_rules != null) _rules.Transformation -= OnTransformation;
+            if (_rules != null)
+            {
+                _rules.FishingInProgress = false;
+                _rules.Transformation -= OnTransformation;
+            }
         }
 
     }

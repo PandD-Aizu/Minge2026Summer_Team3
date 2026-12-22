@@ -19,6 +19,7 @@ namespace Controller
         private readonly ConsumableEffects _effects;
         private readonly StagePlacements _placements;
         private readonly FishLampService _fishLamp;
+        private readonly SaveSettings.GameSaveCoordinator _save;
         private System.Collections.Generic.List<SaveSettings.FishLampSaveData> _fishLampSnapshot;
         private readonly Func<UniTask<bool>> _loadCamp;
         private IDisposable _subscription;
@@ -31,7 +32,7 @@ namespace Controller
         private bool _restoring;
         private bool _restarting;
         private bool _disposed;
-        public bool HasCheckpoint => _progressSnapshot != null;
+        public bool HasCheckpoint => _save?.HasTutorialCheckpoint ?? (_progressSnapshot != null);
         public string LastError { get; private set; }
 
         /// <summary>共有状態と実際のキャンプ読み込みを接続する</summary>
@@ -43,13 +44,15 @@ namespace Controller
         /// <param name="placements">シーン間で保持する設置物</param>
         /// <param name="sceneLoader">Addressablesのシーン読み込み</param>
         /// <param name="campScene">GUIDを使うキャンプのシーン参照</param>
+        /// <param name="fishLamp">集魚灯の設置状態</param>
+        /// <param name="save">初回夜の出発記録を管理する保存サービス</param>
         /// <example>RootのEntryPointとして一度だけ登録する</example>
         [Inject]
         public TutorialRetryController(GameProgress progress, TutorialController tutorial, DayStartController dayStart,
             Inventory inventory, ConsumableEffects effects, StagePlacements placements, SceneLoadService sceneLoader,
-            SceneReference campScene, FishLampService fishLamp)
+            SceneReference campScene, FishLampService fishLamp, SaveSettings.GameSaveCoordinator save = null)
             : this(progress, tutorial, dayStart, inventory, effects, placements,
-                () => sceneLoader.LoadSceneAsync(campScene), fishLamp) { }
+                () => sceneLoader.LoadSceneAsync(campScene), fishLamp, save) { }
 
         /// <summary>検証ではシーン読み込みだけを差し替え、実セーブを使わず復元を確認する</summary>
         /// <param name="progress">検証用の時計と進行</param>
@@ -59,10 +62,12 @@ namespace Controller
         /// <param name="effects">検証用の消耗品効果</param>
         /// <param name="placements">検証用の設置物</param>
         /// <param name="loadCamp">復元後の状態を参照して読み込み結果を返す処理</param>
+        /// <param name="fishLamp">集魚灯の設置状態</param>
+        /// <param name="save">進行の保存サービス、省略時はメモリの保存点を使う</param>
         /// <example>テストでは() => UniTask.FromResult(true)を渡す</example>
         public TutorialRetryController(GameProgress progress, TutorialController tutorial, DayStartController dayStart,
             Inventory inventory, ConsumableEffects effects, StagePlacements placements, Func<UniTask<bool>> loadCamp,
-            FishLampService fishLamp = null)
+            FishLampService fishLamp = null, SaveSettings.GameSaveCoordinator save = null)
         {
             _progress = progress;
             _tutorial = tutorial;
@@ -71,6 +76,7 @@ namespace Controller
             _effects = effects;
             _placements = placements;
             _fishLamp = fishLamp;
+            _save = save;
             _loadCamp = loadCamp;
         }
 
@@ -87,11 +93,24 @@ namespace Controller
         /// <example>再挑戦で同じ段階へ戻っても保存点を上書きしない</example>
         private void CaptureNightFishing(TutorialStep step)
         {
-            if (_disposed || _restoring || HasCheckpoint || step != TutorialStep.GoNightFishing) return;
+            if (_disposed || _restoring) return;
+            if (step == TutorialStep.TalkToRadioFirst)
+            {
+                // タイトルから新規開始したときに以前の出発記録を持ち越さない
+                _progressSnapshot = null;
+                _inventorySnapshot = null;
+                _placementsSnapshot = null;
+                _fishLampSnapshot = null;
+                return;
+            }
+            if (step != TutorialStep.GoNightFishing) return;
+
+            // シーン内の設置物だけはPrefab参照を含むため同一起動中のみ保持する
+            _placementsSnapshot ??= _placements.CreateSnapshot();
+            if (_save != null || HasCheckpoint) return;
             _progressSnapshot = _progress.CreateSnapshot();
             _inventorySnapshot = _inventory.CreateSnapshot();
             _effectsSnapshot = _effects.CreateSnapshot();
-            _placementsSnapshot = _placements.CreateSnapshot();
             _fishLampSnapshot = _fishLamp?.CaptureAll();
             _confirmedMorning = _dayStart.CaptureConfirmedMorning();
             _collectionAccessed = _tutorial.IsFirstCollectionAccessed;
@@ -109,6 +128,15 @@ namespace Controller
             try
             {
                 // 保存が失敗した場合は、時計や段階も変更しない
+                if (_save != null)
+                {
+                    if (!_save.TryRestoreTutorialStart(out error)) return false;
+                    _placements.RestoreSnapshot(_placementsSnapshot ?? new StagePlacements.Snapshot());
+                    _progress.MarkRetryReturn();
+                    _tutorial.RestoreNightFishing(_tutorial.IsFirstCollectionAccessed);
+                    return true;
+                }
+
                 if (!_inventory.TryRestoreSnapshot(_inventorySnapshot, out error)) return false;
                 _progress.RestoreSnapshot(_progressSnapshot);
                 _dayStart.RestoreConfirmedMorning(_confirmedMorning);

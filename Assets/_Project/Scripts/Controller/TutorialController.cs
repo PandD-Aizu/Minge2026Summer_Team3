@@ -249,6 +249,20 @@ namespace Controller
             TryAdvance(TutorialStep.RetreatFromFirstNightEncounter, TutorialStep.SeeUpperBeing);
         }
 
+        private const int FirstCatchReturnHour = 17;
+
+        /// <summary>初回昼の釣果と一緒に、結果演出後の帰還状態を保存用コピーに反映する</summary>
+        /// <param name="data">今回の釣果を含む進行のコピー</param>
+        /// <example>竿で獲得した魚の保存直前に呼ぶ</example>
+        internal void PrepareFirstCatchSave(GameplaySaveData data)
+        {
+            if (CurrentStep != TutorialStep.CatchDayFish) return;
+            data.tutorial.step = (int)TutorialStep.ReturnToCollectionAtNight;
+            data.progress.gameSeconds += _gameProgress.SecondsUntilHour(FirstCatchReturnHour);
+            if (!data.progress.storyFlags.Contains((int)StoryFlag.FirstFishingCompleted))
+                data.progress.storyFlags.Add((int)StoryFlag.FirstFishingCompleted);
+        }
+
         /// <summary>釣果を通知し、初回昼だけ一匹目で帰還案内へ進める</summary>
         /// <returns>チュートリアルが進んだ場合はtrue</returns>
         /// <example>ミニゲーム成功後に呼ぶ</example>
@@ -258,7 +272,7 @@ namespace Controller
             {
                 _gameProgress.SetStoryFlag(StoryFlag.FirstFishingCompleted);
                 // 帰還までを夕方とし、キャンプ到着時に夜へ進める
-                _gameProgress.AdvanceGameTimeHours(17);
+                _gameProgress.AdvanceGameTimeHours(FirstCatchReturnHour);
                 SetStep(TutorialStep.ReturnToCollectionAtNight);
                 return true;
             }

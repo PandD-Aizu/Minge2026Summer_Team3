@@ -23,11 +23,14 @@ namespace Presentation
         /// <param name="sceneLoader">Addressablesのシーン読み込みサービス</param>
         /// <param name="inputMode">設定中のゲーム操作を停止するサービス</param>
         /// <example>FMODSettingsLifetimeScopeのEntryPointとして生成する</example>
-        public OptionUIPresenter(FMODVCASettingsView view, SceneLoadService sceneLoader, InputModeService inputMode)
+        /// <param name="clock">設定シーンの間だけ停止するゲーム時計</param>
+        public OptionUIPresenter(FMODVCASettingsView view, SceneLoadService sceneLoader, InputModeService inputMode,
+            Controller.ClockController clock)
         {
             _view = view;
             _sceneLoader = sceneLoader;
             _inputMode = inputMode;
+            clock.Pause().AddTo(_subscriptions);
         }
 
         /// <summary>ゲーム操作を停止し、タイトルへ戻るボタンを購読する</summary>

@@ -14,6 +14,7 @@ namespace ExchangePoint
         private readonly Inventory _inventory;
         private readonly ItemCatalog _catalog;
         private readonly WeeklyRuleService _rules;
+        private readonly SaveSettings.GameSaveCoordinator _save;
         public AutoNets.AutoNetService Nets { get; }
         public bool GrassShopActive => _rules?.ActiveItem(WeeklyRuleEffect.GrassShop) != null;
         public Inventory Inventory => _inventory;
@@ -24,14 +25,17 @@ namespace ExchangePoint
         /// <param name="inventory">所持品</param><param name="catalog">商品定義</param>
         /// <param name="nets">自動網の設置先</param>
         /// <param name="rules">売買制限と魚の売却記録を管理する掟サービス</param>
+        /// <param name="save">本編で売上と進行を同時に保存するサービス</param>
         /// <example>Root Scopeから生成する</example>
         public ExchangePointService(Inventory inventory, ItemCatalog catalog,
-            AutoNets.AutoNetService nets = null, WeeklyRuleService rules = null)
+            AutoNets.AutoNetService nets = null, WeeklyRuleService rules = null,
+            SaveSettings.GameSaveCoordinator save = null)
         {
             _inventory = inventory;
             _catalog = catalog;
             Nets = nets;
             _rules = rules;
+            _save = save;
         }
 
         /// <summary>掟による売値の補正と売却禁止を一覧・個別・一括の取引に反映する</summary>
@@ -99,10 +103,34 @@ namespace ExchangePoint
             long count = 0;
             foreach (var pair in counts) count += pair.Value;
             if (count != expectedCount) return false;
-            if (!_inventory.TrySellBatch(counts, revenue, out error)) return false;
+            return TryCommitSale(counts, revenue, out error);
+        }
 
-            foreach (var pair in counts)
-                if (_catalog.FindById(pair.Key) is FishDefinition) _rules?.RecordFishSold(pair.Key);
+        /// <summary>単品と一括の売却を同じ保存手順で確定する</summary>
+        /// <param name="counts">売却するID別の数量</param><param name="revenue">売上合計</param>
+        /// <param name="error">失敗した理由</param>
+        /// <returns>保存が成功し売上を通知した場合true</returns>
+        /// <example>売却数と価格を確認した後に呼ぶ</example>
+        private bool TryCommitSale(Dictionary<int, int> counts, long revenue, out string error)
+        {
+            // 保存失敗時は所持品と一緒に売却違反も取り消す
+            var before = _rules?.Capture();
+            bool saved = false;
+            try
+            {
+                foreach (int id in counts.Keys)
+                    if (_catalog.FindById(id) is FishDefinition) _rules?.RecordFishSold(id);
+
+                saved = _inventory.TrySellBatch(counts, revenue, out error,
+                    _save == null ? null : () => _save.TrySaveSale((int)revenue));
+                if (!saved) return false;
+            }
+            finally
+            {
+                if (!saved && before != null) _rules.Restore(before);
+            }
+
+            // ノルマ表示の更新は保存成功後に一度だけ通知する
             MoneyEarned?.Invoke((int)revenue);
             return true;
         }
@@ -130,11 +158,7 @@ namespace ExchangePoint
 
             // 保存失敗・所持数不足・残高上限の場合には売上を通知しない
             long revenue = (long)price * quantity;
-            if (!_inventory.TryChange(fish.ItemId, -(long)quantity, 0, 0, revenue, out error)) return false;
-
-            MoneyEarned?.Invoke((int)revenue);
-            _rules?.RecordFishSold(fish.ItemId);
-            return true;
+            return TryCommitSale(new Dictionary<int, int> { [fish.ItemId] = quantity }, revenue, out error);
         }
 
         /// <summary>売却価格を持つ素材を集荷所で売る</summary>
@@ -148,9 +172,7 @@ namespace ExchangePoint
                 return false;
 
             long revenue = (long)item.SellPrice * quantity;
-            if (!_inventory.TryChange(item.ItemId, -(long)quantity, 0, 0, revenue, out error)) return false;
-            MoneyEarned?.Invoke((int)revenue);
-            return true;
+            return TryCommitSale(new Dictionary<int, int> { [item.ItemId] = quantity }, revenue, out error);
         }
 
         /// <summary>魚以外の商品を残高で購入する</summary>

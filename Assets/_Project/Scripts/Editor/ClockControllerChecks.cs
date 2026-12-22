@@ -30,6 +30,11 @@ public static class ClockControllerChecks
         float originalTimeScale = Time.timeScale;
         Check(!clock.IsPaused, "初期状態で時計が停止している");
 
+        // 設定画面の寿命だけ時計を止め、破棄時に解除する
+        using (new Presentation.OptionUIPresenter(null, null, null, clock))
+            Check(clock.IsPaused, "設定画面で時計が進む");
+        Check(!clock.IsPaused, "設定画面の終了後も時計が停止している");
+
         // 先に得た停止を複数回解除しても、後の停止は維持する
         using IDisposable first = clock.Pause();
         using IDisposable second = clock.Pause();

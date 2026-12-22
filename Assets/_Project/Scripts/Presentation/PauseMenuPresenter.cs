@@ -265,21 +265,14 @@ namespace Presentation
         /// </summary>
         private void SaveAudioSettings()
         {
-            var data =
-                _saveService.LoadSaveData() ?? new GameData();
-
-            data.useDefaultAudioSettings = false;
-
-            data.audioSettings = new AudioSettingsData
+            _saveService.TrySaveAudioSettings(new AudioSettingsData
             {
                 masterVolume = _vcaService.GetMasterVolume(),
                 bgmVolume = _vcaService.GetBgmVolume(),
                 seVolume = _vcaService.GetSeVolume(),
                 environmentVolume =
                     _vcaService.GetEnvironmentVolume()
-            };
-
-            _saveService.WriteSaveData(data);
+            });
         }
 
         /// <summary>
