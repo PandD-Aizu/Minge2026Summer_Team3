@@ -177,7 +177,7 @@ namespace _Project.Scripts.Inventory
             if (id != InventoryData.ConsumableEffects.TorchId && id != InventoryData.ConsumableEffects.PotionId) return;
             var player = GameObject.FindWithTag("Player");
             if (player != null && player.TryGetComponent<PlayerItemEffects>(out var view)
-                && view.Ready && _effects.TryUse(id)) Close();
+                && view.Ready && _save != null && _effects.TryUse(id, _save.SaveManual)) Close();
         }
 
         /// <summary>捕食の確認を解除し、選択中の掟に応じた操作方法を表示する</summary>

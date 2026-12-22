@@ -48,6 +48,8 @@ namespace MiniGame
             var result = await controller.PlayAsync(settings, fish, cancellation);
 
             // 中断と食いつき失敗を除き、専用釣りの連戦も一戦ずつ記録する
+            cancellation.ThrowIfCancellationRequested();
+            _rules?.RecordMiniGame(result == MiniGameResult.Miss);
             _rules?.RecordGameType(settings.GameType);
             return result;
         }

@@ -3338,6 +3338,82 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合 1 ファイル、SHA-256 `e031072f30da0cb582f363485a70ac9176b38efc2fcb35eb750eb2cbc46481b7`
 
+#### 9-2cm. 週末の結果待ちと再開
+
+【出所】#163 のレビューとユーザーの再開・再挑戦に関する報告
+
+【検証】Unity 6000.6.0f1 のバッチモードで GameSaveCycleChecks.Run が正常終了　両方の掟で期限の1秒前から2秒進め、次のTickでの通知、手動保存の拒否、同じ一時ファイルからの再開、再判定後の週初め復帰を確認　Windows製品版での自然進行とプロセス再起動は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | `80bbfbc04f9138930d0b88a0fa10d800ac13c0c691fb7322b56b08a5f5e218c0` | 2026-12-22 15:16 JST | 指定魚・指定匹数の未達時に結果を閉じずに再開し、週初めへ戻す | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `f113913d0714ed006f16dbf04599b227c33bffbf83c78402d3db3f0308dba225` | 2026-12-22 15:16 JST | 掟・朝夜・手動保存で期限到達後の上書きを防ぐ | 改修済 |
+
+対象集合 2 ファイル、SHA-256 `aa406cc3f1824b52219682fd13ddc1684221127bea80d24293ff322fabcd9840`
+
+#### 9-2cn. 売却・消耗品使用直後の再開と設定中の時計停止
+
+【出所】プロジェクト調査で見つかった不具合の修正依頼
+
+【検証】Unity 6000.6.0f1 で修正前に売却直後のノルマ不一致を再現　修正後は GameSaveCycleChecks.RunBatch が合格　独立した一時セーブで単品売却直後の復元、一括売却失敗後の再試行、薬と松明の復元、同じ夜の再挑戦、破損データ保護を確認　Play Mode で一時的な検査を追加し Option と Title の時計停止要求の切替、キャンプと釣り場の往復を確認後に検査用変更を除去　Windows配布ビルドでの再起動は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Editor/ClockControllerChecks.cs` | `43c12157d6eba8104aaebd8741a40acaf0b527338754d27830859f46400a8796` | 2026-12-22 15:31 JST | 設定中と破棄後の停止状態 | 改修済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | `29a586ff450734cf12fe91461f7f2983cbb3929db6c297de5514e01a1f52690c` | 2026-12-22 15:31 JST | 売却直後・書込失敗・薬と松明・再挑戦の回帰検査 | 改修済 |
+| `Assets/_Project/Scripts/Editor/SaveServiceChecks.cs` | `1f3a7d8c9ddffd8e6c92f8fd32bf46f91a08f9380464139d9834c2bc4c82daf5` | 2026-12-22 15:31 JST | 破損時の音量変更を拒否 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/ExchangePointService.cs` | `844dc6cb42e68316e655eeefe684d22060083094955cb9d29cb820aade6c8e97` | 2026-12-22 15:31 JST | 単品と一括の売上確定を統一 | 改修済 |
+| `Assets/_Project/Scripts/FMODSettings/FMODSettingsPresenter.cs` | `edd81d7f2855e6c2801d48cb026fc07f0b794bc121b9af19cd30ee9b8cb1380f` | 2026-12-22 15:31 JST | 音量変更で既存進行を保護 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/ConsumableEffects.cs` | `e13d79a41372112887abd9591eb89bad35967f9e31f50ff98ac5a8d41944ecbb` | 2026-12-22 15:31 JST | 消費と効果の保存と失敗時復元 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | `795c0ae68c295164189a8958c3229dbda91e064af1e6cba1fca897ea542fa26b` | 2026-12-22 15:31 JST | 売上と所持品の仮反映 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/InventoryPresenter.cs` | `21ecbf12fa710269e1e7b6d67e92ac430cea7bd6fb13e34c0efe2a2a59eacb00` | 2026-12-22 15:31 JST | 松明と薬の進行保存を指定 | 改修済 |
+| `Assets/_Project/Scripts/Presentation/OptionUIPresenter.cs` | `121fcd0b14c55fb0efb152a0825e0322379037e6c2c13384a9bc0174bc8afed4` | 2026-12-22 15:31 JST | 設定中の時計停止と破棄時の解除 | 改修済 |
+| `Assets/_Project/Scripts/Presentation/PauseMenuPresenter.cs` | `5c88c55f8616f832b6ae3ac6f7846d8d9f01c9e601a52285d9327c205fd88fb3` | 2026-12-22 15:31 JST | 音量変更で既存進行を保護 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `e76209c60a5e59f1bca4c41cb12a35554c62f7822d80943bb638b49f1b42013d` | 2026-12-22 15:31 JST | 売上を含めて保存し復元と新規開始で夜の保存記録を初期化 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/SaveService.cs` | `54cf63bd820f03df78e28d2af26ff8c60d900c87e790f6a8e10cab003bc5f005` | 2026-12-22 15:31 JST | 読込失敗時に音量だけで上書きしない | 改修済 |
+
+対象集合 12 ファイル、SHA-256 `76bbd7e737671895534e254568dd3c9c18d50e30e78f64dede1de9c3f15482f6`
+
+#### 9-2co. 初回夜と週初めの再挑戦、集魚灯の期限境界
+
+【出所】再挑戦と集魚灯の追加調査で再現した4件の修正依頼
+
+【判断】初回夜は既存のweekStart欄に練習の0週目として出発時点を記録する　旧形式で練習の出発記録がない場合は、保存時の所持品を保持して期限の12時間前と進捗0へ戻す　前週の保存点が混入した旧形式の本編では現在の保存状態を代用する　期限超過済みのデータは同じ週・期限の有効な保存点があれば読み込み時にそこへ戻し、読み込みだけではファイルを更新しない
+
+【検証】Unity 6000.6.0f1 の一時セーブで修正前の4件を再現　修正後の GameSaveCycleChecks.RunBatch は合格　Play Mode で一時的な検査を用いてRootの実サービスによる初回夜復元と新規開始後の所持金を確認し、検査用変更を除去　期限超過済みデータの救済はその後のバッチ検査で確認　Windows配布ビルドでの再起動と4週間の通し操作は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialRetryController.cs` | `c122c1cac8bf4a5d9fc015d7d71879b4ed405e197c48c2f0239ddb73c421666a` | 2026-12-22 15:42 JST | 保存済み出発点から復元し新規開始で作業中の記録を破棄 | 改修済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | `4f41550af0793604600739932526d6077aee8c012f2c590881952b6f98170890` | 2026-12-22 15:42 JST | 初回夜の新旧形式、再挑戦、週切替のロック、集魚灯の期限境界と旧データの検査 | 改修済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `1c232a2c4ab8c2570f6aed480011a59ed9d53cdc127fcb6c67db55f70ad63487` | 2026-12-22 15:42 JST | 練習ノルマ発行時に初回の出発状態を記録 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `f7e71da5d49da949b0423fb6d6bc47a3bea0ebde8efff26dcb5e09bde5cfe620` | 2026-12-22 15:42 JST | 練習と本編の復元を区別し期限後の集魚灯保存と前週への復帰を防止 | 改修済 |
+
+対象集合 4 ファイル、SHA-256 `64f67e82b55632460316e7469bcf0627b91cc05c4200c71bc47fa99053ca33fa`
+
+#### 9-2cp. 釣り中の掟選択と初回昼の保存、失敗判定
+
+【出所】朝をまたぐ釣り、初回釣果の再開、食いつき失敗の追加調査で確認した3件の修正依頼
+
+【判断】朝の精算は維持し、竿の操作終了まで掟の表示と決定を保留する　初回昼は帰還案内を演出後に保ち、保存用コピーへ夕方・物語フラグ・帰還段階を先に記録する　食いつき失敗時も結果を表示し、掟の失敗数には完了したミニゲームのMissだけを加算する
+
+【検証】Unity 6000.6.0f1 の GameSaveCycleChecks.RunBatch と WeeklyRuleChecks.RunIntegration が合格　Play Mode の FishingStage で一時セーブ、接近判定の代用、時計の明示的更新を使い、食いつき失敗2回で失敗数0、釣り終了後の掟表示を確認　初回昼は釣果保存と完了通知を直接呼び、保存と実行中の時刻がともに17時で帰還段階になることを確認　臨時の検査コードは撤去　Windows配布ビルドでの通し操作は未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | `f94a8d647fdc45877da7a6fe89fa2d16b3d105b5da475de2994245219609f825` | 2026-12-22 15:58 JST | 初回昼の帰還段階と夕方を保存用コピーに反映 | 改修済 |
+| `Assets/_Project/Scripts/Core/GameProgress.cs` | `9d8ae97438d248b9c5d203f9671ed524a475bc5da2bee31c7e19536b4c24f3e9` | 2026-12-22 15:58 JST | 指定時刻までの経過秒を保存と実進行で共用 | 改修済 |
+| `Assets/_Project/Scripts/Editor/FishingMiniGameChecks.cs` | `2b4e8f23294674afe41b731a1b82d19bb5ecf52ab07d8e7e23b8352897163737` | 2026-12-22 15:58 JST | 中断と成功の除外、3回目の失敗時の違反予約 | 改修済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | `36bca4dc0c9185b182818160645a4e098c53c5e883b73bd0c63429dbc3a466b1` | 2026-12-22 15:58 JST | 初回昼の書込拒否と再開、朝をまたぐ釣りと掟の決定 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `84f7ed41daab75976731d226ba856abc2f9747edec927b42fa41f1375a133d35` | 2026-12-22 15:58 JST | 初回成功の演出中は自然進行を停止 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/MiniGameFlowPresenter.cs` | `978a0c5fc435059471984933013cc9dd98a8f8c8b0128d3a17bd65109a318850` | 2026-12-22 15:58 JST | 完了したミニゲームの成績を一戦ごとに記録 | 改修済 |
+| `Assets/_Project/Scripts/MiniGame/MiniGameResultPresenter.cs` | `17dc37890a0084febee67c81ce0db72ad519e661c2be7f30fc2a12a4744120d1` | 2026-12-22 15:58 JST | 共通結果表示から違反加算を除去 | 改修済 |
+| `Assets/_Project/Scripts/Quota/QuotaPresenter.cs` | `f1a79bf72ce0683df9f14ee8c7c08c2d2e4582e56cff4dbc0cb2f4492dbce031` | 2026-12-22 15:58 JST | 釣り開始と終了で掟選択を制御し選択待ちの再投竿を防止 | 改修済 |
+| `Assets/_Project/Scripts/Rule/WeeklyRuleService.cs` | `6e5c31a8fb79c1bcd6edc09dec8438e20db07eb672e27528f60470fda408a18a` | 2026-12-22 15:58 JST | 釣り中は選択画面と決定のみ保留 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | `b1d35b53f3198f64520ac03dbdb99f97be89fc342ca652882a223b83fbb92c21` | 2026-12-22 15:58 JST | 竿の釣果と初回帰還を一度に保存 | 改修済 |
+
+対象集合 10 ファイル、SHA-256 `dd5bca21800e15f9f50a57af6df2686969841dd127dc89b88f4e9091f8151708`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -3685,3 +3761,15 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 
 【マージ競合の文書QA】9-2bnの対象集合を照合した
 9-8より前の本文SHA-256（改行LF・UTF-8）: "e3f42267339d38edf48dd132de1a0ed1d21ef74bedead891cd38e1530738701d"
+
+【週末の再開の文書QA】9-2cmの対象集合を照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `cc82eae7ab5fe066d552d95181d4bc4b2b39d2351f58fa5b0d1ddcc88f0095f5`
+
+【売却・消費・設定の文書QA】9-2cnの対象集合を照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `3746c4783ed01dc7dee37bd8600e6131668b706654fd8d723fe9cce4d2bb7238`
+
+【再挑戦と集魚灯の文書QA】9-2coの対象集合を照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `b02cbd2f992b932e3ad0ca7c831917bfb9b60a07a6d54887e6d3918d1be7151b`
+
+【釣りと掟の文書QA】9-2cpの対象集合を照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `79e07894a7017e49843edc15a2b6ef3592ea9502a32d2ed24f35ae8b8f7f8f81`

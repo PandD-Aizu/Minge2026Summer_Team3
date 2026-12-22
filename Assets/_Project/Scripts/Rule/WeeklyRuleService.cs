@@ -38,6 +38,9 @@ public sealed partial class WeeklyRuleService : ITickable, IDisposable
     public IReadOnlyList<RuleData> ActiveRules => _activeRules;
     public RuleData Selected => _activeRules.Count == 0 ? null : _activeRules[^1];
     public bool HasWeek => _state.week > 0;
+    // 朝の精算は通常どおり行い、釣りの入力が終わるまで選択画面と決定だけを保留する
+    internal bool FishingInProgress { get; set; }
+    private bool CanSelect => NeedsSelection && !FishingInProgress;
     public bool NeedsSelection => HasWeek && (long)Day.morning < (long)_state.firstMorning + 7
         && string.IsNullOrEmpty(_state.selectedId) && _state.candidates.Count > 0;
     public IReadOnlyList<string> Candidates => _state.candidates;
@@ -164,7 +167,7 @@ public sealed partial class WeeklyRuleService : ITickable, IDisposable
     /// <example>朝の選択ボタンで決定したときに呼ぶ</example>
     public bool Select(string id)
     {
-        if (!NeedsSelection || !_state.candidates.Contains(id)) return false;
+        if (!CanSelect || !_state.candidates.Contains(id)) return false;
         var rule = Find(id);
         if (rule == null || !CanOffer(rule)) return false;
 
@@ -409,7 +412,7 @@ public sealed partial class WeeklyRuleService : ITickable, IDisposable
                 Transformation.Invoke();
             }
         }
-        if (!NeedsSelection || _state.candidates.Count == 0) return;
+        if (!CanSelect) return;
         // Rootはタイトルでも保存を読むため、探索シーンに入るまで選択を開かない
         string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
         if (scene != "CampStage" && scene != "FishingStage") return;

@@ -82,17 +82,13 @@ namespace FMODSettings
         private void SaveAudioSettings()
         {
             // ほかの保存項目を維持し、初回保存ではデータを新規作成する
-            var data = _saveService.LoadSaveData() ?? new GameData();
-            data.useDefaultAudioSettings = false;
-            data.audioSettings = new AudioSettingsData
+            _saveService.TrySaveAudioSettings(new AudioSettingsData
             {
                 masterVolume = _vcaService.GetMasterVolume(),
                 bgmVolume = _vcaService.GetBgmVolume(),
                 seVolume = _vcaService.GetSeVolume(),
                 environmentVolume = _vcaService.GetEnvironmentVolume()
-            };
-
-            _saveService.WriteSaveData(data);
+            });
         }
 
         /// <summary>画面が所有する購読を解除する</summary>

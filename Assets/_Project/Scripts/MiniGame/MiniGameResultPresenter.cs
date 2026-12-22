@@ -72,7 +72,6 @@ public class MiniGameResultPresenter
         {
             linked.Token.ThrowIfCancellationRequested();
             if (_input.IsGameplayInputBlocked) return false;
-            _rules?.RecordMiniGame(result == MiniGameResult.Miss);
             int delay;
             switch (result)
             {
