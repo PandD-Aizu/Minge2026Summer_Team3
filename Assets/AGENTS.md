@@ -3438,6 +3438,23 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合 13 ファイル、SHA-256 `e361700619869ab418686576a8b523766942f1a8806fd2d6c3705b15aba1c535`
 
+#### 9-2cr. 自動網の回収・旧保存点と大型魚の網すくい
+
+【実装】自動網追加前の週初め保存では自動網を空として復元する　重複する網の接近範囲では回収可能な最寄りの網を優先し、保存失敗時もその入力を他の操作へ渡さない　大型魚専用スポットを網すくいの候補と案内から除外する
+
+【検証】2026-12-22 JST、Unity 6000.6.0f1の修正前の追加検査で3件とも不合格　旧保存点の返金と網の残留、専用魚の候補選択、網の回収入力の失敗を一時データと実コンポーネントで確認した　修正後のGameSaveCycleChecks.RunBatchでは7系統すべて合格、終了コード0　旧保存点復元と再起動、近接2基の連続回収・保存失敗と復旧、大型魚だけの候補除外を含む　接近はテスト内でConnector状態を設定しており、物理的に歩く実シーンやWindows Playerは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/AutoNet/AutoNetPresenter.cs` | 85f0d7ed03577443f5a357b09ff0c37126ebf3d35f3ab745e566e821009ec46a | 2026-12-22 JST | 近い空網を除外、保存失敗でも入力を消費 | 改修済 |
+| `Assets/_Project/Scripts/Editor/AutoNetChecks.cs` | 30bf60be03604c3806d4041c540840e49b8fcb56de3ffb270b61a9a0adb604a2 | 2026-12-22 JST | 2基の近接範囲と回収失敗の回帰検証 | 改修済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | 14ab8b3a53689b3a4b946ba4b85d0c7d09393da91538f0296434d4c1116cd4ad | 2026-12-22 JST | 旧保存点から網の購入・再挑戦・再起動と大型魚候補を検証 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishScoopPresenter.cs` | e907ca664d868fc25fa6c42c91c9c7e6236936a79921f3dda2ba67081fede271 | 2026-12-22 JST | 網で予約不可の専用魚を探索対象から除外 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | 44e49a3b3286f94b8bbb2354fbfbd27be125cf8ffb2ba23c88fe9725fb807dea | 2026-12-22 JST | 網すくいと影予約の魚種参照を安全に検査 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | 390f555db2ad4e7ea43d2618cea283354d3639955937f3e460c0dcdc000db2ae | 2026-12-22 JST | 旧週初めの未記録網を空の状態に移行 | 改修済 |
+
+対象集合 6 ファイル、SHA-256 `daf9127cf3f14d6fbf77a6dafd4b89d8b19cd604fe27391795710a37e5dd102c`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -3800,3 +3817,6 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 
 【初回交換・入力・魚売上・自動網の文書QA】9-2cqの対象集合を照合した
 9-8より前の本文SHA-256（改行LF・UTF-8）: `fc004358441d04ba84134dfbafa7b13d07c56f070253186a9f317d86310979e2`
+
+【自動網と大型魚の文書QA】9-2crの対象集合と個別ハッシュを照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `9232a35cfc1680cf64c2656fa7a66f4cf6f73b22903e63fe36fbf31bf02a02a0`
