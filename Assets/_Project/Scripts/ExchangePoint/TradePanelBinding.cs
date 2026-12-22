@@ -74,17 +74,16 @@ namespace ExchangePoint
             _font = assets.Font;
             navigation.ConfigureTradingTabs(_font);
             ApplyWhiteTheme(root);
-            var canvas = root.GetComponentInChildren<Canvas>(true).transform;
-            _balance = Text(canvas, "Balance", new Vector2(0.85f, 0.92f), new Vector2(0.98f, 0.98f));
-            _balance.color = Color.black;
-            var icon = new GameObject("Shell", typeof(RectTransform), typeof(Image));
-            icon.transform.SetParent(canvas, false);
-            var iconRect = (RectTransform)icon.transform;
-            iconRect.anchorMin = new Vector2(0.80f, 0.92f); iconRect.anchorMax = new Vector2(0.85f, 0.98f);
-            iconRect.offsetMin = iconRect.offsetMax = Vector2.zero;
-            icon.GetComponent<Image>().sprite = _assets.Shell;
-            icon.GetComponent<Image>().preserveAspect = true;
-            icon.GetComponent<Image>().raycastTarget = false;
+
+            // タブと同じ親の上端から70の範囲に所持金を収め、右20%を使う
+            var panel = navigation.Pages[0].transform.parent;
+            var split = new Vector2(0.85f, 1f);
+            _balance = Text(panel, "Balance", split, Vector2.one);
+            _balance.rectTransform.offsetMin = new Vector2(0f, -70f);
+
+            var icon = Picture(panel, "Shell", new Vector2(0.80f, 1f), split);
+            icon.rectTransform.offsetMin = _balance.rectTransform.offsetMin;
+            icon.sprite = _assets.Shell;
 
             // 既存のグリッド、スクロール領域を維持して中身だけを差し替える
             for (int mode = 0; mode < navigation.Pages.Length; mode++)
