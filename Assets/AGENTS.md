@@ -3414,6 +3414,30 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合 10 ファイル、SHA-256 `dd5bca21800e15f9f50a57af6df2686969841dd127dc89b88f4e9091f8151708`
 
+#### 9-2cq. 初回交換、捕獲後の入力、魚売上、自動網の魚種制限
+
+【実装】初回の魚売却・直接交換と進行を一つのセーブで確定する　保存失敗時は所持品・残高・進行を保持する　捕獲中に釣りが中断された場合は入力マップ復元を最後の操作制限解除まで保留し、プレイヤー無効化時には破棄する　魚売上だけを週間の金額ノルマに加算し、素材の売上も残高には反映する　自動網の捕獲周期ごとに指定魚・除外魚を適用する
+
+【検証】2026-12-22 JST、Unity 6000.6.0f1のバッチ実行でGameSaveCycleChecks、SaveServiceChecks、ClockControllerChecks、TutorialRetryChecks（同期および非同期）、FishingMiniGameChecks、AutoNetChecksが合格、終了コード0　初回取引3経路で保存失敗と再開、魚と素材の一括売却、複数の入力制限と解除、指定魚と除外魚を検証した　敵捕獲からシーン遷移失敗までの実シーンPlay ModeとWindows Playerは未確認　自動網の週間ノルマ加算は仕様回答待ちで変更しない
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/AutoNet/AutoNetService.cs` | a501e2529d103c7ecc8ab86a3213e86663d3d949525e631041b20f78f9ec4d4a | 2026-12-22 JST | 周期ごとの指定魚・除外魚を抽選に反映 | 改修済 |
+| `Assets/_Project/Scripts/Controller/TutorialController.cs` | c79757bb222fd290bc7787da235664812bdf8ff10175aa7fd89fd410a5dcbb36 | 2026-12-22 JST | 取引と初回交換フラグを同じ保存点へ投影 | 改修済 |
+| `Assets/_Project/Scripts/Editor/AutoNetChecks.cs` | 0d08b5870b0d046b04319dd5cf4b5851565324bcfd08a0d7fa9e65eefb142a52 | 2026-12-22 JST | 固定乱数で魚種制限の回帰検査 | 改修済 |
+| `Assets/_Project/Scripts/Editor/ContinuousSaleChecks.cs` | fb813cb932e5a11bae050ec1f2aeb9debdb69a9c8ecdafd32438849514ae7182 | 2026-12-22 JST | 取引UIのコンストラクタを更新 | 改修済 |
+| `Assets/_Project/Scripts/Editor/EconomyUIChecks.cs` | 2bbf03e98a0e093a8790c9f90ddc6b30af50335e80fe235e2328aa90259c7613 | 2026-12-22 JST | 取引UIのコンストラクタを更新 | 改修済 |
+| `Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs` | 69b694bab16dd07daf42a6ae2ede2f69aa73a0dde9016999bd3ce1c10706b311 | 2026-12-22 JST | 初回取引・入力復旧・魚売上の回帰検査 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/ExchangePointService.cs` | cdc86eaa80b65e25678ea86ca2dfdb29774518b402bfccf3153dc800965fc74d | 2026-12-22 JST | 魚売上だけを通知し取引進行を確定 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/ExchangePointView.cs` | 26e5f68d5378cc024aa70a06232888fcd05edf1434ae0f204e4c96a9331a0a1b | 2026-12-22 JST | 不要な進行通知参照を除去 | 改修済 |
+| `Assets/_Project/Scripts/ExchangePoint/TradePanelBinding.cs` | 868664db30b4dffd1bf84f9fa74f3d97723563c583b2030be388bd154c3d8a7e | 2026-12-22 JST | 保存後の別個の進行通知を除去 | 改修済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | ba53c16bc6680cb7532cf018d957c7bcea98c9b0e3943688e5a874f865fd09f1 | 2026-12-22 JST | 捕獲中の入力マップ復元を保留 | 改修済 |
+| `Assets/_Project/Scripts/Input/PlayerInputReader.cs` | ec970d04ec697b7a3f37e8f0265304ec183aa0806b44176454e9023f6d641f75 | 2026-12-22 JST | 最後の操作制限解除で入力マップ復元 | 改修済 |
+| `Assets/_Project/Scripts/Inventory/Inventory.cs` | 7531ff9be30ebcfc6f677cb2818c26b13dac95e8f45cc068a0d3bc6f679af54a | 2026-12-22 JST | 直接交換と進行の一括保存 | 改修済 |
+| `Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs` | a76bb3846f082af50b746c779094b6a32825e3f2e1b7c32612071eeaedf9fe9f | 2026-12-22 JST | 初回交換の保存と魚売上の保存を統合 | 改修済 |
+
+対象集合 13 ファイル、SHA-256 `e361700619869ab418686576a8b523766942f1a8806fd2d6c3705b15aba1c535`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -3773,3 +3797,6 @@ MicrosoftのXMLコメント記法とUnity 6000.6の.NET対応の公式ページ�
 
 【釣りと掟の文書QA】9-2cpの対象集合を照合した
 9-8より前の本文SHA-256（改行LF・UTF-8）: `79e07894a7017e49843edc15a2b6ef3592ea9502a32d2ed24f35ae8b8f7f8f81`
+
+【初回交換・入力・魚売上・自動網の文書QA】9-2cqの対象集合を照合した
+9-8より前の本文SHA-256（改行LF・UTF-8）: `fc004358441d04ba84134dfbafa7b13d07c56f070253186a9f317d86310979e2`

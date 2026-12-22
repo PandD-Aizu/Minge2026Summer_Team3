@@ -210,8 +210,9 @@ namespace _Project.Scripts.Fishing
                 reservation.Dispose();
                 movement.Dispose();
                 _input.MiniGame.Disable();
-                if (!_disposed && wasPlayerEnabled && _reader != null && _reader.isActiveAndEnabled && !_reader.IsGameplayInputBlocked)
-                    _mode.SwitchToPlayer();
+                // 捕獲中は通常入力を再開せず、操作制限が解除された時点で復元する
+                if (!_disposed && wasPlayerEnabled && _reader != null && _reader.isActiveAndEnabled)
+                    _reader.RestorePlayerMapAfterGameplayBlock();
                 _session = null;
                 session.Dispose();
                 State = FishingState.Idle;

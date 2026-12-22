@@ -112,6 +112,7 @@ public static class AutoNetChecks
             CheckWeights(assets);
             CheckFailedWrites(assets);
             CheckWeeklyRules(assets);
+            CheckSpeciesRestrictions(assets);
             Debug.Log("AUTO NET CHECKS PASSED");
         }
         finally { save.DeleteSaveData(); }
@@ -151,6 +152,37 @@ public static class AutoNetChecks
         clock.AdvanceGameTimeByHours(2);
         Check(nets.TryCollect(0, out var night) && night.Keys.All(f => f.IsAbnormal && !f.IsSpecialFishingOnly),
             "極夜の昼は通常の夜魚を捕獲");
+    }
+
+    /// <summary>網でも捕獲周期の指定魚と除外魚を反映するか検証する</summary>
+    /// <param name="assets">正規の魚カタログ</param>
+    private static void CheckSpeciesRestrictions(EconomyAssets assets)
+    {
+        var mustCatch = AssetDatabase.LoadAssetAtPath<RuleData>("Assets/_Project/Scripts/Rule/Rule_MustCatchFish.asset");
+        var inventory = new Inventory();
+        using var clock = new GameProgress();
+        using var menus = new Input.MenuInputService();
+        using var rules = new WeeklyRuleService(new[] { mustCatch }, clock, menus,
+            new Controller.ClockController(), assets, inventory);
+        using var nets = new AutoNetService(inventory, assets, clock, () => 0f);
+        var state = new WeeklyRuleSaveData { week = 1, selectedId = mustCatch.RuleId,
+            candidates = new List<string> { mustCatch.RuleId } };
+        int morning = (int)Math.Floor((clock.GameSeconds.CurrentValue - 25200d) / 86400d);
+        state.effects.Add(new WeeklyRuleEffectData { kind = WeeklyRuleEffect.OnlyFish,
+            itemId = 1005, startMorning = morning, endMorning = morning + 1 });
+        Check(rules.Restore(state), "指定魚の掟を復元");
+        Check(new Wallet(inventory).TryDeposit(300) && nets.TryBuyNet(1, out _), "魚種制限の検証用の網");
+        clock.AdvanceGameTimeByHours(2);
+        Check(nets.ProcessTime() && nets.TryCollect(0, out var forced)
+            && forced.Count == 1 && forced.Keys.Single().ItemId == 1005, "網が指定魚を捕獲しない");
+
+        state.effects.Clear();
+        state.effects.Add(new WeeklyRuleEffectData { kind = WeeklyRuleEffect.ExcludeFish,
+            itemId = 1001, startMorning = morning, endMorning = morning + 1 });
+        Check(rules.Restore(state), "除外魚の掟を復元");
+        clock.AdvanceGameTimeByHours(2);
+        Check(nets.ProcessTime() && nets.TryCollect(0, out var filtered)
+            && filtered.Keys.All(f => f.ItemId != 1001), "網が除外魚を捕獲した");
     }
 
     /// <summary>保存を意図的に失敗させ全操作の状態と通知を確認する</summary>

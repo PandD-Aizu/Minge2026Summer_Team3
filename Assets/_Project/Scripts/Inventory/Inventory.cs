@@ -387,8 +387,10 @@ namespace InventoryData
         /// <param name="secondId">もう一つの対象ID</param><param name="secondDelta">もう一つの増減量</param>
         /// <param name="moneyDelta">残高の増減量</param><param name="error">失敗理由</param>
         /// <returns>取引が確定した場合はtrue</returns>
+        /// <param name="saveProgress">取引と同時に進行を保存する処理、未指定なら経済だけ保存する</param>
         /// <example>売却はTryChange(1001, -1, 0, 0, 100, out error)</example>
-        internal bool TryChange(int firstId, long firstDelta, int secondId, long secondDelta, long moneyDelta, out string error)
+        internal bool TryChange(int firstId, long firstDelta, int secondId, long secondDelta, long moneyDelta, out string error,
+            Func<bool> saveProgress = null)
         {
             error = "保存データを読み込めない";
             if (_loadFailed) return false;
@@ -396,7 +398,13 @@ namespace InventoryData
             if (!Apply(next, firstId, firstDelta) || !Apply(next, secondId, secondDelta))
             { error = "所持数が不足しているか、数量が上限を超えている"; return false; }
             long balance = Balance + moneyDelta;
-            return TryCommit(next, balance, _upgradeLevels, out error);
+            if (saveProgress == null) return TryCommit(next, balance, _upgradeLevels, out error);
+            if (balance < 0 || balance > int.MaxValue)
+            { error = "残高が不足しているか、金額が上限を超えている"; return false; }
+
+            bool saved = CommitWithProgress(next, saveProgress, (int)moneyDelta);
+            error = saved ? null : "保存に失敗したため取引を中止した";
+            return saved;
         }
 
         /// <summary>複数の商品と売上を一度の保存で確定する</summary>
