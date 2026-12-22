@@ -114,12 +114,6 @@ namespace ExchangePoint
         private bool TryCommitSale(Dictionary<int, int> counts, long revenue, out string error)
         {
             // 保存失敗時は所持品と一緒に売却違反も取り消す
-            // 貝は全商品分を受け取り、週間ノルマには魚の売上だけを渡す
-            long fishRevenue = 0;
-            foreach (var pair in counts)
-                if (_catalog.FindById(pair.Key) is FishDefinition fish)
-                    fishRevenue += (long)SalePrice(fish) * pair.Value;
-
             var before = _rules?.Capture();
             bool saved = false;
             try
@@ -128,7 +122,7 @@ namespace ExchangePoint
                     if (_catalog.FindById(id) is FishDefinition) _rules?.RecordFishSold(id);
 
                 saved = _inventory.TrySellBatch(counts, revenue, out error,
-                    _save == null ? null : () => _save.TrySaveSale((int)fishRevenue));
+                    _save == null ? null : () => _save.TrySaveSale((int)revenue));
                 if (!saved) return false;
             }
             finally
@@ -137,11 +131,7 @@ namespace ExchangePoint
             }
 
             // ノルマ表示の更新は保存成功後に一度だけ通知する
-            if (fishRevenue > 0)
-            {
-                MoneyEarned?.Invoke((int)fishRevenue);
-                _save?.NotifyExchangeSaved();
-            }
+            MoneyEarned?.Invoke((int)revenue);
             return true;
         }
 
@@ -233,11 +223,8 @@ namespace ExchangePoint
                 error = "交換できる魚が不足している";
                 return false;
             }
-            bool saved = _inventory.TryChange(recipe.CostFish.ItemId, -(long)recipe.CostAmount * quantity,
-                recipe.RewardItem.ItemId, (long)recipe.RewardAmount * quantity, 0, out error,
-                _save == null ? null : _save.TrySaveExchange);
-            if (saved) _save?.NotifyExchangeSaved();
-            return saved;
+            return _inventory.TryChange(recipe.CostFish.ItemId, -(long)recipe.CostAmount * quantity,
+                recipe.RewardItem.ItemId, (long)recipe.RewardAmount * quantity, 0, out error);
         }
     }
 }

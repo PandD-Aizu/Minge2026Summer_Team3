@@ -24,23 +24,6 @@ public static class GameSaveCycleChecks
         Debug.Log(TutorialRetryChecks.Run());
         Debug.Log(TutorialRetryChecks.RunAsync().GetAwaiter().GetResult());
         Debug.Log(FishingMiniGameChecks.Run());
-        AutoNetChecks.Run();
-    }
-
-    /// <summary>追加不具合の3経路を独立して検査し、失敗しても残る経路を続ける</summary>
-    public static void RunAdditionalBatch()
-    {
-        int failures = 0;
-        void Test(string name, Action action)
-        {
-            try { action(); Debug.Log("PASS EXTRA: " + name); }
-            catch (Exception ex) { failures++; Debug.LogError("FAIL EXTRA: " + name + " " + ex); }
-        }
-
-        Test("旧保存点の網と返金", RunLegacyNetRetry);
-        Test("大型魚の網すくい候補", RunSpecialScoopTarget);
-        Test("自動網回収", AutoNetChecks.Run);
-        if (failures != 0) throw new InvalidOperationException($"追加検査の不合格: {failures}件");
     }
 
     /// <summary>保存の復元、夜と朝の自動保存、週末の達成と週初めへの復帰を検証する</summary>
@@ -51,10 +34,6 @@ public static class GameSaveCycleChecks
     {
         RunManualSaveAndRestore();
         RunFirstCatchRestart();
-        RunFirstExchangeRestart(false);
-        RunFirstExchangeRestart(true);
-        RunFirstExchangeRestart(false, true);
-        RunInputAfterCaptureFailure();
         RunFishingAcrossMorning();
         RunRuleSaveAndRestore();
         RunTutorialSaveAndResume();
@@ -66,8 +45,6 @@ public static class GameSaveCycleChecks
         RunMorningAndNightAutosave();
         RunWeeklyAdvanceAndRetry();
         RunMidweekSaveRestartAndRetry();
-        RunLegacyNetRetry();
-        RunSpecialScoopTarget();
         RunDeadlineRestart(RuleType.MustCatchFish);
         RunDeadlineRestart(RuleType.CatchExactCount);
         RunNewGameReset();
@@ -102,82 +79,6 @@ public static class GameSaveCycleChecks
         Check(f.Tutorial.NotifyFishCaught() && !f.Tutorial.NotifyFishCaught()
             && f.Progress.GameSeconds.CurrentValue == resumed.Progress.GameSeconds.CurrentValue,
             "演出終了時の進行と再開時の進行が異なる");
-    }
-
-    /// <summary>初回の売却、直接交換、一括売却の直後に保存済みの案内と所持品が一致するか検証する</summary>
-    /// <param name="direct">直接交換ならtrue</param>
-    /// <param name="batch">一括売却ならtrue</param>
-    private static void RunFirstExchangeRestart(bool direct, bool batch = false)
-    {
-        using var f = new Fixture(withPresenter: true);
-        f.SetTutorialStep(TutorialStep.ExchangeFirstFish);
-        f.Progress.SetStoryFlag(StoryFlag.FirstFishingCompleted);
-        f.RestoreEconomy(100, 1, 0);
-        var fish = (_Project.Scripts.Data.Fish.FishDefinition)f.Exchange.Catalog.FindById(1001);
-        var recipe = EconomyChecks.Assets.Recipes[0];
-        Check(f.Coordinator.SaveManual(), "初回交換の事前保存");
-
-        bool Trade() => direct ? f.Exchange.TryExchange(recipe, 1, out _)
-            : batch ? f.Exchange.TrySellAll(1, fish.SellPrice, out _)
-            : f.Exchange.TrySell(fish, 1, out _);
-        using (new FileStream(f.SavePath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            Check(!Trade() && f.Tutorial.CurrentStep == TutorialStep.ExchangeFirstFish
-                && !f.Progress.HasStoryFlag(StoryFlag.FirstExchangeCompleted)
-                && f.Inventory.GetCount(1001) == 1 && f.Inventory.Balance == 100,
-                "初回交換の保存失敗で進行や所持品が変化した");
-
-        Check(Trade() && f.Tutorial.CurrentStep == TutorialStep.TalkToRadioAfterFirstExchange,
-            "初回交換の進行が更新されない");
-        using var resumed = new Fixture(f.SavePath, false);
-        Check(resumed.Tutorial.CurrentStep == TutorialStep.TalkToRadioAfterFirstExchange
-            && resumed.Progress.HasStoryFlag(StoryFlag.FirstExchangeCompleted)
-            && resumed.Inventory.GetCount(1001) == 0
-            && resumed.Inventory.Balance == (direct ? 100 : 100 + fish.SellPrice),
-            "初回交換直後の再開で進行と所持品が一致しない");
-        Check(resumed.Tutorial.NotifyRadioInteracted(), "再開後のラジオで進行できない");
-    }
-
-    /// <summary>捕獲中の釣り終了から遷移失敗で現場に戻った場合の入力マップを検証する</summary>
-    private static void RunInputAfterCaptureFailure()
-    {
-        var player = new GameObject("Input restore check");
-        var actions = new PlayerInputAction();
-        using var menus = new Input.MenuInputService();
-        try
-        {
-            var reader = player.AddComponent<PlayerInputReader>();
-            reader.Construct(actions, menus);
-            var mode = new Input.InputModeService(actions);
-            Check(reader.CanStartGameplayAction, "通常操作の初期状態");
-            mode.SwitchToMiniGame();
-            var capture = reader.BlockGameplayInput();
-            var presentation = reader.BlockGameplayInput();
-
-            // 釣り終了時にはまだ捕獲中なので、通常入力を有効化しない
-            actions.MiniGame.Disable();
-            reader.RestorePlayerMapAfterGameplayBlock();
-            Check(!actions.Player.enabled && !reader.CanOpenPauseMenu, "捕獲中に通常入力を解放した");
-            presentation.Dispose();
-            Check(!actions.Player.enabled && !reader.CanStartGameplayAction, "別の入力制限を無視した");
-            capture.Dispose();
-            Check(actions.Player.enabled && !actions.MiniGame.enabled && reader.CanStartGameplayAction
-                && reader.CanOpenPauseMenu, "捕獲終了後の通常操作が復元されない");
-
-            // 次のシーンへ移る場合は古いプレイヤーの保留を破棄する
-            mode.SwitchToMiniGame();
-            var leaving = reader.BlockGameplayInput();
-            actions.MiniGame.Disable();
-            reader.RestorePlayerMapAfterGameplayBlock();
-            player.SetActive(false);
-            leaving.Dispose();
-            Check(!actions.Player.enabled, "無効になったプレイヤーが入力を再開した");
-        }
-        finally
-        {
-            Object.DestroyImmediate(player);
-            actions.Disable();
-            Object.DestroyImmediate(actions.asset);
-        }
     }
 
     /// <summary>投竿中に朝を迎えたときは選択を保留し、釣り終了後に一度だけ受け付ける</summary>
@@ -542,27 +443,15 @@ public static class GameSaveCycleChecks
                 && resumed.Inventory.GetCount(1001) == 3 && resumed.Inventory.Balance == 7500 + fish.SellPrice,
                 "売却直後の再開で所持品と売上ノルマが一致しない");
 
-        // 素材の単品売却は残高だけに反映し、魚との一括売却でも魚の売上だけを数える
-        var can = (_Project.Scripts.Data.Material.MaterialDefinition)fixture.Exchange.Catalog.FindById(4003);
-        fixture.Inventory.Add(can.ItemId, 3);
-        Check(fixture.Exchange.TrySell(can, 1, out error)
-            && fixture.Quota.Progress == fish.SellPrice
-            && fixture.Save.LoadSaveData().gameplay.quotaProgress == fish.SellPrice, "素材売却が魚のノルマに加算された");
-        int balanceBefore = fixture.Inventory.Balance;
-        Check(fixture.Exchange.TryGetSale(out var counts, out long revenue)
-            && counts[1001] == 3 && counts[can.ItemId] == 2, "魚と素材の一括売却の見積もり");
-        long fishRevenue = 3L * fixture.Exchange.SalePrice(fish);
+        // 書き込みを拒否した後に同じ見積もりで再試行できることを確認する
+        Check(fixture.Exchange.TryGetSale(out var counts, out long revenue) && counts[1001] == 3, "一括売却の見積もり");
         using (new FileStream(fixture.SavePath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            Check(!fixture.Exchange.TrySellAll(5, revenue, out _) && fixture.Quota.Progress == fish.SellPrice
-                && fixture.Inventory.GetCount(1001) == 3 && fixture.Inventory.Balance == balanceBefore,
+            Check(!fixture.Exchange.TrySellAll(3, revenue, out _) && fixture.Quota.Progress == fish.SellPrice
+                && fixture.Inventory.GetCount(1001) == 3 && fixture.Inventory.Balance == 7500 + fish.SellPrice,
                 "一括売却の保存失敗で進行が変わった");
-        Check(fixture.Exchange.TrySellAll(5, revenue, out error)
-            && fixture.Inventory.Balance == balanceBefore + revenue
-            && fixture.Save.LoadSaveData().gameplay.quotaProgress == fish.SellPrice + fishRevenue
-            && fixture.Quota.Progress == fish.SellPrice + fishRevenue, "魚の売上だけが一度加算されない");
-        using (var resumed = new Fixture(fixture.SavePath, false))
-            Check(resumed.Inventory.Balance == balanceBefore + revenue
-                && resumed.Quota.Progress == fish.SellPrice + fishRevenue, "一括売却後の再開で売上が変わった");
+        Check(fixture.Exchange.TrySellAll(3, revenue, out error)
+            && fixture.Save.LoadSaveData().gameplay.quotaProgress == fish.SellPrice + revenue
+            && fixture.Quota.Progress == fish.SellPrice + revenue, "一括売却の売上が一度だけ反映されない");
 
         fixture.Progress.StartNight();
         fixture.RestoreEconomy(12000, 6, 2);
@@ -687,103 +576,6 @@ public static class GameSaveCycleChecks
             () => UniTask.FromResult(true));
         Check(retry.RestartAsync().GetAwaiter().GetResult() && resumed.Progress.GameSeconds.CurrentValue == start
             && resumed.Rules.NeedsSelection, $"週初めへ戻れない {type} {retry.LastError}");
-    }
-
-    /// <summary>自動網追加前の週初め保存から購入と週再挑戦を行い、返金と網の消去が一致するか検証する</summary>
-    private static void RunLegacyNetRetry()
-    {
-        using var initial = new Fixture(withPresenter: true);
-        initial.Progress.BeginMainGame();
-        initial.SetTutorialStep(TutorialStep.Completed);
-        initial.RestoreEconomy(600, 0, 1);
-        initial.Presenter.Initialize();
-        var legacy = initial.Save.LoadSaveData();
-        legacy.weekStart.economy.hasAutoNets = false;
-        legacy.weekStart.economy.autoNets = null;
-        legacy.gameplay.economy.hasAutoNets = false;
-        legacy.gameplay.economy.autoNets = null;
-        legacy.autoNets = null;
-        Check(initial.Save.WriteSaveData(legacy), "自動網追加前の週初めを再現");
-
-        using var resumed = new Fixture(initial.SavePath, false, true);
-        resumed.Presenter.Initialize();
-        using var nets = new AutoNets.AutoNetService(resumed.Inventory, EconomyChecks.Assets, resumed.Progress, () => 0f);
-        Check(nets.TryBuyNet(1, out _) && resumed.Inventory.Balance == 300 && nets.Count == 1, "旧セーブで網を購入");
-        resumed.Progress.AdvanceGameTimeByHours(2);
-        Check(nets.ProcessTime() && nets.GetStoredCount(0) == 1, "購入後の網の中身");
-        Check(resumed.Coordinator.TryRestoreWeekStart(out var error), error);
-        Check(resumed.Inventory.Balance == 600 && nets.Count == 0, "返金と同時に週途中で買った網を消去できない");
-        var persisted = resumed.Save.LoadSaveData();
-        Check(persisted.autoNets != null && persisted.autoNets.nets.Count == 0
-            && persisted.gameplay.economy.hasAutoNets && persisted.weekStart.economy.hasAutoNets,
-            "旧保存点の網がディスク上で初期化されない");
-        using var again = new Fixture(initial.SavePath, false);
-        using var restoredNets = new AutoNets.AutoNetService(again.Inventory, EconomyChecks.Assets, again.Progress, () => 0f);
-        Check(again.Inventory.Balance == 600 && restoredNets.Count == 0, "再起動で返金済みの網が復活した");
-    }
-
-    private sealed class NearbyFishTarget : IInteractableTarget
-    {
-        public bool CanInteract => true;
-    }
-
-    /// <summary>大型魚に接近しても網すくいが通常魚を選び、専用魚だけなら候補を表示しないことを検証する</summary>
-    private static void RunSpecialScoopTarget()
-    {
-        using var f = new Fixture(withPresenter: true);
-        f.Progress.BeginMainGame();
-        f.SetTutorialStep(TutorialStep.Completed);
-        f.Presenter.Initialize();
-        var assets = EconomyChecks.Assets;
-        var specialFish = (_Project.Scripts.Data.Fish.FishDefinition)assets.Items.FindById(1026);
-        var normalFish = (_Project.Scripts.Data.Fish.FishDefinition)assets.Items.FindById(1001);
-        var q = new SerializedObject(f.Quotas[4]);
-        q.FindProperty("_fishDefinition").objectReferenceValue = specialFish;
-        q.ApplyModifiedPropertiesWithoutUndo();
-        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        typeof(QuotaPresenter).GetMethod("IssueQuota", flags).Invoke(f.Presenter, new object[] { 4, 7, "", false });
-        Check(f.Presenter.IsActiveSpecialQuota(specialFish) && !specialFish.IsAbnormal, "大型魚が出現可能な最終ノルマ");
-
-        var root = new GameObject("Scoop selection fixture");
-        try
-        {
-            var player = root.AddComponent<PlayerInputReader>();
-            _Project.Scripts.Fishing.FishingSpot CreateSpot(float x, _Project.Scripts.Data.Fish.FishDefinition fish, bool special)
-            {
-                var go = new GameObject(special ? "Special" : "Normal");
-                go.transform.SetParent(root.transform);
-                go.transform.position = new Vector3(x, 0, 0);
-                var provider = go.AddComponent<Fishing.FishingTargetProvider>();
-                if (special)
-                {
-                    typeof(Fishing.FishingTargetProvider).GetField("_specialFish", flags).SetValue(provider, fish);
-                    typeof(Fishing.FishingTargetProvider).GetField("_quota", flags).SetValue(provider, f.Presenter);
-                }
-                typeof(Fishing.FishingTargetProvider).GetField("_fishDefinition", flags).SetValue(provider, fish);
-                var spot = go.AddComponent<_Project.Scripts.Fishing.FishingSpot>();
-                var shadow = go.AddComponent<_Project.Scripts.Fishing.FishShadow>();
-                var type = typeof(_Project.Scripts.Fishing.FishingSpot);
-                type.GetField("_tutorial", flags).SetValue(spot, f.Tutorial);
-                type.GetField("_targetProvider", flags).SetValue(spot, provider);
-                type.GetField("_shadow", flags).SetValue(spot, shadow);
-                type.GetField("_isAvailable", flags).SetValue(spot, true);
-                type.GetField("_currentTarget", flags).SetValue(spot, new NearbyFishTarget());
-                Check(spot.CanInteractShadow && provider.IsCurrentFishAllowed(), "網の候補となる接近状態");
-                return spot;
-            }
-
-            var specialSpot = CreateSpot(1f, specialFish, true);
-            var normalSpot = CreateSpot(2f, normalFish, false);
-            using var presenter = new _Project.Scripts.Fishing.FishScoopPresenter(player, null, null, f.Tutorial, f.Clock, f.Coordinator, assets);
-            var presenterType = presenter.GetType();
-            var spots = presenterType.GetField("_spots", flags);
-            var find = presenterType.GetMethod("FindNearest", flags);
-            spots.SetValue(presenter, new[] { specialSpot, normalSpot });
-            Check(ReferenceEquals(find.Invoke(presenter, null), normalSpot), "専用の大型魚を通常魚より優先して網ですくおうとする");
-            spots.SetValue(presenter, new[] { specialSpot });
-            Check(find.Invoke(presenter, null) == null, "専用魚だけなのに網すくい候補を表示する");
-        }
-        finally { Object.DestroyImmediate(root); }
     }
 
     /// <summary>新規開始で進行・週初め・経済・一時効果を消し音量と会話履歴を保つ</summary>

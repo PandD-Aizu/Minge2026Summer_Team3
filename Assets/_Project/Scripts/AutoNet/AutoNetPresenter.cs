@@ -72,27 +72,24 @@ namespace AutoNets
             }
         }
 
-        /// <summary>接近範囲が重なっている場合は回収できる最寄りの網を選ぶ</summary>
-        /// <returns>回収操作を消費した場合true、対象がなければfalse</returns>
+        /// <summary>接近範囲が重なっている場合は一番近い網一つを回収する</summary>
+        /// <returns>回収した場合true</returns>
         /// <example>釣り場でインタラクトを押した時に呼ぶ</example>
         private bool CollectNearest()
         {
             int nearest = -1;
             float distance = float.PositiveInfinity;
-            // 空の網や再挑戦で消えた網は回収の候補にしない
-            for (int i = 0; i < Math.Min(_views.Count, _service.Count); i++)
+            for (int i = 0; i < _views.Count; i++)
             {
-                if (!_views[i].Connector.IsPlayerNearby || _service.GetStoredCount(i) <= 0) continue;
+                if (!_views[i].Connector.IsPlayerNearby) continue;
                 float squared = (_views[i].transform.position - _input.transform.position).sqrMagnitude;
                 if (squared >= distance) continue;
                 distance = squared;
                 nearest = i;
             }
 
-            if (nearest < 0) return false;
-
-            // 保存失敗でも回収に使った入力を別の釣りや会話へ渡さない
-            if (!_service.TryCollect(nearest, out var fish)) return true;
+            // 空の網や保存失敗には回収演出を出さない
+            if (nearest < 0 || !_service.TryCollect(nearest, out var fish)) return false;
 
             _views[nearest].PlayCollected(fish);
             return true;

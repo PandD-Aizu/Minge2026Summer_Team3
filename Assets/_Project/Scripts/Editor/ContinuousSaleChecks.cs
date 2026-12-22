@@ -44,7 +44,7 @@ public static class ContinuousSaleChecks
             _detail.SetActive(true);
             _navigation = _list.GetComponent<ItemMenuNavigation>();
             _binding = new TradePanelBinding(_list, _navigation, new ExchangePointService(_inventory, assets.Items),
-                () => { },
+                new TutorialController(new GameProgress(), new ClockController()), () => { },
                 new UpgradeService(_inventory, assets), assets);
             _navigation.SelectTab(0);
             _navigation.SelectFirst();

@@ -18,7 +18,6 @@ public class PlayerInputReader : MonoBehaviour
     private int _movementBlockCount;
     private int _dodgeBlockCount;
     private int _gameplayBlockCount;
-    private bool _restorePlayerMapPending;
     private Vector2 _navigationInput;
 
     public bool IsGameplayInputBlocked => _gameplayBlockCount > 0;
@@ -64,25 +63,7 @@ public class PlayerInputReader : MonoBehaviour
         {
             _gameplayBlockCount--;
             movement.Dispose();
-            if (_gameplayBlockCount == 0 && _restorePlayerMapPending)
-                RestorePlayerMapAfterGameplayBlock();
         });
-    }
-
-    /// <summary>釣りの終了後に通常入力へ戻し、捕獲中なら最後の操作制限解除まで待つ</summary>
-    /// <example>釣りのfinallyでミニゲーム入力を止めた後に呼ぶ</example>
-    public void RestorePlayerMapAfterGameplayBlock()
-    {
-        if (!isActiveAndEnabled || _inputActions == null)
-        {
-            _restorePlayerMapPending = false;
-            return;
-        }
-
-        _restorePlayerMapPending = IsGameplayInputBlocked;
-        if (_restorePlayerMapPending) return;
-        _inputActions.Disable();
-        _inputActions.Player.Enable();
     }
 
     private readonly Subject<Unit> _interactPressed = new();
@@ -208,7 +189,6 @@ public class PlayerInputReader : MonoBehaviour
 
     private void OnDisable()
     {
-        _restorePlayerMapPending = false;
         if (_inputActions == null) return;
         _inputActions.Player.Disable();
         _navigationInput = Vector2.zero;

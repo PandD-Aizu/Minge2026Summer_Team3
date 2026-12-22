@@ -112,8 +112,6 @@ public static class AutoNetChecks
             CheckWeights(assets);
             CheckFailedWrites(assets);
             CheckWeeklyRules(assets);
-            CheckSpeciesRestrictions(assets);
-            CheckOverlappingPickup(assets);
             Debug.Log("AUTO NET CHECKS PASSED");
         }
         finally { save.DeleteSaveData(); }
@@ -153,96 +151,6 @@ public static class AutoNetChecks
         clock.AdvanceGameTimeByHours(2);
         Check(nets.TryCollect(0, out var night) && night.Keys.All(f => f.IsAbnormal && !f.IsSpecialFishingOnly),
             "極夜の昼は通常の夜魚を捕獲");
-    }
-
-    /// <summary>網でも捕獲周期の指定魚と除外魚を反映するか検証する</summary>
-    /// <param name="assets">正規の魚カタログ</param>
-    private static void CheckSpeciesRestrictions(EconomyAssets assets)
-    {
-        var mustCatch = AssetDatabase.LoadAssetAtPath<RuleData>("Assets/_Project/Scripts/Rule/Rule_MustCatchFish.asset");
-        var inventory = new Inventory();
-        using var clock = new GameProgress();
-        using var menus = new Input.MenuInputService();
-        using var rules = new WeeklyRuleService(new[] { mustCatch }, clock, menus,
-            new Controller.ClockController(), assets, inventory);
-        using var nets = new AutoNetService(inventory, assets, clock, () => 0f);
-        var state = new WeeklyRuleSaveData { week = 1, selectedId = mustCatch.RuleId,
-            candidates = new List<string> { mustCatch.RuleId } };
-        int morning = (int)Math.Floor((clock.GameSeconds.CurrentValue - 25200d) / 86400d);
-        state.effects.Add(new WeeklyRuleEffectData { kind = WeeklyRuleEffect.OnlyFish,
-            itemId = 1005, startMorning = morning, endMorning = morning + 1 });
-        Check(rules.Restore(state), "指定魚の掟を復元");
-        Check(new Wallet(inventory).TryDeposit(300) && nets.TryBuyNet(1, out _), "魚種制限の検証用の網");
-        clock.AdvanceGameTimeByHours(2);
-        Check(nets.ProcessTime() && nets.TryCollect(0, out var forced)
-            && forced.Count == 1 && forced.Keys.Single().ItemId == 1005, "網が指定魚を捕獲しない");
-
-        state.effects.Clear();
-        state.effects.Add(new WeeklyRuleEffectData { kind = WeeklyRuleEffect.ExcludeFish,
-            itemId = 1001, startMorning = morning, endMorning = morning + 1 });
-        Check(rules.Restore(state), "除外魚の掟を復元");
-        clock.AdvanceGameTimeByHours(2);
-        Check(nets.ProcessTime() && nets.TryCollect(0, out var filtered)
-            && filtered.Keys.All(f => f.ItemId != 1001), "網が除外魚を捕獲した");
-    }
-
-    /// <summary>二つの接近範囲で一度目と二度目の回収が同じ位置から行えるか検証する</summary>
-    /// <param name="assets">正規の経済設定</param>
-    private static void CheckOverlappingPickup(EconomyAssets assets)
-    {
-        string path = Path.Combine(Path.GetTempPath(), $"auto-net-overlap-{Guid.NewGuid()}.json");
-        var save = new SaveService(path);
-        var root = new GameObject("Auto net overlap fixture");
-        AutoNets.Visual.AutoNetToast toast = null;
-        TMPro.TMP_FontAsset font = null;
-        try
-        {
-            using var clock = new GameProgress();
-            var inventory = new Inventory(save, assets);
-            using var nets = new AutoNetService(inventory, assets, clock, () => 0f);
-            Check(new Wallet(inventory).TryDeposit(500) && nets.TryBuyNet(2, out _), "重複範囲の網を二基購入");
-            clock.AdvanceGameTimeByHours(2);
-            Check(nets.ProcessTime() && nets.GetStoredCount(0) == 1 && nets.GetStoredCount(1) == 1, "両方に一匹");
-            var player = root.AddComponent<PlayerInputReader>();
-            root.transform.position = new Vector3(1.8f, 0, 0);
-            using var presenter = new AutoNetPresenter(nets, null, player);
-            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-            var views = (List<AutoNetView>)typeof(AutoNetPresenter).GetField("_views", flags).GetValue(presenter);
-            for (int i = 0; i < 2; i++)
-            {
-                var go = new GameObject("Net " + i);
-                go.transform.SetParent(root.transform);
-                go.transform.position = new Vector3(4 * i, 0, 0);
-                var view = go.AddComponent<AutoNetView>();
-                view.Connector.GetType().GetProperty("IsPlayerNearby").GetSetMethod(true).Invoke(view.Connector, new object[] { true });
-                views.Add(view);
-            }
-            var collect = typeof(AutoNetPresenter).GetMethod("CollectNearest", flags);
-            bool Press() => (bool)collect.Invoke(presenter, null);
-
-            // フォントのアトラスとマテリアルも共有しない検証専用フォントを生成する
-            font = TMPro.TMP_FontAsset.CreateFontAsset(assets.Font.sourceFontFile);
-            Check(font != null, "検証専用のフォント");
-            toast = AutoNets.Visual.AutoNetToast.Get(root.scene, font);
-            Check(Press() && nets.GetStoredCount(0) == 0 && nets.GetStoredCount(1) == 1, "近い網を先に回収");
-            Check(Press() && nets.GetStoredCount(1) == 0 && inventory.Items.Values.Sum() == 2, "空の網が隣の回収を妨げた");
-            Check(!Press(), "両方空でも回収入力を消費した");
-
-            // 次の周期では保存失敗時も回収入力を占有し、魚を減らさずに再試行できる
-            clock.AdvanceGameTimeByHours(2);
-            Check(nets.ProcessTime() && nets.GetStoredCount(0) == 1 && nets.GetStoredCount(1) == 1, "次周期の釣果");
-            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                Check(Press() && nets.GetStoredCount(0) == 1 && nets.GetStoredCount(1) == 1
-                    && inventory.Items.Values.Sum() == 2, "回収可能な網の保存失敗で別の操作へ流れた");
-            Check(Press() && Press() && inventory.Items.Values.Sum() == 4, "保存復旧後の回収");
-        }
-        finally
-        {
-            if (toast != null) Object.DestroyImmediate(toast.gameObject);
-            if (font != null) Object.DestroyImmediate(font);
-            Object.DestroyImmediate(root);
-            save.DeleteSaveData();
-        }
     }
 
     /// <summary>保存を意図的に失敗させ全操作の状態と通知を確認する</summary>

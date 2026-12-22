@@ -95,12 +95,11 @@ namespace _Project.Scripts.Fishing
         public bool CanInteractShadow => IsFishAvailable && (!_isReserved || _isShadowReserved)
             && _currentTarget != null && _currentTarget.CanInteract;
 
-        public bool CanReserveForScoop => IsFishAvailable && _targetProvider != null && !_targetProvider.IsSpecialSpot
-            && (!_isReserved || _isShadowReserved);
+        public bool CanReserveForScoop => IsFishAvailable && !_targetProvider.IsSpecialSpot && (!_isReserved || _isShadowReserved);
 
         public FishingTargetProvider TargetProvider => _targetProvider;
-        public bool CanReserveForShadow => IsFishAvailable && _targetProvider != null && !_targetProvider.IsSpecialSpot
-            && !_isReserved && _targetProvider.FishDefinition != null;
+        public bool CanReserveForShadow => IsFishAvailable && !_targetProvider.IsSpecialSpot && !_isReserved
+            && _targetProvider != null && _targetProvider.FishDefinition != null;
 
         /// <summary>影の予約が主人公の割り込みやシーン終了で失効したかを確認する</summary>
         public sealed class ShadowReservation : System.IDisposable

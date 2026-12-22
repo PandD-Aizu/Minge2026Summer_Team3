@@ -94,9 +94,7 @@ namespace _Project.Scripts.Fishing
             Vector3 origin = _player.transform.position;
             foreach (var spot in _spots)
             {
-                // 大型魚など網で予約できない魚影は案内にも抽選にも含めない
-                if (spot == null || spot.gameObject.scene != _player.gameObject.scene
-                    || !spot.CanInteractShadow || !spot.CanReserveForScoop) continue;
+                if (spot == null || spot.gameObject.scene != _player.gameObject.scene || !spot.CanInteractShadow) continue;
                 var provider = spot.TargetProvider;
                 if (provider == null || provider.FishDefinition == null) continue;
                 Vector3 delta = spot.CastPosition - origin;

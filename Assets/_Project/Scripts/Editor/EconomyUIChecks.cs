@@ -109,7 +109,7 @@ public static class EconomyUIChecks
                 _detail.GetComponentInChildren<Canvas>().sortingOrder = 20;
                 _detail.SetActive(false);
                 _navigation = root.GetComponent<ItemMenuNavigation>();
-                _binding = new TradePanelBinding(root, _navigation, service, () => { }, new Upgrades.UpgradeService(_inventory, _assets), _assets);
+                _binding = new TradePanelBinding(root, _navigation, service, new TutorialController(new GameProgress(), new ClockController()), () => { }, new Upgrades.UpgradeService(_inventory, _assets), _assets);
                 _navigation.SelectFirst();
             }
             else if (_stage == 1)

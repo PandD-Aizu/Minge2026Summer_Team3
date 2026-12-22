@@ -339,17 +339,6 @@ namespace Controller
             return true;
         }
 
-        /// <summary>初回の魚の取引と同時に保存する次の案内段階を設定する</summary>
-        /// <param name="data">確定前の進行スナップショット</param>
-        /// <example>魚の売却や直接交換の保存時に呼ぶ</example>
-        internal void PrepareFirstExchangeSave(GameplaySaveData data)
-        {
-            if (CurrentStep != TutorialStep.ExchangeFirstFish) return;
-            data.tutorial.step = (int)TutorialStep.TalkToRadioAfterFirstExchange;
-            if (!data.progress.storyFlags.Contains((int)StoryFlag.FirstExchangeCompleted))
-                data.progress.storyFlags.Add((int)StoryFlag.FirstExchangeCompleted);
-        }
-
         /// <summary>交換が完了したことを通知し、夜釣りへ進める</summary>
         /// <returns>チュートリアルが進んだ場合はtrue</returns>
         /// <example>交換成功後に呼ぶ</example>
