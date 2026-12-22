@@ -237,14 +237,25 @@ namespace AutoNets
                     int hour = (int)(last % SecondsPerDay / 3600);
                     bool night = rules?.NightFishAt(seconds) ?? GameProgress.GetTimeOfDay(hour) == TimeOfDay.Night;
                     var pool = night ? _night : _day;
-                    if (pool.fish.Length == 0) continue;
+                // まとめて時間が進んだ場合も各捕獲時刻の魚種制限を使う
+                FishDefinition forced = null;
+                if (rules?.ActiveItemAt(WeeklyRuleEffect.OnlyFish, seconds) is int target)
+                {
+                    forced = _assets.Items.FindById(target) as FishDefinition;
+                    if (forced == null || forced.IsSpecialFishingOnly || target == WeeklyRuleService.RedFishId) continue;
+                }
+                else if (rules?.ActiveItemAt(WeeklyRuleEffect.ExcludeFish, seconds) is int excluded)
+                {
+                    pool = new Pool(pool.fish.Where(f => f.ItemId != excluded));
+                }
+                if (forced == null && pool.fish.Length == 0) continue;
                     float rarity = rules?.RarityMultiplierAt(seconds) ?? 1f;
                     long quantity = (long)amount * (rules?.PassiveMultiplierAt(seconds) ?? 1);
                     if (total + quantity > int.MaxValue) return false;
                     total += (int)quantity;
                     for (int j = 0; j < quantity; j++)
                     {
-                        var fish = Draw(pool, progress, rarity);
+                    var fish = forced ?? Draw(pool, progress, rarity);
                         counts.TryGetValue(fish.ItemId, out int count);
                         counts[fish.ItemId] = count + 1;
                         (catches ??= new()).Add((i, fish));

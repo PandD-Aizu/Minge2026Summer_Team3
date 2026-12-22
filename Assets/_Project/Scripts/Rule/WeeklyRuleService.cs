@@ -313,6 +313,19 @@ public sealed partial class WeeklyRuleService : ITickable, IDisposable
     /// <returns>保存値が有効で復元できた場合true</returns>
     /// <example>通常のロードと週初めの再挑戦で呼ぶ</example>
     public bool Restore(WeeklyRuleSaveData data)
+        => Restore(data, false);
+
+    /// <summary>復元処理と同じ条件で掟を検証し、現在の進捗や通知には触れない</summary>
+    /// <param name="data">検査する掟の保存値</param>
+    /// <returns>適用可能ならtrue</returns>
+    /// <example>週初めのデータを書き込む前に呼ぶ</example>
+    internal bool CanRestore(WeeklyRuleSaveData data) => Restore(data, true);
+
+    /// <summary>保存値を検証し、検査だけの場合は適用前に終了する</summary>
+    /// <param name="data">保存された掟</param><param name="validateOnly">検証だけならtrue</param>
+    /// <returns>検証または復元の成功</returns>
+    /// <example>通常のロードではvalidateOnlyをfalseにする</example>
+    private bool Restore(WeeklyRuleSaveData data, bool validateOnly)
     {
         data ??= new WeeklyRuleSaveData();
         if (data.week < 0 || data.fishCount < 0 || data.misses < 0
@@ -348,6 +361,7 @@ public sealed partial class WeeklyRuleService : ITickable, IDisposable
 
         restored.day ??= new RuleDay { morning = MorningId };
         if (restored.week > 0 && !restored.day.IsValid(restored.firstMorning)) return false;
+        if (validateOnly) return true;
         restored.day.held ??= new();
 
         // 旧形式には日ごとのアジの匹数がないため、復元日の獲得分から数え始める
