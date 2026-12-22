@@ -94,6 +94,12 @@ namespace SaveSettings
                 MigrateSpecialQuota(data.gameplay);
                 MigrateSpecialQuota(data.weekStart);
                 _weekStartState = data.hasWeekStart ? Clone(data.weekStart) : null;
+                // 網追加前の週初めには網を所有していないため、返金時に現在の網を引き継がない
+                if (_weekStartState?.economy is EconomySnapshotData checkpointEconomy && !checkpointEconomy.hasAutoNets)
+                {
+                    checkpointEconomy.hasAutoNets = true;
+                    checkpointEconomy.autoNets = new AutoNetState();
+                }
                 if (data.hasGameplay && data.gameplay != null)
                 {
                     // 旧版で期限超過後の蓄積が保存された場合は、同じノルマの有効な出発点だけを使う
