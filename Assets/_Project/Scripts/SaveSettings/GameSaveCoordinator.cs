@@ -474,17 +474,26 @@ namespace SaveSettings
         private bool SaveCurrent() => SaveCurrent(0);
 
         /// <summary>所持品に仮反映した売上をノルマと一緒に保存する</summary>
-        /// <param name="revenue">今回の売上額</param>
+        /// <param name="fishRevenue">今回の魚だけの売上額、素材だけなら0</param>
         /// <returns>期限前に売却を保存できた場合true</returns>
         /// <example>交換所の売上通知より前に呼ぶ</example>
-        internal bool TrySaveSale(int revenue) => revenue > 0 && !IsQuotaDue && SaveCurrent(revenue);
+        internal bool TrySaveSale(int fishRevenue) => fishRevenue >= 0 && !IsQuotaDue
+            && SaveCurrent(fishRevenue, firstExchange: fishRevenue > 0);
+
+        /// <summary>直接交換と初回交換の進行を同じ保存に確定する</summary>
+        /// <returns>保存に成功した場合true</returns>
+        internal bool TrySaveExchange() => !IsQuotaDue && SaveCurrent(0, firstExchange: true);
+
+        /// <summary>取引の保存成功後だけ初回交換の案内を更新する</summary>
+        internal void NotifyExchangeSaved() => _tutorial.NotifyExchangeCompleted();
 
         /// <summary>通知前の売上を含む進行を一度の書き込みで確定する</summary>
         /// <param name="revenue">未通知の売上、通常保存では0</param>
         /// <param name="rodCatch">竿の釣果確定時だけ初回昼の帰還を反映する</param>
+        /// <param name="firstExchange">魚の取引時に初回交換の進行を反映する</param>
         /// <returns>保存に成功した場合true</returns>
         /// <example>通常保存ではSaveCurrent(0)を呼ぶ</example>
-        private bool SaveCurrent(int revenue, bool rodCatch = false)
+        private bool SaveCurrent(int revenue, bool rodCatch = false, bool firstExchange = false)
         {
             if (_disposed) return false;
             var data = _save.LoadSaveData();
@@ -493,6 +502,7 @@ namespace SaveSettings
 
             var gameplay = CaptureSnapshot();
             if (rodCatch) _tutorial.PrepareFirstCatchSave(gameplay);
+            if (firstExchange) _tutorial.PrepareFirstExchangeSave(gameplay);
             if (revenue > 0 && gameplay.hasQuota && _quota.CurrentQuota?.Type == QuotaData.QuotaType.EarnMoney)
                 gameplay.quotaProgress = (int)Math.Min(int.MaxValue, (long)gameplay.quotaProgress + revenue);
             data.hasGameplay = true;

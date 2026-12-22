@@ -176,21 +176,29 @@ namespace AutoNets
         /// <summary>時間帯の魚を重み付きで一匹選ぶ</summary>
         /// <param name="pool">時間帯の候補</param><param name="progress">当日の進行度</param>
         /// <param name="rarity">捕獲時点の最高ランクの出現倍率</param>
-        /// <returns>選ばれた魚</returns><example>到来した周期ごとに呼ぶ</example>
-        private FishDefinition Draw(Pool pool, double progress, float rarity)
+        /// <param name="excluded">捕獲できない魚ID</param>
+        /// <returns>選ばれた魚、候補がなければnull</returns><example>到来した周期ごとに呼ぶ</example>
+        private FishDefinition Draw(Pool pool, double progress, float rarity, int? excluded)
         {
             double total = 0;
+            FishDefinition last = null;
             for (int i = 0; i < pool.fish.Length; i++)
-                total += FishSpawnLottery.Weight(pool.fish[i], rarity) * Weight(pool.ranks[i], progress, Settings.ValueBiasPerProgress);
-
-            // 乱数がちょうど1でも最後の候補を返す
-            double target = _random() * total;
-            for (int i = 0; i < pool.fish.Length - 1; i++)
             {
+                if (pool.fish[i].ItemId == excluded) continue;
+                total += FishSpawnLottery.Weight(pool.fish[i], rarity) * Weight(pool.ranks[i], progress, Settings.ValueBiasPerProgress);
+                last = pool.fish[i];
+            }
+            if (last == null) return null;
+
+            // 乱数がちょうど1でも最後の有効候補を返す
+            double target = _random() * total;
+            for (int i = 0; i < pool.fish.Length; i++)
+            {
+                if (pool.fish[i].ItemId == excluded) continue;
                 target -= FishSpawnLottery.Weight(pool.fish[i], rarity) * Weight(pool.ranks[i], progress, Settings.ValueBiasPerProgress);
                 if (target < 0) return pool.fish[i];
             }
-            return pool.fish[pool.fish.Length - 1];
+            return last;
         }
 
         /// <summary>到来済みの全周期と時計の巻き戻りを一回の保存にまとめる</summary>
@@ -237,14 +245,24 @@ namespace AutoNets
                     int hour = (int)(last % SecondsPerDay / 3600);
                     bool night = rules?.NightFishAt(seconds) ?? GameProgress.GetTimeOfDay(hour) == TimeOfDay.Night;
                     var pool = night ? _night : _day;
-                    if (pool.fish.Length == 0) continue;
+                    int? excluded = rules?.ActiveItemAt(WeeklyRuleEffect.ExcludeFish, seconds);
+                    FishDefinition forced = null;
+                    if (rules?.ActiveItemAt(WeeklyRuleEffect.OnlyFish, seconds) is int forcedId)
+                    {
+                        // 通常の昼夜抽選より指定魚を優先するが、専用魚は網では捕獲しない
+                        forced = _assets.Items.FindById(forcedId) as FishDefinition;
+                        if (forced == null || forced.IsSpecialFishingOnly || forcedId == WeeklyRuleService.RedFishId
+                            || forcedId == excluded) continue;
+                    }
+                    else if (!pool.fish.Any(fish => fish.ItemId != excluded)) continue;
+
                     float rarity = rules?.RarityMultiplierAt(seconds) ?? 1f;
                     long quantity = (long)amount * (rules?.PassiveMultiplierAt(seconds) ?? 1);
                     if (total + quantity > int.MaxValue) return false;
                     total += (int)quantity;
                     for (int j = 0; j < quantity; j++)
                     {
-                        var fish = Draw(pool, progress, rarity);
+                        var fish = forced ?? Draw(pool, progress, rarity, excluded);
                         counts.TryGetValue(fish.ItemId, out int count);
                         counts[fish.ItemId] = count + 1;
                         (catches ??= new()).Add((i, fish));

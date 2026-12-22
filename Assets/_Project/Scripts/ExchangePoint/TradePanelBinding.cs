@@ -6,7 +6,6 @@ using _Project.Scripts.Data.Fish;
 using _Project.Scripts.Data.Item;
 using _Project.Scripts.Data.Material;
 using AutoNets;
-using Controller;
 using ItemMenus;
 using MiniGame;
 using TMPro;
@@ -33,7 +32,6 @@ namespace ExchangePoint
         private readonly Dictionary<Transform, Offer> _offers = new();
         private readonly ExchangePointService _service;
         private readonly UpgradeService _upgrades;
-        private readonly TutorialController _tutorial;
         private readonly ItemMenuNavigation _navigation;
         private readonly TMP_Text _balance;
         private readonly TMP_FontAsset _font;
@@ -59,16 +57,15 @@ namespace ExchangePoint
 
         /// <summary>既存一覧の枠を商品データから構築する</summary>
         /// <param name="root">ロード済み一覧</param><param name="navigation">既存カーソル</param>
-        /// <param name="service">取引サービス</param><param name="tutorial">進行通知先</param><param name="open">詳細を開く操作</param>
+        /// <param name="service">取引サービス</param><param name="open">詳細を開く操作</param>
         /// <param name="upgrades">強化の購入と能力状態</param>
         /// <param name="assets">共有する取引データと表示素材</param>
         /// <example>一覧ロード後に一度生成する</example>
         public TradePanelBinding(GameObject root, ItemMenuNavigation navigation, ExchangePointService service,
-            TutorialController tutorial, Action open, UpgradeService upgrades, EconomyAssets assets)
+            Action open, UpgradeService upgrades, EconomyAssets assets)
         {
             _service = service;
             _upgrades = upgrades;
-            _tutorial = tutorial;
             _navigation = navigation;
             _assets = assets;
             _font = assets.Font;
@@ -584,7 +581,6 @@ namespace ExchangePoint
                 : _selected.Mode == 1 ? _service.TryBuy(_selected.Item, _quantity, out error)
                 : _service.TryExchange(_selected.Recipe, _quantity, out error);
             _result = success ? "取引が完了した" : error;
-            if (success && (_selected.Mode == 0 || _selected.Mode == 2)) _tutorial.NotifyExchangeCompleted();
             _quantity = Math.Min(_quantity, Math.Max(1, Maximum()));
 
             // 売り切ったら詳細を開いたまま次の商品へ移し、次の確定で全数を売れるようにする

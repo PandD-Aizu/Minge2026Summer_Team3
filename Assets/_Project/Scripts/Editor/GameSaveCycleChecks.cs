@@ -24,6 +24,7 @@ public static class GameSaveCycleChecks
         Debug.Log(TutorialRetryChecks.Run());
         Debug.Log(TutorialRetryChecks.RunAsync().GetAwaiter().GetResult());
         Debug.Log(FishingMiniGameChecks.Run());
+        AutoNetChecks.Run();
     }
 
     /// <summary>保存の復元、夜と朝の自動保存、週末の達成と週初めへの復帰を検証する</summary>
@@ -34,6 +35,10 @@ public static class GameSaveCycleChecks
     {
         RunManualSaveAndRestore();
         RunFirstCatchRestart();
+        RunFirstExchangeRestart(false);
+        RunFirstExchangeRestart(true);
+        RunFirstExchangeRestart(false, true);
+        RunInputAfterCaptureFailure();
         RunFishingAcrossMorning();
         RunRuleSaveAndRestore();
         RunTutorialSaveAndResume();
@@ -79,6 +84,82 @@ public static class GameSaveCycleChecks
         Check(f.Tutorial.NotifyFishCaught() && !f.Tutorial.NotifyFishCaught()
             && f.Progress.GameSeconds.CurrentValue == resumed.Progress.GameSeconds.CurrentValue,
             "演出終了時の進行と再開時の進行が異なる");
+    }
+
+    /// <summary>初回の売却、直接交換、一括売却の直後に保存済みの案内と所持品が一致するか検証する</summary>
+    /// <param name="direct">直接交換ならtrue</param>
+    /// <param name="batch">一括売却ならtrue</param>
+    private static void RunFirstExchangeRestart(bool direct, bool batch = false)
+    {
+        using var f = new Fixture(withPresenter: true);
+        f.SetTutorialStep(TutorialStep.ExchangeFirstFish);
+        f.Progress.SetStoryFlag(StoryFlag.FirstFishingCompleted);
+        f.RestoreEconomy(100, 1, 0);
+        var fish = (_Project.Scripts.Data.Fish.FishDefinition)f.Exchange.Catalog.FindById(1001);
+        var recipe = EconomyChecks.Assets.Recipes[0];
+        Check(f.Coordinator.SaveManual(), "初回交換の事前保存");
+
+        bool Trade() => direct ? f.Exchange.TryExchange(recipe, 1, out _)
+            : batch ? f.Exchange.TrySellAll(1, fish.SellPrice, out _)
+            : f.Exchange.TrySell(fish, 1, out _);
+        using (new FileStream(f.SavePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Check(!Trade() && f.Tutorial.CurrentStep == TutorialStep.ExchangeFirstFish
+                && !f.Progress.HasStoryFlag(StoryFlag.FirstExchangeCompleted)
+                && f.Inventory.GetCount(1001) == 1 && f.Inventory.Balance == 100,
+                "初回交換の保存失敗で進行や所持品が変化した");
+
+        Check(Trade() && f.Tutorial.CurrentStep == TutorialStep.TalkToRadioAfterFirstExchange,
+            "初回交換の進行が更新されない");
+        using var resumed = new Fixture(f.SavePath, false);
+        Check(resumed.Tutorial.CurrentStep == TutorialStep.TalkToRadioAfterFirstExchange
+            && resumed.Progress.HasStoryFlag(StoryFlag.FirstExchangeCompleted)
+            && resumed.Inventory.GetCount(1001) == 0
+            && resumed.Inventory.Balance == (direct ? 100 : 100 + fish.SellPrice),
+            "初回交換直後の再開で進行と所持品が一致しない");
+        Check(resumed.Tutorial.NotifyRadioInteracted(), "再開後のラジオで進行できない");
+    }
+
+    /// <summary>捕獲中の釣り終了から遷移失敗で現場に戻った場合の入力マップを検証する</summary>
+    private static void RunInputAfterCaptureFailure()
+    {
+        var player = new GameObject("Input restore check");
+        var actions = new PlayerInputAction();
+        using var menus = new Input.MenuInputService();
+        try
+        {
+            var reader = player.AddComponent<PlayerInputReader>();
+            reader.Construct(actions, menus);
+            var mode = new Input.InputModeService(actions);
+            Check(reader.CanStartGameplayAction, "通常操作の初期状態");
+            mode.SwitchToMiniGame();
+            var capture = reader.BlockGameplayInput();
+            var presentation = reader.BlockGameplayInput();
+
+            // 釣り終了時にはまだ捕獲中なので、通常入力を有効化しない
+            actions.MiniGame.Disable();
+            reader.RestorePlayerMapAfterGameplayBlock();
+            Check(!actions.Player.enabled && !reader.CanOpenPauseMenu, "捕獲中に通常入力を解放した");
+            presentation.Dispose();
+            Check(!actions.Player.enabled && !reader.CanStartGameplayAction, "別の入力制限を無視した");
+            capture.Dispose();
+            Check(actions.Player.enabled && !actions.MiniGame.enabled && reader.CanStartGameplayAction
+                && reader.CanOpenPauseMenu, "捕獲終了後の通常操作が復元されない");
+
+            // 次のシーンへ移る場合は古いプレイヤーの保留を破棄する
+            mode.SwitchToMiniGame();
+            var leaving = reader.BlockGameplayInput();
+            actions.MiniGame.Disable();
+            reader.RestorePlayerMapAfterGameplayBlock();
+            player.SetActive(false);
+            leaving.Dispose();
+            Check(!actions.Player.enabled, "無効になったプレイヤーが入力を再開した");
+        }
+        finally
+        {
+            Object.DestroyImmediate(player);
+            actions.Disable();
+            Object.DestroyImmediate(actions.asset);
+        }
     }
 
     /// <summary>投竿中に朝を迎えたときは選択を保留し、釣り終了後に一度だけ受け付ける</summary>
@@ -443,15 +524,27 @@ public static class GameSaveCycleChecks
                 && resumed.Inventory.GetCount(1001) == 3 && resumed.Inventory.Balance == 7500 + fish.SellPrice,
                 "売却直後の再開で所持品と売上ノルマが一致しない");
 
-        // 書き込みを拒否した後に同じ見積もりで再試行できることを確認する
-        Check(fixture.Exchange.TryGetSale(out var counts, out long revenue) && counts[1001] == 3, "一括売却の見積もり");
+        // 素材の単品売却は残高だけに反映し、魚との一括売却でも魚の売上だけを数える
+        var can = (_Project.Scripts.Data.Material.MaterialDefinition)fixture.Exchange.Catalog.FindById(4003);
+        fixture.Inventory.Add(can.ItemId, 3);
+        Check(fixture.Exchange.TrySell(can, 1, out error)
+            && fixture.Quota.Progress == fish.SellPrice
+            && fixture.Save.LoadSaveData().gameplay.quotaProgress == fish.SellPrice, "素材売却が魚のノルマに加算された");
+        int balanceBefore = fixture.Inventory.Balance;
+        Check(fixture.Exchange.TryGetSale(out var counts, out long revenue)
+            && counts[1001] == 3 && counts[can.ItemId] == 2, "魚と素材の一括売却の見積もり");
+        long fishRevenue = 3L * fixture.Exchange.SalePrice(fish);
         using (new FileStream(fixture.SavePath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            Check(!fixture.Exchange.TrySellAll(3, revenue, out _) && fixture.Quota.Progress == fish.SellPrice
-                && fixture.Inventory.GetCount(1001) == 3 && fixture.Inventory.Balance == 7500 + fish.SellPrice,
+            Check(!fixture.Exchange.TrySellAll(5, revenue, out _) && fixture.Quota.Progress == fish.SellPrice
+                && fixture.Inventory.GetCount(1001) == 3 && fixture.Inventory.Balance == balanceBefore,
                 "一括売却の保存失敗で進行が変わった");
-        Check(fixture.Exchange.TrySellAll(3, revenue, out error)
-            && fixture.Save.LoadSaveData().gameplay.quotaProgress == fish.SellPrice + revenue
-            && fixture.Quota.Progress == fish.SellPrice + revenue, "一括売却の売上が一度だけ反映されない");
+        Check(fixture.Exchange.TrySellAll(5, revenue, out error)
+            && fixture.Inventory.Balance == balanceBefore + revenue
+            && fixture.Save.LoadSaveData().gameplay.quotaProgress == fish.SellPrice + fishRevenue
+            && fixture.Quota.Progress == fish.SellPrice + fishRevenue, "魚の売上だけが一度加算されない");
+        using (var resumed = new Fixture(fixture.SavePath, false))
+            Check(resumed.Inventory.Balance == balanceBefore + revenue
+                && resumed.Quota.Progress == fish.SellPrice + fishRevenue, "一括売却後の再開で売上が変わった");
 
         fixture.Progress.StartNight();
         fixture.RestoreEconomy(12000, 6, 2);
