@@ -18,6 +18,7 @@ MonoBehaviour:
   _purchasePrice: 100
   _fishImage: {fileID: 21300000, guid: 5e0c51a537ef2b14f949a8d47ab2ceaf, type: 3}
   _isAbnormal: 0
+  _specialFishingOnly: 0
   _miniGameSettings:
   - {fileID: 11400000, guid: 4e889da42eb92484abd5453731d96544, type: 2}
   - {fileID: 11400000, guid: 042d6b8879c971b4298a9f27de569cee, type: 2}

@@ -15,8 +15,10 @@ MonoBehaviour:
   itemId: 1008
   itemName: "\u30AB\u30EF\u30CF\u30AE"
   description: "\u76AE\u304C\u7C21\u5358\u306B\u306F\u304C\u308C\u308B\u9B5A\u3002\u305D\u308C\u304C\u305D\u306E\u307E\u307E\u540D\u524D\u306B\u306A\u3063\u305F\u3002\u307B\u304B\u306B\u3082\u7279\u5FB4\u306F\u3042\u3063\u305F\u306F\u305A\u3002"
+  _purchasePrice: 100
   _fishImage: {fileID: 21300000, guid: 70a58320394bd234b99cc8cce101eee2, type: 3}
   _isAbnormal: 0
+  _specialFishingOnly: 0
   _miniGameSettings:
   - {fileID: 11400000, guid: 4e889da42eb92484abd5453731d96544, type: 2}
   - {fileID: 11400000, guid: 042d6b8879c971b4298a9f27de569cee, type: 2}

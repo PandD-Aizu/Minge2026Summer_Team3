@@ -289,6 +289,16 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""PressF"",
+                    ""type"": ""Button"",
+                    ""id"": ""625a3b21-6080-406f-9e19-19dd90f52c05"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -313,6 +323,17 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
                     ""action"": ""Cancel"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""dc5b2c2f-0b4f-43c8-a9f7-eef951294888"",
+                    ""path"": ""<Keyboard>/f"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""PressF"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 }
             ]
         }
@@ -331,6 +352,7 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
         m_MiniGame = asset.FindActionMap("MiniGame", throwIfNotFound: true);
         m_MiniGame_Stop = m_MiniGame.FindAction("Stop", throwIfNotFound: true);
         m_MiniGame_Cancel = m_MiniGame.FindAction("Cancel", throwIfNotFound: true);
+        m_MiniGame_PressF = m_MiniGame.FindAction("PressF", throwIfNotFound: true);
     }
 
     ~@PlayerInputAction()
@@ -565,6 +587,7 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
     private List<IMiniGameActions> m_MiniGameActionsCallbackInterfaces = new List<IMiniGameActions>();
     private readonly InputAction m_MiniGame_Stop;
     private readonly InputAction m_MiniGame_Cancel;
+    private readonly InputAction m_MiniGame_PressF;
     /// <summary>
     /// Provides access to input actions defined in input action map "MiniGame".
     /// </summary>
@@ -584,6 +607,10 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "MiniGame/Cancel".
         /// </summary>
         public InputAction @Cancel => m_Wrapper.m_MiniGame_Cancel;
+        /// <summary>
+        /// Provides access to the underlying input action "MiniGame/PressF".
+        /// </summary>
+        public InputAction @PressF => m_Wrapper.m_MiniGame_PressF;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -616,6 +643,9 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
             @Cancel.started += instance.OnCancel;
             @Cancel.performed += instance.OnCancel;
             @Cancel.canceled += instance.OnCancel;
+            @PressF.started += instance.OnPressF;
+            @PressF.performed += instance.OnPressF;
+            @PressF.canceled += instance.OnPressF;
         }
 
         /// <summary>
@@ -633,6 +663,9 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
             @Cancel.started -= instance.OnCancel;
             @Cancel.performed -= instance.OnCancel;
             @Cancel.canceled -= instance.OnCancel;
+            @PressF.started -= instance.OnPressF;
+            @PressF.performed -= instance.OnPressF;
+            @PressF.canceled -= instance.OnPressF;
         }
 
         /// <summary>
@@ -737,5 +770,12 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnCancel(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "PressF" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnPressF(InputAction.CallbackContext context);
     }
 }

@@ -170,6 +170,44 @@ namespace _Project.Scripts.Fishing
             return Disposable.Create(() => ReleaseReservation(version));
         }
 
+        /// <summary>
+        /// デバッグ釣り専用の予約処理。
+        /// 魚影の接近判定を必要とせず、現在の魚影を確保する。
+        /// </summary>
+        public System.IDisposable TryReserveForDebug()
+        {
+            if (!isActiveAndEnabled)
+            {
+                Debug.LogWarning("デバッグ予約失敗：FishingSpotが無効です", this);
+                return null;
+            }
+
+            if (_shadow == null || !_shadow.gameObject.activeInHierarchy)
+            {
+                Debug.LogWarning("デバッグ予約失敗：魚影が出現していません", this);
+                return null;
+            }
+
+            if (_isReserved)
+            {
+                Debug.LogWarning("デバッグ予約失敗：すでに予約されています", this);
+                return null;
+            }
+
+            int version = ++_reservationVersion;
+
+            _isReserved = true;
+            _isShadowReserved = false;
+            _returningToCenter = false;
+
+            _movementTarget = PickSwimTarget();
+            _shadow.SetInteractionAvailable(false);
+
+            Debug.Log("デバッグ予約成功：魚影を確保しました", this);
+
+            return Disposable.Create(() => ReleaseReservation(version));
+        }
+
         /// <summary>現行の予約だけを解放して魚影の遊泳を再開する</summary>
         /// <param name="version">確保時の世代番号</param>
         private void ReleaseReservation(int version)
