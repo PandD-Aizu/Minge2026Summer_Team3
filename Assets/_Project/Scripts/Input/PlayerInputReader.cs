@@ -10,9 +10,13 @@ public class PlayerInputReader : MonoBehaviour
     private InventoryData.StagePlacements _placements;
     private InventoryData.IHeldPlaceable[] _placeableItems;
     private CharacterController _player;
+    private InventoryData.FishLampService _fishLamp;
+    private SaveSettings.GameSaveCoordinator _save;
+    private System.Func<bool> _collectFishLamp;
     private Input.MenuInputService _menuInput;
 
     private int _movementBlockCount;
+    private int _dodgeBlockCount;
     private int _gameplayBlockCount;
     private Vector2 _navigationInput;
 
@@ -20,6 +24,9 @@ public class PlayerInputReader : MonoBehaviour
     public bool IsMenuOpen => _menuInput != null && _menuInput.IsOpen;
     public bool CanStartGameplayAction => isActiveAndEnabled && _inputActions != null
         && _inputActions.Player.enabled && !IsGameplayInputBlocked && !IsMenuOpen && _movementBlockCount == 0;
+    public bool CanOpenPauseMenu => CanStartGameplayAction || (isActiveAndEnabled && _inputActions != null
+        && _inputActions.Player.enabled && !IsGameplayInputBlocked && !IsMenuOpen
+        && _dodgeBlockCount == 1 && _movementBlockCount == 1);
     public Vector2 NavigationInput => IsGameplayInputBlocked ? Vector2.zero : _navigationInput;
     public Vector2 MoveInput => _movementBlockCount > 0 || IsMenuOpen ? Vector2.zero : NavigationInput;
 
@@ -30,6 +37,19 @@ public class PlayerInputReader : MonoBehaviour
     {
         _movementBlockCount++;
         return Disposable.Create(() => _movementBlockCount--);
+    }
+
+    /// <summary>回避中の歩行を制限し、ポーズへの切り替えを許可する</summary>
+    /// <returns>回避終了時に解除する操作制限</returns>
+    public System.IDisposable BlockDodgeMovement()
+    {
+        var movement = BlockMovement();
+        _dodgeBlockCount++;
+        return Disposable.Create(() =>
+        {
+            _dodgeBlockCount--;
+            movement.Dispose();
+        });
     }
 
     /// <summary>会話中の歩行とゲーム操作を止め、解除用のオブジェクトを返す</summary>
@@ -49,10 +69,15 @@ public class PlayerInputReader : MonoBehaviour
     private readonly Subject<Unit> _interactPressed = new();
     private readonly Subject<Unit> _inventoryPressed = new();
     private readonly Subject<Unit> _cancelPressed = new();
+    private readonly Subject<Unit> _scoopPressed = new();
+    private readonly Subject<Unit> _dodgePressed = new();
 
     public Observable<Unit> OnInteractPressed => _interactPressed;
     public Observable<Unit> OnInventoryPressed => _inventoryPressed;
     public Observable<Unit> OnCancelPressed => _cancelPressed;
+    public Observable<Unit> OnScoopPressed => _scoopPressed;
+    public Observable<Unit> OnDodgePressed => _dodgePressed;
+    public bool IsGrounded => _player != null && _player.isGrounded;
 
     /// <summary>共通入力とメニューの状態を受け取り、キー入力を購読する</summary>
     /// <param name="inputActions">ゲーム全体で共有する入力アクション</param>
@@ -81,6 +106,12 @@ public class PlayerInputReader : MonoBehaviour
         _inputActions.Player.Cancel.OnPerformedAsObservable()
             .Where(_ => !IsGameplayInputBlocked)
             .Subscribe(_ => _cancelPressed.OnNext(Unit.Default)).AddTo(this);
+        _inputActions.Player.Scoop.OnPerformedAsObservable()
+            .Where(_ => CanStartGameplayAction)
+            .Subscribe(_ => _scoopPressed.OnNext(Unit.Default)).AddTo(this);
+        _inputActions.Player.Dodge.OnPerformedAsObservable()
+            .Where(_ => CanStartGameplayAction)
+            .Subscribe(_ => _dodgePressed.OnNext(Unit.Default)).AddTo(this);
 
         if (isActiveAndEnabled)
         {
@@ -99,11 +130,39 @@ public class PlayerInputReader : MonoBehaviour
         _placeableItems = GetComponents<InventoryData.IHeldPlaceable>();
     }
 
+    /// <summary>集魚灯の手持ち状態と保存処理を入力へ接続する</summary>
+    /// <param name="lamp">共有する集魚灯の状態</param>
+    /// <param name="save">設置を保存する進行管理</param>
+    [Inject]
+    private void BindFishLamp(InventoryData.FishLampService lamp, SaveSettings.GameSaveCoordinator save)
+    {
+        _fishLamp = lamp;
+        _save = save;
+    }
+
+    /// <summary>釣り場の集魚灯が近くにいる場合の回収操作を登録する</summary>
+    /// <param name="collect">入力を消費した場合trueを返す処理</param>
+    public void SetFishLampInteraction(System.Func<bool> collect) => _collectFishLamp = collect;
+
+    private System.Func<bool> _collectAutoNet;
+
+    /// <summary>網の回収処理を登録する</summary>
+    /// <param name="collect">入力を消費した場合trueを返す処理 解除時はnull</param>
+    public void SetAutoNetInteraction(System.Func<bool> collect) => _collectAutoNet = collect;
+
     /// <summary>手持ちアイテムの設置を優先し、同じJで会話や釣りを開始するのを防ぐ</summary>
     /// <example>インベントリを閉じた決定入力はフィールドへ引き継がない</example>
     private void DispatchInteract()
     {
         if (_menuInput.WasReleasedThisFrame) return;
+        var fishingScope = _fishLamp != null && _fishLamp.Armed
+            ? UnityEngine.Object.FindFirstObjectByType<LifetimeScopes.FishingSceneLifetimeScope>() : null;
+        if (CanStartGameplayAction && fishingScope != null && fishingScope.gameObject.scene == gameObject.scene)
+        {
+            _save.TryPlaceFishLamp(_player);
+            return;
+        }
+        if (CanStartGameplayAction && _collectFishLamp != null && _collectFishLamp()) return;
         if (CanStartGameplayAction && _placeableItems != null)
         {
             foreach (var item in _placeableItems)
@@ -116,6 +175,8 @@ public class PlayerInputReader : MonoBehaviour
                 return;
             }
         }
+
+        if (CanStartGameplayAction && _collectAutoNet != null && _collectAutoNet()) return;
 
         _interactPressed.OnNext(Unit.Default);
     }
@@ -140,6 +201,8 @@ public class PlayerInputReader : MonoBehaviour
         _interactPressed.Dispose();
         _inventoryPressed.Dispose();
         _cancelPressed.Dispose();
+        _scoopPressed.Dispose();
+        _dodgePressed.Dispose();
     }
 
 }

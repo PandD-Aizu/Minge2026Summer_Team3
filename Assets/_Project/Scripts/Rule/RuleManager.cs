@@ -6,6 +6,7 @@ public class RuleManager : MonoBehaviour
 {
     [SerializeField] private RuleData currentRule;
     [SerializeField] private List<RuleData> dailyRules = new List<RuleData>();
+    [SerializeField] private List<RuleData> firstNightTutorialRules = new List<RuleData>();
     [SerializeField] private CatchExactCount catchExactCount;
     [SerializeField] private DontSellFish dontSellFish;
     [SerializeField] private MustCatchFish mustCatchFish;
@@ -15,6 +16,7 @@ public class RuleManager : MonoBehaviour
 
     public RuleData CurrentRule => currentRule;
     public IReadOnlyList<RuleData> DailyRules => dailyRules;
+    public IReadOnlyList<RuleData> FirstNightTutorialRules => firstNightTutorialRules;
     public event Action<RuleData> CurrentRuleChanged;
     public event Action DailyRulesChanged;
 
@@ -38,6 +40,25 @@ public class RuleManager : MonoBehaviour
 
         dailyRules.Add(rule);
         DailyRulesChanged?.Invoke();
+    }
+
+    /// <summary>初回夜の候補から掟を選び、既存ルール帳へ確定を通知する</summary>
+    /// <param name="rule">確定するTutorialNarrative RuleData</param>
+    /// <returns>候補に登録された掟を選べた場合はtrue</returns>
+    /// <example>夜の掟選択Presenterが決定入力を受けたときに呼ぶ</example>
+    public bool SelectTutorialRule(RuleData rule)
+    {
+        if (rule == null || rule.ruleType != RuleType.TutorialNarrative
+            || firstNightTutorialRules == null || !firstNightTutorialRules.Contains(rule))
+            return false;
+
+        if (activeRule != null)
+            activeRule.ClearRule();
+
+        activeRule = null;
+        currentRule = rule;
+        CurrentRuleChanged?.Invoke(currentRule);
+        return true;
     }
 
     public void ActivateRule()
@@ -66,7 +87,7 @@ public class RuleManager : MonoBehaviour
 
     public void EndRule()
     {
-        if (activeRule == mustCatchFish)
+        if (activeRule == mustCatchFish && mustCatchFish != null)
             mustCatchFish.OnFishingEnded();
 
         if (activeRule != null)
@@ -80,18 +101,20 @@ public class RuleManager : MonoBehaviour
     // ゲーム内イベントの入口。釣り・販売側から RuleManager に通知します。
     public void OnFishCaught(string fishName)
     {
-        if (activeRule == catchExactCount) catchExactCount.OnFishCaught(fishName);
-        else if (activeRule == mustCatchFish) mustCatchFish.OnFishCaught(fishName);
+        if (activeRule == null) return;
+
+        if (activeRule == catchExactCount && catchExactCount != null) catchExactCount.OnFishCaught(fishName);
+        else if (activeRule == mustCatchFish && mustCatchFish != null) mustCatchFish.OnFishCaught(fishName);
     }
 
     public void OnFishSold(string fishName)
     {
-        if (activeRule == dontSellFish) dontSellFish.OnFishSell(fishName);
+        if (activeRule == dontSellFish && dontSellFish != null) dontSellFish.OnFishSell(fishName);
     }
 
     public void OnMinigameCompleted(bool succeeded)
     {
-        if (activeRule == hardMinigame) hardMinigame.OnMinigameCompleted(succeeded);
+        if (activeRule == hardMinigame && hardMinigame != null) hardMinigame.OnMinigameCompleted(succeeded);
     }
 
     private RuleBehaviour GetRuleBehaviour(RuleType ruleType)

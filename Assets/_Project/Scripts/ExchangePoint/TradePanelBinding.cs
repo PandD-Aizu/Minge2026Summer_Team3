@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using _Project.Scripts.Fishing;
 using _Project.Scripts.Data;
 using _Project.Scripts.Data.Fish;
 using _Project.Scripts.Data.Item;
+using _Project.Scripts.Data.Material;
+using AutoNets;
 using Controller;
 using ItemMenus;
+using MiniGame;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -20,8 +24,11 @@ namespace ExchangePoint
             public ItemDefinition Item;
             public ExchangeRecipeDefinition Recipe;
             public UpgradeDefinition Upgrade;
+            public bool NetUpgrade;
+            public bool AllItems;
             public int Mode;
             public TMP_Text Label;
+            public Image RankStripe;
         }
         private readonly Dictionary<Transform, Offer> _offers = new();
         private readonly ExchangePointService _service;
@@ -48,6 +55,7 @@ namespace ExchangePoint
         private float _nextInput;
         private bool _held;
         private string _result = "";
+        private long _shownItemCount, _shownRevenue;
 
         /// <summary>既存一覧の枠を商品データから構築する</summary>
         /// <param name="root">ロード済み一覧</param><param name="navigation">既存カーソル</param>
@@ -66,17 +74,16 @@ namespace ExchangePoint
             _font = assets.Font;
             navigation.ConfigureTradingTabs(_font);
             ApplyWhiteTheme(root);
-            var canvas = root.GetComponentInChildren<Canvas>(true).transform;
-            _balance = Text(canvas, "Balance", new Vector2(0.85f, 0.92f), new Vector2(0.98f, 0.98f));
-            _balance.color = Color.black;
-            var icon = new GameObject("Shell", typeof(RectTransform), typeof(Image));
-            icon.transform.SetParent(canvas, false);
-            var iconRect = (RectTransform)icon.transform;
-            iconRect.anchorMin = new Vector2(0.80f, 0.92f); iconRect.anchorMax = new Vector2(0.85f, 0.98f);
-            iconRect.offsetMin = iconRect.offsetMax = Vector2.zero;
-            icon.GetComponent<Image>().sprite = _assets.Shell;
-            icon.GetComponent<Image>().preserveAspect = true;
-            icon.GetComponent<Image>().raycastTarget = false;
+
+            // タブと同じ親の上端から70の範囲に所持金を収め、右20%を使う
+            var panel = navigation.Pages[0].transform.parent;
+            var split = new Vector2(0.85f, 1f);
+            _balance = Text(panel, "Balance", split, Vector2.one);
+            _balance.rectTransform.offsetMin = new Vector2(0f, -70f);
+
+            var icon = Picture(panel, "Shell", new Vector2(0.80f, 1f), split);
+            icon.rectTransform.offsetMin = _balance.rectTransform.offsetMin;
+            icon.sprite = _assets.Shell;
 
             // 既存のグリッド、スクロール領域を維持して中身だけを差し替える
             for (int mode = 0; mode < navigation.Pages.Length; mode++)
@@ -87,10 +94,12 @@ namespace ExchangePoint
                 var fitter = content.GetComponent<ContentSizeFitter>() ?? content.gameObject.AddComponent<ContentSizeFitter>();
                 fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
                 foreach (Transform child in content) { child.gameObject.SetActive(false); UnityEngine.Object.Destroy(child.gameObject); }
+                if (mode == 0)
+                    AddOffer(content, new Offer { AllItems = true, Mode = 0 }, open);
                 if (mode < 2)
                 {
                     foreach (var item in service.Catalog.Items)
-                        if (item != null && (mode == 0 ? item is FishDefinition : !(item is FishDefinition) && item.PurchasePrice > 0))
+                        if (item != null && (mode == 0 ? item is FishDefinition || item is MaterialDefinition material && material.SellPrice > 0 : !(item is FishDefinition) && item.ItemId != InventoryData.ConsumableEffects.AjiBaitId && item.PurchasePrice > 0))
                             AddOffer(content, new Offer { Item = item, Mode = mode }, open);
                 }
                 else if (mode == 2)
@@ -103,6 +112,11 @@ namespace ExchangePoint
                 {
                     foreach (var upgrade in _upgrades.Definitions)
                         AddOffer(content, new Offer { Upgrade = upgrade, Mode = 3 }, open);
+
+                    // 素材で強化する網も同じタブの操作対象にする
+                    var net = service.Catalog.FindById(AutoNetSettings.NetId);
+                    if (net != null && service.Nets?.Settings != null)
+                        AddOffer(content, new Offer { Item = net, NetUpgrade = true, Mode = 3 }, open);
                 }
             }
             Refresh();
@@ -127,7 +141,8 @@ namespace ExchangePoint
             var rect = (RectTransform)picture.transform;
             rect.anchorMin = new Vector2(0.15f, 0.45f); rect.anchorMax = new Vector2(0.85f, 0.98f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
-            picture.GetComponent<Image>().sprite = offer.Upgrade != null ? offer.Upgrade.Icon : offer.Item.ItemImage;
+            picture.GetComponent<Image>().sprite = offer.AllItems ? _assets.Shell : offer.Upgrade != null ? offer.Upgrade.Icon : offer.Item.ItemImage;
+            if (offer.Item != null) picture.GetComponent<Image>().color = offer.Item.IconTint;
             picture.GetComponent<Image>().enabled = picture.GetComponent<Image>().sprite != null;
             if (offer.Upgrade != null && offer.Upgrade.Icon == null)
             {
@@ -135,6 +150,19 @@ namespace ExchangePoint
             }
             picture.GetComponent<Image>().preserveAspect = true;
             picture.GetComponent<Image>().raycastTarget = false;
+            if (offer.Item is FishDefinition || offer.Upgrade != null || offer.NetUpgrade)
+            {
+                var stripe = new GameObject("RankStripe", typeof(RectTransform), typeof(Image), typeof(Outline));
+                var stripeRect = (RectTransform)stripe.transform;
+                stripeRect.SetParent(row.transform, false);
+                stripeRect.anchorMin = new Vector2(0f, 0.12f);
+                stripeRect.anchorMax = new Vector2(0f, 0.88f);
+                stripeRect.offsetMin = new Vector2(5f, 0f);
+                stripeRect.offsetMax = new Vector2(12f, 0f);
+                offer.RankStripe = stripe.GetComponent<Image>();
+                offer.RankStripe.raycastTarget = false;
+                stripe.GetComponent<Outline>().effectColor = new Color32(45, 45, 45, 255);
+            }
             _offers.Add(row.transform, offer);
             row.GetComponent<Button>().onClick.AddListener(() => { Select(row.transform); open(); });
         }
@@ -151,21 +179,62 @@ namespace ExchangePoint
         /// <example>画面表示時と取引後に呼ぶ</example>
         public void Refresh()
         {
+            var previousCursor = _navigation.SelectedItem;
             _balance.text = _service.Inventory.Balance.ToString("N0");
             bool saleVisibilityChanged = false;
             foreach (var pair in _offers)
             {
                 var offer = pair.Value;
+                if (offer.AllItems)
+                {
+                    offer.Label.text = "全ての売り物を売る";
+                    continue;
+                }
                 if (offer.Upgrade != null)
                 {
                     int level = _upgrades.GetLevel(offer.Upgrade);
                     var next = offer.Upgrade.GetNextStage(level);
-                    offer.Label.text = $"{offer.Upgrade.DisplayName}\nLv {level} / {offer.Upgrade.MaxLevel}\n"
-                        + (next == null ? "強化上限" : $"次の強化 {next.Price:N0}");
+                    string levelText = offer.Upgrade.Effect == UpgradeEffect.ShadowFishing
+                        ? (level == 0 ? "未解放" : $"強化 {level - 1} / 5")
+                        : offer.Upgrade.Effect == UpgradeEffect.FishLamp ? (level == 0 ? "未解放" : "解放済み")
+                        : $"Lv {level} / {offer.Upgrade.MaxLevel}";
+                    offer.Label.text = $"{offer.Upgrade.DisplayName}\n{levelText}\n"
+                        + (next == null ? "強化上限" : $"次の強化 {_upgrades.UpgradeCost(next.Price):N0}");
+                    offer.RankStripe.color = RankColor(ProgressRank(level, offer.Upgrade.MaxLevel));
+                    continue;
+                }
+
+                // 自動網も購入タブでは草だけの日の表示制限を適用する
+                if (offer.Mode == 1)
+                {
+                    bool purchaseVisible = _service.GrassShopActive
+                        ? offer.Item.ItemId == WeeklyRuleService.GrassItemId
+                        : offer.Item.ItemId != WeeklyRuleService.GrassItemId;
+                    pair.Key.gameObject.SetActive(purchaseVisible);
+                    if (!purchaseVisible) continue;
+                }
+
+                if (offer.Item.ItemId == AutoNetSettings.NetId && _service.Nets != null)
+                {
+                    offer.Label.text = offer.NetUpgrade ? $"自動網の強化\nLv {_service.Nets.Level} / {AutoNetSettings.MaxLevel}"
+                        : $"自動網\n設置数 {_service.Nets.Count} / {_service.Nets.Settings.MaxNets}";
+                    if (offer.NetUpgrade)
+                        offer.RankStripe.color = RankColor(ProgressRank(_service.Nets.Level, AutoNetSettings.MaxLevel));
                     continue;
                 }
                 int count = _service.Inventory.GetCount(offer.Item.ItemId);
                 offer.Label.text = offer.Item.ItemName + "\n所持 " + count;
+                if (offer.Item is FishDefinition fish)
+                {
+                    offer.RankStripe.color = RankColor(fish.Rank);
+                    if (offer.Mode == 0)
+                    {
+                        int price = _service.SalePrice(fish);
+                        int held = count - _service.AvailableCount(fish);
+                        offer.Label.text += price == 0 ? "\n売却不可" : $"\n売値 {price:N0}";
+                        if (held > 0) offer.Label.text += $"　保留 {held}";
+                    }
+                }
 
                 // 売却一覧は所持中の魚だけを表示し、再入手時には同じ枠を再表示する
                 if (offer.Mode != 0) continue;
@@ -176,8 +245,50 @@ namespace ExchangePoint
             }
 
             // 売り切った枠をカーソルの候補から外し、全数売却時はタブへ戻す
-            if (saleVisibilityChanged && _navigation.ActiveTab == 0) _navigation.SelectFirst();
+            if (saleVisibilityChanged && _navigation.ActiveTab == 0) _navigation.SelectItem(previousCursor);
             UpdateDetail();
+        }
+
+        /// <summary>購入済み回数を強化の5色に割り当てる</summary>
+        /// <param name="level">購入済み回数</param>
+        /// <param name="maximum">購入できる最大回数</param>
+        /// <returns>白の1から赤の5までのランク</returns>
+        /// <example>20段階の強化はLv 1〜4で白、Lv 17〜20で赤になる</example>
+        private static int ProgressRank(int level, int maximum)
+            => level <= 0 || maximum <= 0 ? 1 : Mathf.Clamp(Mathf.CeilToInt(5f * level / maximum), 1, 5);
+
+        /// <summary>魚と強化に共通のランク色を返す</summary>
+        /// <param name="rank">白の1から赤の5までのランク</param>
+        /// <returns>一覧の帯に使う色</returns>
+        /// <example>RankColor(5)で赤を取得する</example>
+        private static Color RankColor(int rank) => rank switch
+        {
+            2 => new Color32(68, 161, 82, 255),
+            3 => new Color32(51, 112, 211, 255),
+            4 => new Color32(147, 77, 193, 255),
+            5 => new Color32(205, 58, 67, 255),
+            _ => Color.white
+        };
+
+        /// <summary>売り切った商品の次に在庫がある商品枠を一覧順で探す</summary>
+        /// <returns>売却できる別の商品がなければnull</returns>
+        /// <example>売却成功後に現在の商品が在庫ゼロになったときに呼ぶ</example>
+        private RectTransform FindNextSale()
+        {
+            Transform current = null;
+            foreach (var pair in _offers)
+                if (ReferenceEquals(pair.Value, _selected)) { current = pair.Key; break; }
+
+            if (current == null || current.parent == null) return null;
+            var parent = current.parent;
+            for (int step = 1; step < parent.childCount; step++)
+            {
+                var row = parent.GetChild((current.GetSiblingIndex() + step) % parent.childCount);
+                if (_offers.TryGetValue(row, out var offer) && offer.Mode == 0 && !offer.AllItems
+                    && _service.SaleCount(offer.Item) > 0)
+                    return (RectTransform)row;
+            }
+            return null;
         }
 
         /// <summary>既存詳細パネルに数量操作と確定ボタンを接続する</summary>
@@ -265,21 +376,36 @@ namespace ExchangePoint
         private int Maximum()
         {
             if (_selected == null) return 0;
+            if (_selected.AllItems) return _shownItemCount > 0 ? 1 : 0;
+            if (_selected.NetUpgrade)
+            {
+                var nets = _service.Nets;
+                var stage = nets.Settings.GetStage(nets.Level + 1);
+                return nets.Count > 0 && stage != null
+                    && _service.Inventory.GetCount(AutoNetSettings.WoodId) >= nets.UpgradeCost(stage.wood)
+                    && _service.Inventory.GetCount(AutoNetSettings.StoneId) >= nets.UpgradeCost(stage.stone) ? 1 : 0;
+            }
+            if (_selected.Mode == 1 && _selected.Item.ItemId == AutoNetSettings.NetId && _service.Nets != null)
+                return Math.Min(_service.Nets.Settings.MaxNets - _service.Nets.Count, _service.Inventory.Balance / _selected.Item.PurchasePrice);
+            if (_selected.Mode == 1 && (_selected.Item.ItemId == InventoryData.ConsumableEffects.EnemyCompassId
+                || _selected.Item.ItemId == UpgradeService.LargeFishingGearItemId))
+                return _service.Inventory.GetCount(_selected.Item.ItemId) == 0
+                    && _service.Inventory.Balance >= _selected.Item.PurchasePrice ? 1 : 0;
             if (_selected.Upgrade != null)
             {
                 var stage = _selected.Upgrade.GetNextStage(_upgrades.GetLevel(_selected.Upgrade));
-                return stage != null && _service.Inventory.Balance >= stage.Price ? 1 : 0;
+                return stage != null && _service.Inventory.Balance >= _upgrades.UpgradeCost(stage.Price) ? 1 : 0;
             }
-            if (_selected.Mode == 0) return _service.Inventory.GetCount(_selected.Item.ItemId);
+            if (_selected.Mode == 0) return _service.SaleCount(_selected.Item);
             if (_selected.Mode == 1) return _selected.Item.PurchasePrice > 0 ? _service.Inventory.Balance / _selected.Item.PurchasePrice : 0;
-            return _selected.Recipe.CostAmount > 0 ? _service.Inventory.GetCount(_selected.Recipe.CostFish.ItemId) / _selected.Recipe.CostAmount : 0;
+            return _selected.Recipe.CostAmount > 0 ? _service.AvailableCount(_selected.Recipe.CostFish) / _selected.Recipe.CostAmount : 0;
         }
 
         /// <summary>数量を許容範囲内へ調整する</summary>
         /// <param name="delta">増減方向</param><example>＋ボタンは1を渡す</example>
         private void ChangeQuantity(int delta)
         {
-            if (_selected?.Upgrade != null) return;
+            if (_selected?.Mode == 3 || _selected?.AllItems == true) return;
             _quantity = (int)Math.Max(1L, Math.Min(Math.Max(1, Maximum()), (long)_quantity + delta));
             _result = ""; UpdateDetail();
         }
@@ -289,7 +415,7 @@ namespace ExchangePoint
         private void UpdateDetail()
         {
             if (_detail == null || _selected == null) return;
-            bool upgrading = _selected.Upgrade != null;
+            bool upgrading = _selected.Mode == 3;
             _decrease.gameObject.SetActive(!upgrading);
             _increase.gameObject.SetActive(!upgrading);
             _quantityLabel.gameObject.SetActive(!upgrading);
@@ -298,21 +424,53 @@ namespace ExchangePoint
             _stationOrigin.gameObject.SetActive(!upgrading);
             _fishLabel.gameObject.SetActive(!upgrading);
             _fishPicture.gameObject.SetActive(!upgrading);
-            _controls.text = upgrading ? "J  強化購入     Esc  戻る" : "A / D  数量変更     Esc  戻る";
+            _controls.text = upgrading ? "J  強化購入     Esc  戻る"
+                : _selected.Mode == 0 ? "A / D  数量変更     J  売却     Esc  戻る"
+                : "A / D  数量変更     Esc  戻る";
             _detail.rectTransform.anchorMin = upgrading ? new Vector2(0.06f, 0.40f) : new Vector2(0.22f, 0.48f);
             _detail.rectTransform.anchorMax = upgrading ? new Vector2(0.94f, 0.70f) : new Vector2(0.78f, 0.61f);
+            if (_selected.NetUpgrade) { UpdateNetUpgradeDetail(); return; }
             if (upgrading) { UpdateUpgradeDetail(); return; }
+            if (_selected.AllItems)
+            {
+                bool valid = _service.TryGetSale(out var counts, out _shownRevenue);
+                _shownItemCount = 0;
+                foreach (var count in counts.Values) _shownItemCount += count;
+                if (!valid) { _shownItemCount = 0; _shownRevenue = 0; }
+                _tradeTitle.text = "全ての売り物を売る";
+                _fishPicture.sprite = _assets.Shell;
+                _fishPicture.color = Color.white;
+                _fishLabel.text = $"売却対象 {_shownItemCount:N0}点";
+                _receivedPicture.sprite = _assets.Shell;
+                _receivedPicture.enabled = _assets.Shell != null;
+                _receivedAmount.text = $"× {_shownRevenue:N0}";
+                _givenAmount.text = $"× {_shownItemCount:N0}";
+                _quantityLabel.text = "一括";
+                _maximumLabel.text = "";
+                _walletLabel.text = _service.Inventory.Balance.ToString("N0");
+                _receiveArrow.Configure(false, true);
+                _giveArrow.Configure(true, false);
+                _stationLabel.text = "集荷場";
+                _controls.text = "J  売却     Esc  戻る";
+                _detail.text = _result;
+                _confirm.interactable = valid && _shownItemCount > 0
+                    && _shownRevenue <= int.MaxValue - (long)_service.Inventory.Balance;
+                return;
+            }
             var item = _selected.Item;
             bool exchange = _selected.Mode == 2;
             bool buying = _selected.Mode == 1;
             var source = exchange ? _selected.Recipe.CostFish : item;
             long given = exchange ? (long)_selected.Recipe.CostAmount * _quantity : _quantity;
             long received = exchange ? (long)_selected.Recipe.RewardAmount * _quantity
-                : (long)(buying ? item.PurchasePrice : ((FishDefinition)item).SellPrice) * _quantity;
+                : (long)(buying ? item.PurchasePrice : _service.SalePrice(item)) * _quantity;
 
             _tradeTitle.text = exchange ? "交換・調合" : buying ? "購入" : "売却";
             _fishPicture.sprite = source.ItemImage;
+            _fishPicture.color = source.IconTint;
             _fishLabel.text = $"{source.ItemName}\n所持 × {_service.Inventory.GetCount(source.ItemId)}";
+            if (buying && source.ItemId == AutoNetSettings.NetId && _service.Nets != null)
+                _fishLabel.text = $"自動網\n設置数 {_service.Nets.Count} / {_service.Nets.Settings.MaxNets}";
             _receivedPicture.sprite = exchange ? item.ItemImage : _assets.Shell;
             _receivedPicture.enabled = _receivedPicture.sprite != null;
             _receivedAmount.text = $"× {received:N0}";
@@ -324,7 +482,35 @@ namespace ExchangePoint
             _giveArrow.Configure(!buying, false);
             _stationLabel.text = "集荷場";
             _detail.text = string.IsNullOrEmpty(_result) && exchange ? $"完成品：{item.ItemName}" : _result;
-            _confirm.interactable = Maximum() >= _quantity;
+            if (source is FishDefinition && string.IsNullOrEmpty(_result))
+            {
+                int held = _service.Inventory.GetCount(source.ItemId) - _service.AvailableCount(source);
+                if (_selected.Mode == 0 && _service.SalePrice(source) == 0) _detail.text = "掟により売却できない";
+                else if (held > 0) _detail.text += $"\n敵に発見されるまで {held}匹を保留中";
+            }
+            _confirm.interactable = (buying && item.ItemId == AutoNetSettings.NetId) || Maximum() >= _quantity;
+        }
+
+        /// <summary>網の強化に必要な素材、所持数と追加効果を表示する</summary>
+        /// <example>強化タブで自動網を選択した時に呼ぶ</example>
+        private void UpdateNetUpgradeDetail()
+        {
+            var nets = _service.Nets;
+            _displayedLevel = nets.Level;
+            var stage = nets.Settings.GetStage(_displayedLevel + 1);
+            _tradeTitle.text = "自動網の強化";
+            _givenAmount.text = $"Lv {_displayedLevel} / {AutoNetSettings.MaxLevel}";
+            _receivedPicture.enabled = false;
+            _receivedAmount.text = "";
+            _walletLabel.text = _service.Inventory.Balance.ToString("N0");
+
+            // 素材の必要数と所持数を同じ順番で示す
+            _detail.text = stage == null ? "最大まで強化済み" :
+                $"木材 {nets.UpgradeCost(stage.wood)}（所持 {_service.Inventory.GetCount(AutoNetSettings.WoodId)}）　石ころ {nets.UpgradeCost(stage.stone)}（所持 {_service.Inventory.GetCount(AutoNetSettings.StoneId)}）\n"
+                + $"価値ボーナス +{stage.valueBonus}　周期ごとの捕獲数 +{stage.extraCatch}";
+            _confirm.interactable = Maximum() == 1;
+            _maximumLabel.text = !string.IsNullOrEmpty(_result) ? _result : nets.Count == 0 ? "先に自動網を設置する"
+                : stage != null && !_confirm.interactable ? "素材が不足している" : "";
         }
 
         /// <summary>強化の累積効果と次の価格、購入できない理由を表示する</summary>
@@ -335,17 +521,49 @@ namespace ExchangePoint
             _displayedLevel = _upgrades.GetLevel(upgrade);
             var next = upgrade.GetNextStage(_displayedLevel);
             float current = upgrade.GetTotalEffect(_displayedLevel);
+            bool catchUpgrade = upgrade.Effect == UpgradeEffect.MultiHook || upgrade.Effect == UpgradeEffect.SplitRod;
+            string EffectText(int level) => upgrade.Effect == UpgradeEffect.LargeFishingGear
+                ? (level == 0 ? "未解放" : "大型アカエイを釣れる")
+                : upgrade.Effect == UpgradeEffect.DodgeStep
+                ? (level == 0 ? "未解放" : DodgeEffectText(upgrade, level))
+                : upgrade.Effect == UpgradeEffect.FishVisibility
+                ? (level == 0 ? "未解放" : "発見済み魚を表示")
+                : upgrade.Effect == UpgradeEffect.FishScoop
+                ? (level == 0 ? "未解放" : "Kで使用可能")
+                : upgrade.Effect == UpgradeEffect.Seabirds
+                  ? (level == 0 ? "未解放" : $"{SeabirdFlight.Birds(level)}羽 / {SeabirdFlight.Interval(level):0}秒")
+                : upgrade.Effect == UpgradeEffect.ShadowFishing
+                ? (level > 0 ? $"待機 {UpgradeService.GetShadowWaitSeconds(level):0}秒 / 成功 {UpgradeService.GetShadowSuccessRate(level):P0}" : "未解放")
+                : upgrade.Effect == UpgradeEffect.FishLamp ? (level > 0 ? "設置可能" : "未解放")
+                : upgrade.Effect == UpgradeEffect.MultiHook
+                ? $"Good {MiniGameResultPresenter.GetMainCount(MiniGameResult.Good, level)}匹 / Great {MiniGameResultPresenter.GetMainCount(MiniGameResult.Great, level)}匹"
+                : $"追加魚 {level}種類まで";
             _tradeTitle.text = "強化";
             _receivedPicture.sprite = _assets.Shell;
             _receivedPicture.enabled = true;
-            _receivedAmount.text = next == null ? "上限" : $"{next.Price:N0}";
+            _receivedAmount.text = next == null ? "上限" : $"{_upgrades.UpgradeCost(next.Price):N0}";
             _detail.text = $"{upgrade.DisplayName}\n{upgrade.Description}\n"
-                + (next == null ? $"累積効果 +{current:P0}" : $"累積効果 +{current:P0} → +{current + next.EffectAmount:P0}");
-            _givenAmount.text = $"Lv {_displayedLevel} / {upgrade.MaxLevel}";
+                + (catchUpgrade || upgrade.Effect == UpgradeEffect.LargeFishingGear || upgrade.Effect == UpgradeEffect.DodgeStep || upgrade.Effect == UpgradeEffect.FishVisibility || upgrade.Effect == UpgradeEffect.FishScoop || upgrade.Effect == UpgradeEffect.Seabirds || upgrade.Effect == UpgradeEffect.ShadowFishing || upgrade.Effect == UpgradeEffect.FishLamp ? EffectText(_displayedLevel) + (next == null ? "" : " → " + EffectText(_displayedLevel + 1))
+                    : next == null ? $"累積効果 +{current:P0}" : $"累積効果 +{current:P0} → +{current + next.EffectAmount:P0}");
+            _givenAmount.text = upgrade.Effect == UpgradeEffect.ShadowFishing
+                ? (_displayedLevel == 0 ? "未解放" : $"強化 {_displayedLevel - 1} / 5")
+                : upgrade.Effect == UpgradeEffect.FishLamp ? (_displayedLevel == 0 ? "未解放" : "解放済み")
+                : $"Lv {_displayedLevel} / {upgrade.MaxLevel}";
             _maximumLabel.text = next == null ? "最大まで強化済み" : Maximum() == 0 ? "所持金が不足している"
                 : !string.IsNullOrEmpty(_result) ? _result : "購入すると即反映";
             _walletLabel.text = _service.Inventory.Balance.ToString("N0");
             _confirm.interactable = Maximum() == 1;
+        }
+
+        /// <summary>回避の距離と再使用までの秒数を交換所用に表示する</summary>
+        /// <param name="upgrade">回避の強化定義</param>
+        /// <param name="level">購入段階</param>
+        /// <returns>距離と待機時間の表示</returns>
+        /// <example>1段階目なら2.5m / 6秒</example>
+        private static string DodgeEffectText(UpgradeDefinition upgrade, int level)
+        {
+            var parameters = upgrade.GetDodgeParameters(level);
+            return $"{parameters.Distance:0.##}m / {parameters.Cooldown:0.##}秒";
         }
 
         /// <summary>現在の商品を一度確定し、成功時だけ進行を通知する</summary>
@@ -356,14 +574,33 @@ namespace ExchangePoint
             _lastFrame = Time.frameCount;
             int balanceBefore = _service.Inventory.Balance;
             string error;
-            bool success = _selected.Upgrade != null ? _upgrades.TryBuy(_selected.Upgrade, _displayedLevel, out error)
-                : _selected.Mode == 0 ? _service.TrySell((FishDefinition)_selected.Item, _quantity, out error)
+            bool success = _selected.AllItems ? _service.TrySellAll(_shownItemCount, _shownRevenue, out error)
+                : _selected.NetUpgrade ? _service.Nets.TryUpgrade(_displayedLevel, out error)
+                : _selected.Upgrade != null ? _upgrades.TryBuy(_selected.Upgrade, _displayedLevel, out error)
+                : _selected.Mode == 0 ? (_selected.Item is FishDefinition fish
+                    ? _service.TrySell(fish, _quantity, out error)
+                    : _service.TrySell((MaterialDefinition)_selected.Item, _quantity, out error))
                 : _selected.Mode == 1 ? _service.TryBuy(_selected.Item, _quantity, out error)
                 : _service.TryExchange(_selected.Recipe, _quantity, out error);
             _result = success ? "取引が完了した" : error;
             if (success && (_selected.Mode == 0 || _selected.Mode == 2)) _tutorial.NotifyExchangeCompleted();
             _quantity = Math.Min(_quantity, Math.Max(1, Maximum()));
+
+            // 売り切ったら詳細を開いたまま次の商品へ移し、次の確定で全数を売れるようにする
+            RectTransform nextSale = success && !_selected.AllItems && _selected.Mode == 0 && Maximum() == 0 ? FindNextSale() : null;
             Refresh();
+            if (nextSale != null)
+            {
+                Select(nextSale);
+                _quantity = Math.Max(1, Maximum());
+                _navigation.SelectItem(nextSale);
+                UpdateDetail();
+            }
+            else if (success && !_selected.AllItems && _selected.Mode == 0 && Maximum() == 0)
+            {
+                _result = "売却できる商品がありません";
+                UpdateDetail();
+            }
 
             // 保存済みの増加額だけを演出し、購入、直接交換、失敗では貝殻を増やさない
             int received = _service.Inventory.Balance - balanceBefore;

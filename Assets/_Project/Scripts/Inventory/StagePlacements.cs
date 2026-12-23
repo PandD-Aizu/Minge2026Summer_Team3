@@ -19,7 +19,33 @@ namespace InventoryData
     /// <summary>設置物のPrefabと姿勢をプレイ中保持し、元のステージに入り直した時に復元する</summary>
     public sealed class StagePlacements : IDisposable
     {
+        /// <summary>シーンごとの設置物を独立したリストで保持する</summary>
+        public sealed class Snapshot
+        {
+            internal readonly Dictionary<string, List<(GameObject Prefab, Pose Pose)>> Scenes = new();
+        }
+
         private readonly Dictionary<string, List<(GameObject Prefab, Pose Pose)>> _byScene = new();
+
+        /// <summary>現在の設置記録をコピーする</summary>
+        /// <returns>後の設置で変化しない保存点</returns>
+        /// <example>夜釣り開始時の保存点へ含める</example>
+        public Snapshot CreateSnapshot()
+        {
+            var snapshot = new Snapshot();
+            foreach (var pair in _byScene) snapshot.Scenes.Add(pair.Key, new(pair.Value));
+            return snapshot;
+        }
+
+        /// <summary>次のシーン読み込みで生成する設置記録を保存点へ戻す</summary>
+        /// <param name="snapshot">夜釣り開始時の設置物</param>
+        /// <example>古いシーンを再読み込みで破棄する直前に呼ぶ</example>
+        public void RestoreSnapshot(Snapshot snapshot)
+        {
+            if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+            _byScene.Clear();
+            foreach (var pair in snapshot.Scenes) _byScene.Add(pair.Key, new(pair.Value));
+        }
 
         /// <summary>ステージ読み込み後の復元を開始する</summary>
         /// <example>GameLifetimeScopeで一度だけ生成する</example>
@@ -32,7 +58,23 @@ namespace InventoryData
         /// <example>松明や標識を手放す直前に呼ぶ</example>
         public bool TryPlaceAtFeet(CharacterController player, GameObject prefab)
         {
-            if (player == null || !player.enabled || prefab == null || prefab.scene.IsValid()) return false;
+            if (prefab == null || prefab.scene.IsValid() || !TryGetGroundPose(player, out var pose)) return false;
+            var scene = player.gameObject.scene;
+            Spawn(scene, prefab, pose);
+            if (!_byScene.TryGetValue(scene.path, out var items))
+                _byScene.Add(scene.path, items = new());
+            items.Add((prefab, pose));
+            return true;
+        }
+
+        /// <summary>主人公の足元に設置できる接地姿勢を求める</summary>
+        /// <param name="player">接地判定に使う主人公</param>
+        /// <param name="pose">地面上の位置と向き</param>
+        /// <returns>歩ける面があればtrue</returns>
+        public static bool TryGetGroundPose(CharacterController player, out Pose pose)
+        {
+            pose = default;
+            if (player == null || !player.enabled) return false;
             var scene = player.gameObject.scene;
             if (!scene.isLoaded || string.IsNullOrEmpty(scene.path)) return false;
 
@@ -54,11 +96,7 @@ namespace InventoryData
             }
             if (float.IsPositiveInfinity(nearest)) return false;
 
-            var pose = new Pose(point, Quaternion.Euler(0f, player.transform.eulerAngles.y, 0f));
-            Spawn(scene, prefab, pose);
-            if (!_byScene.TryGetValue(scene.path, out var items))
-                _byScene.Add(scene.path, items = new());
-            items.Add((prefab, pose));
+            pose = new Pose(point, Quaternion.Euler(0f, player.transform.eulerAngles.y, 0f));
             return true;
         }
 

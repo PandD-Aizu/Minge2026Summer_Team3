@@ -57,12 +57,19 @@ namespace MiniGame
             view.rectTransform.sizeDelta = Vector2.one * Size;
 
             // 水面 → 泳ぐ魚影 → 帯と金の縁 → 波紋 → ウキの順に重ねる
-            view.Picture(root.transform, "水面", view.WaterSprite(), Vector2.zero, WaterDots);
-            view._fish = view.Picture(root.transform, "魚影", view.FishSprite(), Vector2.zero, 0).rectTransform;
+            // 原画の水面は直径約208px、外枠込みで256pxなので判定半径に合わせて表示する
+            view.Picture(root.transform, "水面", settings.Water ? settings.Water : view.WaterSprite(),
+                Vector2.zero, settings.Water ? FrameDots : WaterDots);
+            view._fish = view.Picture(root.transform, "魚影", settings.FishShadow ? settings.FishShadow : view.FishSprite(),
+                Vector2.zero, settings.FishShadow ? 22 : 0).rectTransform;
+            // 左向きの原画を回遊方向へ向ける
+            if (settings.FishShadow) view._fish.localScale = new Vector3(-1, 1, 1);
             view._fish.GetComponent<Image>().color = new Color(1, 1, 1, 0.8f);
             view.Picture(root.transform, "アタリの帯", view.FrameSprite(), Vector2.zero, FrameDots);
             view.rectTransform.SetParent(root.transform, false);
-            view._float = view.Picture(root.transform, "ウキ", view.FloatSprite(), Vector2.zero, 0).rectTransform;
+            var bobberSprite = settings.BobberSprite;
+            view._float = view.Picture(root.transform, "ウキ", bobberSprite ? bobberSprite : view.FloatSprite(),
+                Vector2.zero, bobberSprite ? 12 : 0).rectTransform;
 
             // 操作説明は円の下の羊皮紙に置き、決定キーを札で示す
             view.Picture(root.transform, "説明の札", view.PlateSprite(), new Vector2(0, -228), 0);

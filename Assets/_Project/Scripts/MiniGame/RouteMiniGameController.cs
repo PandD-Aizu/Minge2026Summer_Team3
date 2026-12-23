@@ -44,6 +44,7 @@ namespace MiniGame
             {
                 var view = screen.AddComponent<RouteMiniGameView>();
                 var round = new RouteRound(chart, fish.Difficulty, _upgrades.FishingGainMultiplier);
+                float speed = _progress?.Rules?.DifficultyMultiplier ?? 1f;
                 view.Open(chart, fish, round, _progress?.CurrentTimeOfDay ?? TimeOfDay.Night);
                 int openFrame = Time.frameCount;
 
@@ -52,7 +53,7 @@ namespace MiniGame
                 {
                     await UniTask.Yield(PlayerLoopTiming.Update, cancellation);
                     if (Time.deltaTime <= 0 || !_input.MiniGame.enabled || Time.frameCount == openFrame) continue;
-                    round.Tick(Time.deltaTime);
+                    round.Tick(Time.deltaTime * speed);
                     view.ShowTime(round);
                     if (round.Remaining <= 0)
                     {

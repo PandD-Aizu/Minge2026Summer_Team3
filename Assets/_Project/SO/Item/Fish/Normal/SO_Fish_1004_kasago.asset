@@ -15,8 +15,10 @@ MonoBehaviour:
   itemId: 1004
   itemName: "\u30AB\u30B5\u30B4"
   description: "\u5CA9\u9670\u3067\u3058\u3063\u3068\u3057\u3066\u3044\u308B\u9B5A\u3002\u5CA9\u3060\u3068\u601D\u3063\u3066\u3044\u308B\u3068\u3001\u76EE\u304C\u5408\u3046\u3002"
+  _purchasePrice: 100
   _fishImage: {fileID: 21300000, guid: 004fcc43e108c4242a497f1b9bdf3ea1, type: 3}
   _isAbnormal: 0
+  _specialFishingOnly: 0
   _miniGameSettings:
   - {fileID: 11400000, guid: 4e889da42eb92484abd5453731d96544, type: 2}
   - {fileID: 11400000, guid: 042d6b8879c971b4298a9f27de569cee, type: 2}
@@ -40,4 +42,4 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 9f6794b6512b43139ac20873eaf343d6, type: 2}
   _difficulty: 0
   _gimmickType: 0
-  _sellPrice: 100
+  _spawnWeight: 83

@@ -42,6 +42,7 @@ Shader "Minge/Environment/HD2D Ocean"
         _SunGlintStrength ("Sun glitter intensity", Range(0, 8)) = 2.4
         _CausticsStrength ("Underwater caustics", Range(0, 2)) = 0.32
         _CausticsScale ("Caustics scale", Range(0.1, 4)) = 1.7
+        [HideInInspector] _BloodMoon ("Blood moon", Float) = 0
     }
 
     SubShader
@@ -110,6 +111,7 @@ Shader "Minge/Environment/HD2D Ocean"
                 float _SunGlintStrength;
                 float _CausticsStrength;
                 float _CausticsScale;
+                float _BloodMoon;
             CBUFFER_END
 
             // 複数の魚が共有する波紋フィールドはマテリアルごとに複製しない
@@ -513,6 +515,19 @@ Shader "Minge/Environment/HD2D Ocean"
                 float3 surfaceColor = waterTint * (1.0 - transmission) * (1.0 - reflectionWeight);
                 surfaceColor += reflectedColor * reflectionWeight;
                 surfaceColor += OceanSunGlint(normalWS, viewWS, mainLight);
+
+                // 七夜目だけ赤い海に月を映す。反射方向を波で揺らしつつ円盤の輪郭は残す
+                if (_BloodMoon > 0.5)
+                {
+                    float3 moonDirection = normalize(float3(0.22, 0.65, 0.73));
+                    float3 moonNormal = normalize(lerp(float3(0, 1, 0), normalWS, 0.055));
+                    float radius = distance(reflect(-viewWS, moonNormal), moonDirection);
+                    float disc = 1.0 - smoothstep(0.068, 0.078, radius);
+                    float halo = exp(-radius * 9.0);
+                    surfaceColor = surfaceColor * float3(1.0, 0.3, 0.35) + float3(0.13, 0.003, 0.008);
+                    surfaceColor += float3(1.1, 0.075, 0.028) * (disc * (0.8 + 0.2 * cloud) + halo * 0.5);
+                }
+
                 surfaceColor = lerp(surfaceColor, foamColor, foam);
 
                 // 既に霧が適用された背景色へ二重に霧をかけず 水面成分のみを処理する

@@ -7,5 +7,7 @@
         FirstExchangeCompleted,
         FirstNightFishingCompleted,
         FirstNightExchangeCompleted,
+        FirstNightEncounterReturned,
+        NightWalkingUnlocked
     }
 }

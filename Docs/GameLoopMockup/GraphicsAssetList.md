@@ -46,18 +46,18 @@
 |---|---|---|
 | 拠点と釣り場 | `Assets/_Project/Scenes/CampStage.unity`、`FishingStage.unity` | 既存シーンを使用する　モックの写真は完成背景イラストとして発注しない |
 | 昼・夕方・夜・明け方の背景 | 同じステージと時間帯の仕組み | まず照明・色調で差をつける　時間帯ごとに背景画像を描き直す必要はない |
-| 主人公の立ち・歩き | `Assets/_Project/Graphics/G_Player/` | 既存の方向別スプライトを流用する |
-| 通常の魚 | `Assets/_Project/Graphics/G_Fish/G_FishNormal/` | アジなどの画像を釣果、売却、調合材料で共用する |
-| 異形の魚 | `Assets/_Project/Graphics/G_Fish/G_FishStrange/` | 夜の釣果、売却に流用する |
-| 上位存在 | `Assets/_Project/Graphics/G_Enemy/god.png` | 遭遇演出に流用する |
-| 魚影 | `Assets/_Project/Sprite/Fishing/mini_gyoei.png`、`big_gyoei.png` | 探索中の魚影として流用する |
-| 会話の名前枠・本文枠 | `Assets/_Project/Graphics/G_UI/name_window.png`、`message_window.png` | ラジオ会話と独り言で共用する |
-| 釣果の吹き出し | `Assets/_Project/Graphics/G_UI/CaughtFishBubble.png` | 釣り上げた魚の表示に流用する |
-| 釣りゲージ | `Assets/_Project/Graphics/G_MiniGame/` | リングと円の既存素材を流用する |
-| 時間表示の時計 | `Assets/_Project/Graphics/G_UI/ClockWood_Temp/` | 文字盤と針を仮素材として流用する |
-| 操作案内 | `Assets/_Project/Sprite/UI/InteractionPrompt_AIGenerated.png` | 仮素材として流用し、キー表記は別表示にする |
-| たいまつ | `Assets/_Project/Graphics/G_Tool/tmp/taimatsu_tmp_AI.png` | 仮素材として使用する　交換所用に小さくして読めるか確認する |
-| 釣り具 | `Assets/_Project/Graphics/G_Gear/tmp/Lure_tmp.png` | 仮素材として流用する |
+| 主人公の立ち・歩き | `Assets/_Project/Graphics/Characters/Player/` | 既存の方向別スプライトを流用する |
+| 通常の魚 | `Assets/_Project/Graphics/Fishing/Fish/Normal/` | アジなどの画像を釣果、売却、調合材料で共用する |
+| 異形の魚 | `Assets/_Project/Graphics/Fishing/Fish/Strange/` | 夜の釣果、売却に流用する |
+| 上位存在 | `Assets/_Project/Graphics/Characters/Enemies/god.png` | 遭遇演出に流用する |
+| 魚影 | `Assets/_Project/Graphics/Fishing/Shadows/` の `mini_gyoei.png`、`big_gyoei.png` | 探索中の魚影として流用する |
+| 会話の名前枠・本文枠 | `Assets/_Project/Graphics/UI/Dialogue/name_window.png`、`message_window.png` | ラジオ会話と独り言で共用する |
+| 釣果の吹き出し | `Assets/_Project/Graphics/UI/HUD/CaughtFishBubble.png` | 釣り上げた魚の表示に流用する |
+| 釣りゲージ | `Assets/_Project/Graphics/Fishing/MiniGames/` | リングと円の既存素材を流用する |
+| 時間表示の時計 | `Assets/_Project/Graphics/UI/HUD/Clock/` | 文字盤と針を仮素材として流用する |
+| 操作案内 | `Assets/_Project/Graphics/UI/Controls/InteractionPrompt_AIGenerated.png` | 仮素材として流用し、キー表記は別表示にする |
+| たいまつ | `Assets/_Project/Graphics/Items/Materials/taimatsu_tmp_AI.png` | 仮素材として使用する　交換所用に小さくして読めるか確認する |
+| 釣り具 | `Assets/_Project/Graphics/Items/Gear/Lure_tmp.png` | 仮素材として流用する |
 
 ## 後から足せる素材
 
@@ -73,6 +73,32 @@
 | 気配消し中の粒子・薄い煙 | 1セット | 使用後の状態をゲーム画面でも伝える |
 | 購入・強化・調合成功の光 | 共通で1セット | 成功した瞬間を伝える　同じ素材を色やサイズを変えて共用する |
 | 掟違反の警告印 | 1 | 違反システムを実装する段階で用意する |
+
+## GitHubから回収した素材
+
+| 用途 | 配置と出所 |
+| --- | --- |
+| 波紋ミニゲームのウキ | `Assets/_Project/Graphics/Fishing/Bobber/uki.png` を `SO_Ripple` から参照する。[PR #151](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/151) |
+| 矢印ミニゲームのワカメ | `Assets/_Project/Graphics/Fishing/MiniGames/Moonlit/RouteKelp_Transparent.png` を `SO_TidalRoute` から参照する。[PR #152](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/152) |
+| 未採用の昼魚・夜魚 | `SourceAssets/Graphics/Fishing/Fish/` 配下の `Normal` と `Strange` に保管する。[PR #156](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/156) · [PR #145](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/145) |
+| ミニゲームの原画 | `SourceAssets/Graphics/Fishing/MiniGames/` 配下の `Timing` と `Route` から11点を採用。[PR #147](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/147) · [PR #148](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/148) · [PR #150](https://github.com/PandD-Aizu/Minge2026Summer_Team3/pull/150) |
+
+### ミニゲームの採用素材と不足分（2026-12-21）
+
+Unity用のコピーは `Assets/_Project/Graphics/Fishing/MiniGames/Team/` に配置。原画は変更せず、既存のウキ・透過ワカメ・魚種別の画像は元の参照を利用。以下の寸法は現在のUIに合わせた制作目安
+
+| 画面 | 現在の表示 | 専用の手描き素材が不足している箇所 |
+| --- | --- | --- |
+| 回転 | 木枠の水面に緑のGreatと黄色のGoodを角度に合わせて表示 | 回転針1点。右向き矢印を流用中。100×100程度、下向きに中心を指す透過PNG |
+| ゲージ | 水面タイルと金枠を流用し、魚種別の画像を表示 | 縦長の枠、操作バー、捕獲量と制限時間のバー。枠166×544、操作バー幅84、進捗バー幅14を目安に縦へ伸縮できる形 |
+| 矢印 | 2種の海タイル、金枠、矢印、長靴、太陽、月、ワカメ、ウキを使用 | 夕方用の水面タイル96×64。現在は昼用を着色。専用の釣り針を使う場合はウキと差し替える |
+| 波紋 | 木枠の水面、魚影、ウキを使用 | 判定帯、動く波紋、操作説明の札。判定帯は強化で内外径が変わるため、縁と帯を分けた素材が必要。現在はコードで描画 |
+| リザルト | 水面タイルと金枠の上に文字を表示。釣果の吹き出しと説明窓は既存素材 | Great、Good、Miss! の文字画像各1点。620×204の枠に収まる透過PNG |
+
+`Timing/mini_game.png` は判定帯と盤面が一体になっており可変の判定幅に対応しないため未使用。`Route/wakame-original.png` は背景付きの初稿のため透過版を優先
+
+2026-12-17 JST、保管中の通常魚4点・異形魚8点が魚SOに未登録であることを照合した　名称・説明の候補と、Sprite・カタログ・釣り場・保存を含む追加計画は[作業計画](WorkPlan.md)へ記録した
+Assets内の `sanana002_maguro.png` も魚SOの参照がないため追加・差し替え候補とする　この調査では画像の移動やSOの作成は行っていない
 
 ## 画像を増やさずに作れる表示
 

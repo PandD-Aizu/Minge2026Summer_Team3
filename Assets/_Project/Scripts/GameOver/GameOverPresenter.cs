@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using _Project.Scripts.Core;
 using _Project.Scripts.Data.Enum;
+using Controller;
 using Cysharp.Threading.Tasks;
 using Enemy;
 using FMODServices;
@@ -24,6 +25,7 @@ public sealed class GameOverPresenter : IInitializable, IDisposable
     private readonly GameProgress _progress;
     private readonly SceneLoadService _sceneLoader;
     private readonly FMODSEService _se;
+    private readonly TutorialController _tutorial;
     private readonly CancellationTokenSource _lifetimeCancellation = new();
 
     private IDisposable _deathSubscription;
@@ -41,9 +43,11 @@ public sealed class GameOverPresenter : IInitializable, IDisposable
     /// <param name="progress">帰還時の一回限りの会話予約</param>
     /// <param name="sceneLoader">CampStageの読み込み</param>
     /// <param name="se">出現時の主人公の声を再生するサービス</param>
+    /// <param name="tutorial">初回夜の襲撃が通常捕獲に優先する進行状態</param>
     public GameOverPresenter(VisionEnemyDeathSensor sensor, VisionEnemyController enemyController,
         VisionEnemyView enemyView, GameOverView view, GameOverCameraView camera,
-        PlayerInputReader input, GameProgress progress, SceneLoadService sceneLoader, FMODSEService se)
+        PlayerInputReader input, GameProgress progress, SceneLoadService sceneLoader, FMODSEService se,
+        TutorialController tutorial)
     {
         _sensor = sensor;
         _enemyController = enemyController;
@@ -54,6 +58,7 @@ public sealed class GameOverPresenter : IInitializable, IDisposable
         _progress = progress;
         _sceneLoader = sceneLoader;
         _se = se;
+        _tutorial = tutorial;
     }
 
     /// <summary>捕獲用Sensorの通知を一度だけ購読する</summary>
@@ -67,8 +72,9 @@ public sealed class GameOverPresenter : IInitializable, IDisposable
     /// <param name="type">接触した敵の種類</param>
     private void OnDeathCollisionEnter(EnemyType type)
     {
-        if (type != EnemyType.Vision || _capturing || _disposed) return;
+        if (type != EnemyType.Vision || _capturing || _disposed || _tutorial.ControlsFirstNightEncounter) return;
         _capturing = true;
+        _progress.NotifyCaptureStarted();
         RunCaptureAsync(_lifetimeCancellation.Token).Forget();
     }
 

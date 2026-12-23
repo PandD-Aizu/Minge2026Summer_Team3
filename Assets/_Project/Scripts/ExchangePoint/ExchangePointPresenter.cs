@@ -18,6 +18,7 @@ namespace ExchangePoint
         private readonly Input.MenuInputService _menuInput;
         private readonly TutorialController _tutorialController;
         private readonly ClockController _clockController;
+        private readonly Quota.QuotaView _quotaView;
         private readonly bool _connectorInitiallyEnabled;
         private readonly FMODSEService _se;
 
@@ -36,7 +37,7 @@ namespace ExchangePoint
         /// <example>VContainerのEntryPoint登録から生成する</example>
         public ExchangePointPresenter(ExchangePointView view, InteractableConnector connector, PlayerInputReader inputReader,
             Input.MenuInputService menuInput, TutorialController tutorialController, FMODSEService se,
-            ClockController clockController)
+            ClockController clockController, Quota.QuotaView quotaView)
         {
             _view = view;
             _connector = connector;
@@ -44,6 +45,7 @@ namespace ExchangePoint
             _menuInput = menuInput;
             _tutorialController = tutorialController;
             _clockController = clockController;
+            _quotaView = quotaView;
             _se = se;
             _connectorInitiallyEnabled = connector.enabled;
         }
@@ -137,6 +139,7 @@ namespace ExchangePoint
         /// <example>キャンセルやViewの無効化でも歩行停止を解除する</example>
         private void HandleVisibilityChanged(bool visible)
         {
+            _quotaView.SetExchangeVisible(visible);
             // 非表示・無効化・Scope破棄のいずれでも、このショップの停止だけを解除する
             _clockPause.Disposable = visible ? _clockController.Pause() : null;
             _movementBlock.Disposable = visible ? _inputReader.BlockMovement() : null;
@@ -148,6 +151,7 @@ namespace ExchangePoint
         public void Dispose()
         {
             _disposables.Dispose();
+            if (_quotaView != null) _quotaView.SetExchangeVisible(false);
             if (_view != null) _view.SetVisible(false);
             _menuInput.Release(this);
         }

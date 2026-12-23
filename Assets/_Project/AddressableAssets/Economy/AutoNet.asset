@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 294b71596a13a1b449134a1cc877a45e, type: 3}
+  m_Name: AutoNet
+  m_EditorClassIdentifier: Assembly-CSharp::_Project.Scripts.Data.Tool.ToolDefinition
+  itemId: 5000
+  itemName: "\u81EA\u52D5\u7DB2"
+  description: "\u685F\u6A4B\u306B\u8A2D\u7F6E\u3059\u308B\u30682\u6642\u9593\u3054\u3068\u306B\u9B5A\u3092\u6355\u7372\u3059\u308B"
+  _purchasePrice: 300
+  _toolImage: {fileID: -2493451389212837998, guid: 37fd72fa7a917c14b885a229dea875cf, type: 3}

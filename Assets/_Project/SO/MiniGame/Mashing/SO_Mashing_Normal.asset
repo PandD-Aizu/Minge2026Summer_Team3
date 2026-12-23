@@ -12,3 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7046135cdf5ac6246a29954f8942dcde, type: 3}
   m_Name: SO_Mashing_Normal
   m_EditorClassIdentifier: Assembly-CSharp::MashingMiniGameSettings
+  Difficulty: 3
+  EasyCount: 15
+  NormalCount: 30
+  HardCount: 50
+  ExpertCount: 75

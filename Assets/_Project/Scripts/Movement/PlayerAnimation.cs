@@ -1,7 +1,8 @@
 using UnityEngine;
+using UnityEngine.AI;
 using FMODUnity;
 
-/// <summary>PlayerVisualのQuadに移動方向と歩行フレームに応じた画像を表示する</summary>
+/// <summary>主人公と分身のQuadに移動方向と歩行フレームに応じた画像を表示する</summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(MeshRenderer))]
 public sealed class PlayerAnimation : MonoBehaviour
@@ -25,11 +26,14 @@ public sealed class PlayerAnimation : MonoBehaviour
     [SerializeField] private Texture2D[] _sideWalk;
     [SerializeField, Min(0.01f)] private float _secondsPerFrame = 0.12f;
     [SerializeField, Min(0f)] private float _minimumMoveSpeed = 0.05f;
+    [SerializeField, Tooltip("分身の場合に移動方向を取得するエージェント")]
+    private NavMeshAgent _navigation;
 
     private EventReference _walkSound;
     private string _walkSoundPath;
     private CharacterController _characterController;
     private PlayerInputReader _inputReader;
+    private MeshRenderer _renderer;
     private Material _material;
     private Transform _cameraTransform;
     private Texture _displayedTexture;
@@ -40,6 +44,7 @@ public sealed class PlayerAnimation : MonoBehaviour
     private bool _isMirrored;
     private float _frameElapsed;
     private int _frameIndex;
+
     private bool _forceFacingRight;
 
     /// <summary>Playerが配置されたステージに対応する足音を取得する</summary>
@@ -55,19 +60,21 @@ public sealed class PlayerAnimation : MonoBehaviour
         };
     }
 
-    /// <summary>親の移動コンポーネントとQuad専用のマテリアルを取得する</summary>
+    /// <summary>移動元とQuad専用のマテリアルを取得する</summary>
     private void Awake()
     {
         _characterController = GetComponentInParent<CharacterController>();
         _inputReader = GetComponentInParent<PlayerInputReader>();
-        if (_characterController == null)
+        if (_characterController == null && _navigation == null)
         {
-            Debug.LogError("PlayerAnimationには親のCharacterControllerが必要です", this);
+            Debug.LogError("PlayerAnimationに移動元を設定してください", this);
             enabled = false;
             return;
         }
 
-        _material = GetComponent<MeshRenderer>().material;
+        _renderer = GetComponent<MeshRenderer>();
+        if (_navigation != null) _renderer.forceRenderingOff = true;
+        _material = _renderer.material;
         if (!_material.HasProperty(BaseMapId))
         {
             Debug.LogError("PlayerAnimationのマテリアルには_BaseMapが必要です", this);
@@ -84,13 +91,24 @@ public sealed class PlayerAnimation : MonoBehaviour
     {
         if (Time.deltaTime <= 0f) return;
 
-        if (_cameraTransform == null)
+        if (_cameraTransform == null || (_navigation != null && !_cameraTransform.gameObject.activeInHierarchy))
         {
             Camera mainCamera = Camera.main;
             if (mainCamera != null) _cameraTransform = mainCamera.transform;
         }
 
-        Vector3 movement = _characterController.velocity;
+        Vector3 movement;
+        if (_navigation != null)
+        {
+            // 分身は岸に配置されてから表示し、停止中は足を動かさない
+            bool onShore = _navigation.isActiveAndEnabled && _navigation.isOnNavMesh;
+            _renderer.forceRenderingOff = !onShore;
+            if (!onShore) return;
+            FaceCamera();
+            movement = _navigation.isStopped ? Vector3.zero : _navigation.velocity;
+        }
+        else movement = _characterController.velocity;
+
         movement.y = 0f;
         bool moving = movement.sqrMagnitude > _minimumMoveSpeed * _minimumMoveSpeed;
 
@@ -110,6 +128,7 @@ public sealed class PlayerAnimation : MonoBehaviour
 
         if (!moving)
         {
+            if (_navigation != null) _facing = GetFacing(_navigation.transform.forward);
             _wasMoving = false;
             _frameElapsed = 0f;
             _frameIndex = 0;
@@ -150,7 +169,21 @@ public sealed class PlayerAnimation : MonoBehaviour
         ShowTexture(frame, _facing == Facing.Left);
 
         // フレーム落ちで複数周しても同時に鳴らす足音は一つだけにする
-        if (playStep && _characterController.isGrounded) PlayWalkSound();
+        if (playStep && _characterController != null && _characterController.isGrounded) PlayWalkSound();
+    }
+
+    /// <summary>分身のQuadを直立させたままカメラへ向ける</summary>
+    /// <example>分身の歩行画像を更新する前に呼ぶ</example>
+    private void FaceCamera()
+    {
+        if (_cameraTransform == null) return;
+
+        Vector3 away = transform.position - _cameraTransform.position;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.0001f)
+            away = Vector3.ProjectOnPlane(_cameraTransform.forward, Vector3.up);
+        if (away.sqrMagnitude > 0.0001f)
+            transform.rotation = Quaternion.LookRotation(away, Vector3.up);
     }
 
     /// <summary>Bankのロード完了後、歩行フレームに同期して足音を一度再生する</summary>

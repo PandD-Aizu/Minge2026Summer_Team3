@@ -12,16 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e05cd8ef799f44bda96987efbcaab017, type: 3}
   m_Name: SO_TidalRoute
   m_EditorClassIdentifier: Assembly-CSharp::MiniGame.RouteMiniGameSettings
-  Chart: {fileID: 21300000, guid: 664b53199175404284c043415e69f5f2, type: 3}
-  MorningChart: {fileID: 21300000, guid: eed55bf1393c4456b3b267a2481f9286, type: 3}
-  EveningChart: {fileID: 21300000, guid: 9f934af4d1024cb6a148d3fef3444a66, type: 3}
-  Sun: {fileID: 21300000, guid: 46f62bd11e8545788a039fa671ac2da3, type: 3}
-  Kelp: {fileID: 21300000, guid: 8d74b9b19fd947ef96a6a8c17dd57ce4, type: 3}
-  Boot: {fileID: 21300000, guid: a017478c10f043c9906ff1d9e0579d06, type: 3}
-  Hook: {fileID: 21300000, guid: abd4147903a346b9949d4b33ece2c213, type: 3}
-  Arrow: {fileID: 21300000, guid: 132cfcabbcb448b99a19579720e8280d, type: 3}
-  Focus: {fileID: 21300000, guid: 4ede052014074589abdcf0733ff9694c, type: 3}
-  Moon: {fileID: 21300000, guid: 1874dfd09e404f39a1593a262b0379f1, type: 3}
+  Chart: {fileID: 21300000, guid: f5dc2329628b4ce3ae48be9512c2799f, type: 3}
+  MorningChart: {fileID: 21300000, guid: 445cdae62dfe49cdb8d7b5121ca10d07, type: 3}
+  EveningChart: {fileID: 21300000, guid: 445cdae62dfe49cdb8d7b5121ca10d07, type: 3}
+  Sun: {fileID: 21300000, guid: 5ff7a3b5bc7a45c589acd5ea4fde37f8, type: 3}
+  Kelp: {fileID: 21300000, guid: ce5eba4d9efd47a19fe925450bf94594, type: 3}
+  Boot: {fileID: 21300000, guid: 4173b4957da84594938e6e0a5ad15857, type: 3}
+  Hook: {fileID: 21300000, guid: c155ec605f84486899b9b59b3f9781c1, type: 3}
+  Arrow: {fileID: 21300000, guid: c50e9ba43e0741cf964d45ec44815cec, type: 3}
+  Focus: {fileID: 21300000, guid: fb634171158a434c8a622d77d9883b8c, type: 3}
+  Moon: {fileID: 21300000, guid: a91c8a09d833402f963330064411785e, type: 3}
   Typeface: {fileID: 12800000, guid: f871817eb0fedb94098b79be08167a1e, type: 3}
   Route: 04000000090000000e0000000d0000000c00000011000000100000000f0000000a00000005000000
   Boots: 0600000008000000
