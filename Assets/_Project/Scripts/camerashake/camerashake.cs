@@ -9,13 +9,12 @@ public class CameraShaker : MonoBehaviour
     [SerializeField] private float _size = -3;
     [SerializeField] private bool _enableTestInput = true;
 
-    /// <summary>開発用SceneではLキーかゲームパッド南ボタンで揺れを試す</summary>
+    /// <summary>開発用Sceneではゲームパッド南ボタンで揺れを試す</summary>
     /// <example>FishingStageでは_enableTestInputをfalseにして自動入力を止める</example>
     private void Update()
     {
         if (!_enableTestInput) return;
-        if ((Keyboard.current?.lKey.wasPressedThisFrame ?? false) ||
-            (Gamepad.current?.buttonSouth.wasPressedThisFrame ?? false)) TriggerShake();
+        if (Gamepad.current?.buttonSouth.wasPressedThisFrame ?? false) TriggerShake();
     }
 
     /// <summary>設定されたImpulseSourceから一度だけ揺れを発生させる</summary>

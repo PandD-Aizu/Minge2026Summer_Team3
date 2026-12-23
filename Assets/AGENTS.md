@@ -3456,6 +3456,17 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合: 6ファイル、SHA-256 `520561788005a14150f0eb9c711c7671078425512af87d2af6dbcc08dc564440`
 
+#### 9-2cs. Lキーのカメラ揺れデバッグ入力を停止
+
+【変更】2026-12-23 JST、CameraShaker.UpdateからLキーの押下判定を削除した　演出側が呼び出すTriggerShakeとTriggerBigShake、およびゲームパッド南ボタンの既存デバッグ入力は維持した
+【検証】Assets/_Project内のC#とinputactionsでlKey・Key.L・KeyCode.L・KeyboardのLバインドが残っていないことを確認した　Unity 6000.6.0f1のコンパイル成功、確認開始後のコンソールエラー0件　変更はキー判定の削除だけのため専用テストは追加していない　Playでの実キー操作は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/camerashake/camerashake.cs` | `fc9db889aeb8ddd5811bcdd34b17917f364d9dfeb9cb5105dfa4aff719720256` | 2026-12-23 JST | Lキーからの揺れ発生を削除 | 改修済 |
+
+対象集合: 1ファイル、SHA-256 `db952b7845bceda6deb5faf9272464e4c3240efa4aaa96103dc953cb0b8f9e30`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
