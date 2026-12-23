@@ -151,6 +151,20 @@ public static class AutoNetChecks
         clock.AdvanceGameTimeByHours(2);
         Check(nets.TryCollect(0, out var night) && night.Keys.All(f => f.IsAbnormal && !f.IsSpecialFishingOnly),
             "極夜の昼は通常の夜魚を捕獲");
+
+        // 極夜の候補よりも時刻ごとの魚種制限を優先する
+        var state = rules.Capture();
+        state.effects.Add(new WeeklyRuleEffectData { kind = WeeklyRuleEffect.OnlyFish, itemId = 1001,
+            startMorning = 0, endMorning = 1 });
+        Check(rules.Restore(state), "魚種制限を設定");
+        clock.AdvanceGameTimeByHours(2);
+        Check(nets.TryCollect(0, out var forced) && forced.Keys.All(f => f.ItemId == 1001), "指定魚以外を捕獲した");
+        state.effects.Clear();
+        state.effects.Add(new WeeklyRuleEffectData { kind = WeeklyRuleEffect.ExcludeFish,
+            itemId = night.Keys.Single().ItemId, startMorning = 0, endMorning = 1 });
+        Check(rules.Restore(state), "除外魚を設定");
+        clock.AdvanceGameTimeByHours(2);
+        Check(nets.TryCollect(0, out var filtered) && !filtered.ContainsKey(night.Keys.Single()), "除外魚を捕獲した");
     }
 
     /// <summary>保存を意図的に失敗させ全操作の状態と通知を確認する</summary>

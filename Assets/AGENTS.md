@@ -3414,6 +3414,27 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合 10 ファイル、SHA-256 `dd5bca21800e15f9f50a57af6df2686969841dd127dc89b88f4e9091f8151708`
 
+#### 9-2cq. 期限後の釣果、保存の整合性と連続売却
+
+【判断】調査後に依頼された6件を対象とし、自動網の回収をノルマに加算しない現行動作を維持　期限をまたいだ竿の釣果は判定待ちを保存し、従来の期限超過データの復旧と区別する　夜の保存失敗時はゲーム内5分後から再試行する
+
+【検証】Unity 6000.6.0f1で修正前に期限超過後の再開失敗を再現　修正後はGameSaveCycleChecks.RunBatchとTitleのPlay ModeでContinuousSaleChecks.RunBatchが合格　いずれも一時保存先を使用　実入力による週末から再起動までの通し操作と配布ビルドは未確認
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| Assets/_Project/Scripts/AutoNet/AutoNetService.cs | bb72dbf2d892136cda426bb5291b252c6749419cff7f445216ae75ccf1d66e4d | 2026-12-23 02:16 JST | 捕獲予定時刻の指定魚と除外魚を反映 | 改修済 |
+| Assets/_Project/Scripts/Editor/AutoNetChecks.cs | e411e2027465695a321e19253e8ff97c7d654fa9d93f11c048b0fcf5fa8f7ee7 | 2026-12-23 02:16 JST | 極夜と魚種制限の組み合わせを検査 | 改修済 |
+| Assets/_Project/Scripts/Editor/ContinuousSaleChecks.cs | 72ab5c5bde43bc8d50770f4560b16958605e7b7fc1abad7047ec315478210b9c | 2026-12-23 02:16 JST | 詳細表示中の個別売却と選択移動を検査 | 改修済 |
+| Assets/_Project/Scripts/Editor/GameSaveCycleChecks.cs | b351895d7111a0fb250dc8930f3f042486a238afb05d0fcdab8510401558b328 | 2026-12-23 02:16 JST | 期限境界、無効な掟、夜と網の書き込み失敗を検査 | 改修済 |
+| Assets/_Project/Scripts/Inventory/Inventory.cs | efaf721393749103980bad4f791deeb10144c48ad980a7b78f0ebd4ff93f9fcf | 2026-12-23 02:16 JST | 網の通常更新時に進行と経済をまとめて保存 | 改修済 |
+| Assets/_Project/Scripts/Quota/QuotaPresenter.cs | 92f4c0befc5d45ea7d685f1273d06489ae63a0026e5c4fae408ff47d68ed4db9 | 2026-12-23 02:16 JST | 再開先のロードまたは時計更新で結果を一度だけ判定 | 改修済 |
+| Assets/_Project/Scripts/Rule/WeeklyRuleService.cs | 6fa42f303a6a67e8785fb1a47db971121ca529d1d9201b1719e6d6a9dba55998 | 2026-12-23 02:16 JST | 掟の適用前検証を復元処理と共有 | 改修済 |
+| Assets/_Project/Scripts/SaveSettings/GameData.cs | 940d2590ddf4ead8c5a23329cf5e3d3a4f87e38aee25e45aab24bd7c5df8d46c | 2026-12-23 02:16 JST | 期限後の釣果判定待ちを記録 | 改修済 |
+| Assets/_Project/Scripts/SaveSettings/GameSaveCoordinator.cs | f83d870bb3861c5b773438c658c339b192850eefc9d776068561aa08f9fa9882 | 2026-12-23 02:16 JST | 期限後の再開、復元前検査、夜の再試行と網の保存を統合 | 改修済 |
+| Assets/_Project/Scripts/View/ItemMenuCursor.cs | b6644f4fe4f66f85744e625b19e94be4c6a053d365d4d7aa54fa94f49cb24d11 | 2026-12-23 02:16 JST | 詳細表示中も有効な商品への明示選択を維持 | 改修済 |
+
+対象集合10件のSHA-256　5d5a6c941f530350e261ef372d2dc93ecbec6b2f280454c39600ff7de592f6e0
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
@@ -3483,6 +3504,8 @@ AC-01〜AC-12のUnityでの合格は未確認とする
 | Unity Pipeline | manifestでは0.7.0-exp.1 | 既存参照あり　SRC-007では今回の接続に未使用と報告されている |
 
 ### 9-8. 文書検証・最終レビューの判断
+
+【9-2cqの検証】2026-12-23 02:16 JST　対象10件と前節までの本文を照合　9-8より前の本文SHA-256（改行LF・UTF-8）　ba223997b0b7b94fd99738c9804b96a72fa283499b592ba6b8538646de9b2700
 
 【釣った魚の姿が見える強化の計画QA】2026-12-18 JST、9-2blの11ファイルの生バイトSHA-256、対象集合、作業計画の見出し、git diff --checkを照合した
 9-8より前の本文SHA-256（改行LF・UTF-8）: `3e2ece25aec91b35b97d481355047c8cb3b7b6e01f03035c45acab28e2552722`

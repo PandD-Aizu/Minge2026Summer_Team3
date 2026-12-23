@@ -19,6 +19,9 @@ public static class GameSaveCycleChecks
     public static void RunBatch()
     {
         Debug.Log(Run());
+        AutoNetChecks.Run();
+        Debug.Log(QuotaDeadlineChecks.Run());
+        Debug.Log(QuotaDeadlineChecks.RunWeekly());
         Debug.Log(SaveServiceChecks.Run());
         Debug.Log(ClockControllerChecks.Run());
         Debug.Log(TutorialRetryChecks.Run());
@@ -35,6 +38,11 @@ public static class GameSaveCycleChecks
         RunManualSaveAndRestore();
         RunFirstCatchRestart();
         RunFishingAcrossMorning();
+        RunLastCatchRestart(0f);
+        RunLastCatchRestart(2f);
+        RunInvalidRuleCheckpoint();
+        RunNightSaveRetry();
+        RunNetRestart();
         RunRuleSaveAndRestore();
         RunTutorialSaveAndResume();
         RunNightRetry(false);
@@ -97,6 +105,85 @@ public static class GameSaveCycleChecks
         Check(!f.Presenter.TryBeginFishing() && f.Rules.Select(candidate)
             && !f.Rules.Select(candidate) && f.Presenter.TryBeginFishing(), "釣り終了後の掟選択と再投竿");
         f.Presenter.EndFishing();
+    }
+
+    /// <summary>期限を過ぎた最後の釣果で達成し、結果確認前に再起動する</summary>
+    /// <param name="over">期限から経過した秒数</param>
+    /// <example>Runから週末の保存を検査する</example>
+    private static void RunLastCatchRestart(float over)
+    {
+        using var f = new Fixture(withPresenter: true);
+        f.Progress.BeginMainGame();
+        f.SetTutorialStep(TutorialStep.Completed);
+        f.Presenter.Initialize();
+        f.Progress.RecordFishCaught(1001);
+        Check(f.Rules.Select(f.Rules.Candidates[0]) && f.Presenter.TryBeginFishing(), "最後の投竿");
+        f.Progress.AdvanceGameTimeSeconds((float)f.Presenter.DeadlineSeconds - f.Progress.GameSeconds.CurrentValue + over);
+        Check(f.Coordinator.TrySaveRodCatch(new System.Collections.Generic.Dictionary<int, int> { [1001] = 1 },
+            1001, Array.Empty<int>()), "最後の釣果保存");
+        f.Presenter.EndFishing();
+
+        using var resumed = new Fixture(f.SavePath, false, true);
+        resumed.Presenter.Initialize();
+        Check(resumed.Results.Count == 0, "タイトルで結果が表示された");
+        resumed.Progress.AdvanceGameTimeSeconds(1);
+        resumed.Progress.AdvanceGameTimeSeconds(1);
+        Check(resumed.Results.Count == 1 && resumed.Results[0].Succeeded && resumed.Quota.Progress == 2
+            && resumed.Inventory.GetCount(1001) == 3, "最後の釣果と週末の判定を復元できない");
+    }
+
+    /// <summary>不正な掟を持つ再挑戦地点で所持品や保存ファイルを変更しない</summary>
+    /// <example>Runから週初めだけを壊した一時セーブを検査する</example>
+    private static void RunInvalidRuleCheckpoint()
+    {
+        using var f = new Fixture(withPresenter: true);
+        f.Progress.BeginMainGame();
+        f.SetTutorialStep(TutorialStep.Completed);
+        f.Presenter.Initialize();
+        Check(f.Coordinator.TrySaveSingleCatch(1001), "週途中の保存");
+        var data = f.Save.LoadSaveData();
+        data.weekStart.weeklyRules.misses = -1;
+        Check(f.Save.WriteSaveData(data), "不正な掟の準備");
+
+        using var resumed = new Fixture(f.SavePath, false);
+        var before = File.ReadAllText(f.SavePath);
+        Check(!resumed.Coordinator.TryRestoreWeekStart(out _) && resumed.Inventory.GetCount(1001) == 3
+            && File.ReadAllText(f.SavePath) == before, "不正な再挑戦地点で状態が変わった");
+    }
+
+    /// <summary>夜の保存失敗後に再試行し、成功後の重複保存を防ぐ</summary>
+    /// <example>Runから一時ファイルをロックして検査する</example>
+    private static void RunNightSaveRetry()
+    {
+        using var f = new Fixture();
+        using (new FileStream(f.SavePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            f.Progress.StartNight();
+        Check(!f.Save.LoadSaveData().hasGameplay, "ロック中に書き込まれた");
+        f.Progress.AdvanceGameTimeSeconds(1);
+        Check(!f.Save.LoadSaveData().hasGameplay, "失敗直後に再試行した");
+        f.Progress.AdvanceGameTimeSeconds(600);
+        float saved = f.Progress.GameSeconds.CurrentValue;
+        f.Progress.AdvanceGameTimeSeconds(600);
+        Check(f.Save.LoadSaveData().gameplay?.progress.gameSeconds == saved, "同夜の再試行または重複防止");
+    }
+
+    /// <summary>網の捕獲後に再開し、同じ時刻の捕獲を繰り返さない</summary>
+    /// <example>Runから朝7時設置、9時再開を検査する</example>
+    private static void RunNetRestart()
+    {
+        using var f = new Fixture();
+        using var nets = new AutoNets.AutoNetService(f.Inventory, EconomyChecks.Assets, f.Progress);
+        nets.Initialize();
+        Check(f.Coordinator.SaveManual() && nets.TryBuyNet(1, out _), "網の設置");
+        using (new FileStream(f.SavePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            f.Progress.AdvanceGameTimeByHours(2);
+        Check(nets.GetStoredCount(0) == 0 && nets.ProcessTime() && nets.GetStoredCount(0) == 1,
+            "網の保存失敗時に捕獲が確定したか再試行できない");
+        using var resumed = new Fixture(f.SavePath, false);
+        using var loaded = new AutoNets.AutoNetService(resumed.Inventory, EconomyChecks.Assets, resumed.Progress);
+        loaded.Initialize();
+        Check(resumed.Progress.GameSeconds.CurrentValue == f.Progress.GameSeconds.CurrentValue
+            && loaded.GetStoredCount(0) == 1, "網の捕獲と時刻を同時に復元できない");
     }
 
     /// <summary>初回夜の再開後に未達で戻り、新規開始後には以前の経済状態を復元しない</summary>

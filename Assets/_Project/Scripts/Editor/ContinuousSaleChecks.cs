@@ -24,6 +24,32 @@ public static class ContinuousSaleChecks
     private static int _balance;
     public static string Result { get; private set; } = "未実行";
 
+    /// <summary>タイトルを一時保存先で起動して連続売却を検査する</summary>
+    /// <example>Unityのバッチ起動でContinuousSaleChecks.RunBatchを指定する</example>
+    public static void RunBatch()
+    {
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/_Project/Scenes/Title.unity");
+        SessionState.SetBool(nameof(ContinuousSaleChecks), true);
+        TutorialRetryChecks.StartPlayValidation();
+    }
+
+    /// <summary>バッチ実行時だけPlay開始と終了を検知する</summary>
+    /// <example>ドメイン再読み込み後にUnityが呼ぶ</example>
+    [InitializeOnLoadMethod]
+    private static void ObserveBatch()
+    {
+        EditorApplication.playModeStateChanged += state =>
+        {
+            if (!SessionState.GetBool(nameof(ContinuousSaleChecks), false)) return;
+            if (state == PlayModeStateChange.EnteredPlayMode) EditorApplication.delayCall += Run;
+            if (state != PlayModeStateChange.EnteredEditMode) return;
+
+            TutorialRetryChecks.FinishPlayValidation();
+            SessionState.EraseBool(nameof(ContinuousSaleChecks));
+            EditorApplication.Exit(SessionState.GetInt("ContinuousSaleExit", 1));
+        };
+    }
+
     /// <summary>Play中に保存先を持たない所持品で検証を始める</summary>
     /// <example>TitleのPlay中にRun()を呼ぶ</example>
     public static void Run()
@@ -48,10 +74,13 @@ public static class ContinuousSaleChecks
                 new UpgradeService(_inventory, assets), assets);
             _navigation.SelectTab(0);
             _navigation.SelectFirst();
+            // 先頭の一括売却を飛ばして個別の商品を選ぶ
+            _navigation.Move(Vector2Int.right);
             _first = _navigation.SelectedItem;
             Check(_first != null, "先頭選択");
             _binding.Select(_first);
             _binding.BindDetail(_detail);
+            _list.GetComponent<CanvasGroup>().interactable = false;
             _stage = 1;
             _frame = -1;
             Result = "検証中";
@@ -134,6 +163,8 @@ public static class ContinuousSaleChecks
         if (_detail != null) UnityEngine.Object.Destroy(_detail);
         _stage = 0;
         Result = result;
+        if (SessionState.GetBool(nameof(ContinuousSaleChecks), false))
+            SessionState.SetInt("ContinuousSaleExit", result.StartsWith("合格") ? 0 : 1);
         Debug.Log("[ContinuousSaleChecks] " + result);
         EditorApplication.isPlaying = false;
     }

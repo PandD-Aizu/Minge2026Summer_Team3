@@ -4,6 +4,7 @@ using VContainer.Unity;
 using Controller;
 using R3;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using _Project.Scripts.Data.Fish;
 using SaveSettings;
 
@@ -188,14 +189,30 @@ namespace Quota
             _quotaView.SetProgress(progress, _currentQuota.Value.QuotaAmount);
             _quotaView.Present(_currentQuota.Value.QuotaExplain,
                 week == 0 ? "明日の朝まで" : "一週間後の朝まで", false);
-            CheckMorningDeadline(_gameProgress.GameSeconds.CurrentValue);
+            // タイトルでは結果を開かず、朝のラジオで時計が停止していても拠点ロード時に判定する
+            SceneManager.sceneLoaded -= OnResumeSceneLoaded;
+            _deadlinePending = _gameProgress.GameSeconds.CurrentValue >= deadline;
+            if (_deadlinePending)
+            {
+                SceneManager.sceneLoaded += OnResumeSceneLoaded;
+            }
             return true;
+        }
+
+        /// <summary>再開先が読み込まれたら最後の釣果を含めて判定する</summary>
+        /// <param name="scene">ロードしたシーン</param><param name="mode">ロード方式</param>
+        /// <example>タイトルから続きの拠点を開いたときに呼ばれる</example>
+        private void OnResumeSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.name != "CampStage" && scene.name != "FishingStage") return;
+            CheckMorningDeadline(_gameProgress.GameSeconds.CurrentValue);
         }
 
         /// <summary>会話履歴を残したまま新規開始のノルマを初期化する</summary>
         /// <example>GameSaveCoordinator.SessionResetから呼ばれる</example>
         private void ResetForNewGame()
         {
+            SceneManager.sceneLoaded -= OnResumeSceneLoaded;
             _currentQuota.Value = null;
             _quotaService.StartQuota(null);
             _quotaView.Hide();
@@ -247,6 +264,8 @@ namespace Quota
             }
 
             // 通知が続いても判定を繰り返さず、この時点の進捗で結果を固定する
+            SceneManager.sceneLoaded -= OnResumeSceneLoaded;
+            _deadlinePending = false;
             _isJudged = true;
             if (_issuedWeek > 0) _rules?.EndWeek();
             _isGameOver = _quotaService.Progress < _currentQuota.Value.QuotaAmount;
@@ -388,6 +407,7 @@ namespace Quota
         /// <example>VContainerがコンテナを破棄するときに呼ぶ</example>
         public void Dispose()
         {
+            SceneManager.sceneLoaded -= OnResumeSceneLoaded;
             _tutorialSubscription?.Dispose();
             _gameTimeSubscription?.Dispose();
             _quotaProgressSubscription?.Dispose();

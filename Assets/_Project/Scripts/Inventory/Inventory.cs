@@ -38,6 +38,7 @@ namespace InventoryData
         // 強化はアイテム所持数と分離し、残高と同じスナップショットで保存する
         private Dictionary<int, int> _upgradeLevels = new();
         internal AutoNetState Nets { get; private set; } = new();
+        internal Func<EconomySnapshotData, bool> SaveNetProgress { get; set; }
         private readonly SaveService _save;
         private readonly EconomyAssets _economy;
         private readonly bool _loadFailed;
@@ -248,7 +249,7 @@ namespace InventoryData
                     if (!Apply(next, pair.Key, pair.Value))
                     { error = "素材が不足しているか、所持数が上限を超えている"; return false; }
             }
-            return TryCommit(next, Balance - payment, _upgradeLevels, out error, state, weeklyRules);
+            return TryCommit(next, Balance - payment, _upgradeLevels, out error, state, weeklyRules, SaveNetProgress);
         }
 
         /// <summary>指定したアイテムの所持数を返す</summary>
@@ -428,8 +429,9 @@ namespace InventoryData
         /// <returns>保存できた場合true</returns><example>購入と調合の共通確定処理に使う</example>
         /// <param name="nets">変更後の網、未指定なら現在の状態を保持する</param>
         /// <param name="weeklyRules">獲得した魚と同時に保存する掟の進行</param>
+        /// <param name="saveProgress">網の通常更新で進行も同時に保存する処理</param>
         private bool TryCommit(Dictionary<int, int> next, long balance, Dictionary<int, int> levels, out string error,
-            AutoNetState nets = null, WeeklyRuleSaveData weeklyRules = null)
+            AutoNetState nets = null, WeeklyRuleSaveData weeklyRules = null, Func<EconomySnapshotData, bool> saveProgress = null)
         {
             error = "保存データを読み込めない";
             if (_loadFailed) return false;
@@ -437,7 +439,16 @@ namespace InventoryData
             { error = "残高が不足しているか、金額が上限を超えている"; return false; }
 
             // 保存に失敗しても現在の所持品と残高は維持する
-            if (_save != null)
+            if (saveProgress != null)
+            {
+                // ゲーム進行と一緒に書き込んでから所持品へ反映する
+                if (!saveProgress(CaptureEconomy(next, levels, (int)balance, nets)))
+                {
+                    error = "網とゲーム進行を保存できない";
+                    return false;
+                }
+            }
+            else if (_save != null)
             {
                 var data = _save.LoadSaveData();
                 if (data == null && _save.Exists) return false;
