@@ -79,6 +79,7 @@ namespace SaveSettings
         public int quotaWeek = -1;
         public int quotaProgress;
         public float quotaDeadlineSeconds;
+        public bool pendingFishingResult;
         public float torchRemaining;
         public float cloakUntil;
         public float ajiBaitUntil;

@@ -107,6 +107,7 @@ public static class SaveServiceChecks
         {
             File.WriteAllText(fixture.Path, "broken-json");
             Check(!fixture.Save.MarkDialogueShown("broken"), "壊れた既存セーブを正常と扱った");
+            Check(!fixture.Save.TrySaveAudioSettings(new AudioSettingsData()), "破損データを音量だけで上書きした");
             Check(File.ReadAllText(fixture.Path) == "broken-json", "読めないセーブを初期データで上書きした");
             fixture.CheckTemporaryFiles();
         }

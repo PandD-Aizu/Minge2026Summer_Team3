@@ -47,8 +47,10 @@ namespace ItemMenus
             foreach (Transform child in _scrollRect.content)
             {
                 var button = child.GetComponent<UnityEngine.UI.Button>();
+                // 詳細表示中の明示選択では一覧全体の入力制限を無視し、商品自体の有効性を確認する
                 if (child.gameObject.activeInHierarchy && child is RectTransform rect &&
-                    (button == null || button.isActiveAndEnabled && button.IsInteractable()))
+                    (button == null || button.isActiveAndEnabled &&
+                        (preferred != null ? button.interactable : button.IsInteractable())))
                     _items.Add(rect);
             }
 

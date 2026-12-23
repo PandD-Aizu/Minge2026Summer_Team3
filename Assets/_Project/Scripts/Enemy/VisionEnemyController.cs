@@ -39,8 +39,13 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
     public bool TryGetCompassTarget(out Vector3 position)
     {
         position = _view != null ? _view.Position : default;
-        return _view != null && _isNight && !_isCapturing;
+        return _view != null && _isNight && !_isCapturing && !OutsideSight;
     }
+
+    // 索敵短縮は敵側のセンサーや追跡を止めず、姿とコンパスを共通の距離で隠す
+    private bool OutsideSight => _progress.Rules?.Is(RuleType.ShortSight) == true
+        && _player.PlayerPosition != null
+        && (_view.Position - _player.PlayerPosition.position).sqrMagnitude > 8f * 8f;
     private EscapePhase _escapePhase;
     private float _escapeElapsed;
     private EventInstance _heartbeat;
@@ -82,13 +87,13 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
         _view.SetVisible(false);
         _detectSensor.SetSensing(false);
         _deathSensor.SetSensing(false);
-        _detectedSubscription = _detectSensor.DetectCollisionEnter.Subscribe(_ =>
-        {
-            if (_escapePhase == EscapePhase.None && _rediscoveryRemaining <= 0f) _hasDetectedPlayer = true;
-        });
+        _detectedSubscription = _detectSensor.DetectCollisionEnter.Subscribe(_ => TryDetectPlayer());
         _lostSubscription = _detectSensor.DetectCollisionExit.Subscribe(_ => _hasDetectedPlayer = false);
         ApplyTimeOfDay(_progress.CurrentTimeOfDay);
-        _timeSubscription = _progress.TimeOfDayChanged.Subscribe(ApplyTimeOfDay);
+        _timeSubscription = _progress.TimeOfDayChanged.Subscribe(time =>
+        {
+            if (_isNight != CanOperateAt(time)) ApplyTimeOfDay(time);
+        });
         _tutorialSubscription = _tutorial.OnStepChanged.Subscribe(_ =>
         {
             // 初回遭遇の開始・終了でだけ通常の敵の有効状態を切り替える
@@ -97,10 +102,27 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
         });
     }
 
+    /// <summary>気配消しや再発見待機を除き、追跡を始める瞬間だけ掟へ通知する</summary>
+    /// <example>索敵範囲内で気配消しが切れた時にも呼ぶ</example>
+    private void TryDetectPlayer()
+    {
+        if (_hasDetectedPlayer || !_isNight || _isCapturing || _effects.Cloaked
+            || _escapePhase != EscapePhase.None || _rediscoveryRemaining > 0f) return;
+
+        _hasDetectedPlayer = true;
+        _progress.Rules?.RecordDetection();
+    }
+
     /// <summary>夜にプレイヤーを発見している間だけ追跡させる</summary>
     /// <example>VContainerが毎フレーム呼ぶ</example>
     public void Tick()
     {
+        // 昼のまま掟が切り替わった場合も敵の有効状態を更新する
+        var time = _progress.CurrentTimeOfDay;
+        if (_isNight != CanOperateAt(time)) ApplyTimeOfDay(time);
+        _view.SetOutOfSight(_isNight && !_isCapturing && OutsideSight);
+        if (_isNight) _navigator.SetSpeedMultiplier(_progress.Rules?.EnemySpeedMultiplier ?? 1f);
+
         // 敵が非表示の間も残ったノイズのフェードを進める
         _staticOverlay?.Tick(Time.deltaTime);
 
@@ -114,8 +136,7 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
         // ポーズ中は追跡時間と再発見までの猶予を進めない
         _rediscoveryRemaining = Mathf.Max(0f, _rediscoveryRemaining - Time.deltaTime);
         if (_effects.Cloaked) _hasDetectedPlayer = false;
-        else if (_isNight && !_isCapturing && _rediscoveryRemaining <= 0f && _detectSensor.PlayerInside)
-            _hasDetectedPlayer = true;
+        else if (_detectSensor.PlayerInside) TryDetectPlayer();
 
         if (!_isNight || _isCapturing || !_hasDetectedPlayer || _player.PlayerPosition == null)
         {
@@ -301,6 +322,7 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
     {
         _staticOverlay?.BeginFadeOut(_view.StaticFadeOutDuration);
         _isNight = CanOperateAt(timeOfDay);
+        if (!_isNight) _navigator.SetSpeedMultiplier(1f);
         StopHeartbeat();
         StopCloseEnemy();
         _hasDetectedPlayer = false;
@@ -321,7 +343,10 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
     /// <example>時間帯やチュートリアル段階が変わったときに呼ぶ</example>
     private bool CanOperateAt(TimeOfDay timeOfDay)
     {
-        return timeOfDay == TimeOfDay.Night && !_tutorial.ControlsFirstNightEncounter;
+        if (_tutorial.ControlsFirstNightEncounter) return false;
+        return timeOfDay == TimeOfDay.Night
+            ? _progress.Rules?.NightSkipped != true
+            : _progress.Rules?.Is(RuleType.EndlessNight) == true;
     }
 
     /// <summary>捕獲演出中の再接触と通常の追跡を止める</summary>
@@ -331,6 +356,7 @@ public sealed class VisionEnemyController : IInitializable, ITickable, IDisposab
         _staticOverlay?.Clear();
         if (_isCapturing) return;
         _isCapturing = true;
+        _view.SetOutOfSight(false);
         StopHeartbeat();
         StopCloseEnemy();
         _hasDetectedPlayer = false;

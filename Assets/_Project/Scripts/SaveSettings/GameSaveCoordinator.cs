@@ -31,17 +31,20 @@ namespace SaveSettings
         private GameplaySaveData _loadedCurrent;
         private GameplaySaveData _weekStartState;
         private int _lastNightAutosaveDay = int.MinValue;
+        private float _nightRetryAt;
         private bool _hasQuota;
         private int _quotaWeek = -1;
         private float _quotaDeadline;
         private bool _initialized;
         private bool _disposed;
         private bool _committingFishLamp;
+        private bool _restoringClock;
         private bool _gameCleared;
         public float SeabirdCooldownRemaining { get; private set; } = 30f;
 
         public bool HasPlayableSave => _loadedCurrent != null && !_loadedCurrent.gameCleared;
-        public bool HasWeekStartCheckpoint => _weekStartState != null;
+        public bool HasWeekStartCheckpoint => _hasQuota && _quotaWeek > 0 && _weekStartState?.quotaWeek == _quotaWeek;
+        internal bool HasTutorialCheckpoint => _hasQuota && _quotaWeek == 0 && _weekStartState?.quotaWeek == 0;
         public event Action SessionReset;
 
         /// <summary>共有進行、経済、ノルマ、朝の通知と保存先を受け取る</summary>
@@ -95,6 +98,20 @@ namespace SaveSettings
                 _weekStartState = data.hasWeekStart ? Clone(data.weekStart) : null;
                 if (data.hasGameplay && data.gameplay != null)
                 {
+                    // 旧版で期限超過後の蓄積が保存された場合は、同じノルマの有効な出発点だけを使う
+                    // この時点では元ファイルへ書き戻さない
+                    var current = data.gameplay;
+                if (current.hasQuota && !current.pendingFishingResult && !current.gameCleared && current.progress != null
+                        && current.progress.gameSeconds > current.quotaDeadlineSeconds
+                        && _weekStartState?.hasQuota == true && _weekStartState.quotaWeek == current.quotaWeek
+                        && _weekStartState.quotaDeadlineSeconds == current.quotaDeadlineSeconds
+                        && IsValidSnapshot(_weekStartState, out _)
+                        && _weekStartState.progress.gameSeconds < current.quotaDeadlineSeconds)
+                    {
+                        data.gameplay = Clone(_weekStartState);
+                        Debug.LogWarning("期限切れの保存データを同じノルマの再挑戦地点から復元した");
+                    }
+
                     if (!TryApplySnapshot(data.gameplay, out var error))
                     {
                         Debug.LogError($"ゲームのセーブを復元できない: {error}");
@@ -103,6 +120,11 @@ namespace SaveSettings
                     else
                     {
                         _loadedCurrent = Clone(data.gameplay);
+                        // 練習の出発記録がない旧セーブと、前週の記録が残ったセーブを補う
+                        if (_hasQuota && (_weekStartState == null || !_weekStartState.hasQuota
+                            || _weekStartState.quotaWeek != _quotaWeek
+                            || _weekStartState.quotaDeadlineSeconds != _quotaDeadline))
+                            RecoverRetryPoint();
                         // 旧形式では通常保存と週初めの両方に同じ候補を移行する
                         if (_rules != null && _weekStartState != null && _weekStartState.quotaWeek > 0
                             && (_weekStartState.weeklyRules == null || _weekStartState.weeklyRules.week == 0)
@@ -113,10 +135,11 @@ namespace SaveSettings
             }
 
             // 読み込みと全状態の復元後に購読し、ロード途中の一時状態を保存しない
+            _inventory.SaveNetProgress = SaveNetProgress;
             float lastObservedSeconds = _progress.CapturePersistentData().gameSeconds;
             _nightSubscription = _progress.GameSeconds.Subscribe(seconds =>
             {
-                if (seconds < lastObservedSeconds)
+                if (_restoringClock || seconds < lastObservedSeconds)
                 {
                     lastObservedSeconds = seconds;
                     return;
@@ -130,7 +153,11 @@ namespace SaveSettings
         /// <summary>有効な現在進行を一時ファイル経由で保存する</summary>
         /// <returns>保存できた場合はtrue</returns>
         /// <example>ポーズ画面の保存ボタンから呼ぶ</example>
-        public bool SaveManual() => SaveCurrent();
+        public bool SaveManual() => !IsQuotaDue && SaveCurrent();
+
+        // 結果待ちの旧ノルマで直前の保存を上書きしない
+        // 期限前に始まった釣りの確定処理は通常の手動・自動保存と区別する
+        private bool IsQuotaDue => _hasQuota && _progress.GameSeconds.CurrentValue >= _quotaDeadline;
 
         /// <summary>釣り場の岸と水面を対応付け、集魚灯を保存して設置する</summary>
         /// <param name="player">足元を調べる主人公</param>
@@ -226,6 +253,8 @@ namespace SaveSettings
         /// <summary>時計で魚が集まった状態を自動保存する</summary>
         private void SaveFishLamp()
         {
+            // 結果待ちの蓄積はメモリに残し、達成時は次週の開始状態に含める
+            if (IsQuotaDue) return;
             if (!SaveCurrent()) Debug.LogError("集魚灯の蓄積を保存できない");
         }
 
@@ -279,13 +308,22 @@ namespace SaveSettings
 
         /// <summary>主人公の竿の釣果と発見履歴をまとめて保存する</summary>
         public bool TrySaveRodCatch(IReadOnlyDictionary<int, int> items, int mainId, IEnumerable<int> extras)
+            => TrySaveRodCatch(items, mainId, extras, out _);
+
+        /// <summary>竿の釣果と宝の追加報酬を同じ保存に含め、実際の入金額を渡す</summary>
+        /// <param name="items">魚種ごとの匹数</param><param name="mainId">主な魚のID</param>
+        /// <param name="extras">分裂竿で得た魚のID</param><param name="bonus">保存できた追加の貝</param>
+        /// <returns>保存成功時にtrue</returns><example>釣果画面で入金額も表示する場合に呼ぶ</example>
+        public bool TrySaveRodCatch(IReadOnlyDictionary<int, int> items, int mainId, IEnumerable<int> extras, out int bonus)
         {
+            bonus = 0;
             if (_disposed) return false;
             var progress = _progress.CreateSnapshot();
             var quota = _quota.CurrentQuota;
             int quotaProgress = _quota.Progress;
             var rules = _rules?.Capture();
-            return _inventory.TryAddCatch(items, () =>
+            int reward = _rules?.RollMoney() == true ? Math.Min(int.MaxValue - _inventory.Balance, _rules.GetActiveRule(RuleType.Treasure).requireCount) : 0;
+            bool saved = _inventory.TryAddCatch(items, () =>
             {
                 bool committed = false;
                 try
@@ -293,9 +331,11 @@ namespace SaveSettings
                     _committingFishLamp = true;
                     _progress.DiscoverFish(mainId);
                     foreach (int id in extras) _progress.DiscoverFish(id);
-                    foreach (int id in extras) _progress.RecordFishCaught(id);
+                    _rules?.RecordRodCatch();
+                    foreach (int id in extras)
+                        for (int i = 0; i < items[id]; i++) _progress.RecordFishCaught(id);
                     for (int i = 0; i < items[mainId]; i++) _progress.RecordFishCaught(mainId);
-                    return committed = SaveCurrent();
+                    return committed = SaveCurrent(0, rodCatch: true);
                 }
                 finally
                 {
@@ -307,7 +347,9 @@ namespace SaveSettings
                         if (rules != null) _rules.Restore(rules);
                     }
                 }
-            });
+            }, reward);
+            if (saved) bonus = reward;
+            return saved;
         }
 
         /// <summary>補助釣果1匹を所持品・ノルマ・掟と一緒に保存する</summary>
@@ -398,6 +440,7 @@ namespace SaveSettings
         /// <example>DayStartController.MorningConfirmedから呼ばれる</example>
         private void SaveMorning(int morningId)
         {
+            if (IsQuotaDue) return;
             if (!SaveCurrent()) Debug.LogError($"朝の自動保存に失敗した: morning={morningId}");
         }
 
@@ -405,7 +448,7 @@ namespace SaveSettings
         /// <example>WeeklyRuleServiceの確定通知から呼ぶ</example>
         private void SaveRules()
         {
-            if (_committingFishLamp) return;
+            if (_committingFishLamp || IsQuotaDue) return;
             if (!SaveCurrent()) Debug.LogError("掟の選択を保存できない");
         }
 
@@ -415,30 +458,62 @@ namespace SaveSettings
         private void SaveAtNightTime(float gameSeconds)
         {
             const float secondsPerDay = 24f * 3600f;
-            if (float.IsNaN(gameSeconds) || float.IsInfinity(gameSeconds)) return;
+            if (float.IsNaN(gameSeconds) || float.IsInfinity(gameSeconds) || IsQuotaDue) return;
             int hour = (int)(gameSeconds % secondsPerDay / 3600f);
             if (hour >= 4 && hour < 19) return;
 
             int nightDay = (int)Math.Floor(gameSeconds / secondsPerDay);
             if (hour < 4) nightDay--;
-            if (_lastNightAutosaveDay == nightDay) return;
-            _lastNightAutosaveDay = nightDay;
+            if (_lastNightAutosaveDay == nightDay || gameSeconds < _nightRetryAt) return;
 
+            // 失敗時はゲーム内5分待ち、同じ夜に再試行する
             if (!SaveCurrent())
+            {
+                _nightRetryAt = gameSeconds + 300f;
                 Debug.LogError("夜の自動保存に失敗した");
+                return;
+            }
+            _lastNightAutosaveDay = nightDay;
+            _nightRetryAt = 0f;
         }
 
         /// <summary>現在の進行と経済を一つのGameDataへ保存する</summary>
         /// <returns>保存できた場合はtrue</returns>
         /// <example>手動保存、朝の自動保存、週初めの記録に使う</example>
-        private bool SaveCurrent()
+        private bool SaveCurrent() => SaveCurrent(0);
+
+        /// <summary>所持品に仮反映した売上をノルマと一緒に保存する</summary>
+        /// <param name="revenue">今回の売上額</param>
+        /// <returns>期限前に売却を保存できた場合true</returns>
+        /// <example>交換所の売上通知より前に呼ぶ</example>
+        internal bool TrySaveSale(int revenue) => revenue > 0 && !IsQuotaDue && SaveCurrent(revenue);
+
+        /// <summary>網の更新と捕獲時刻を同じ保存点に記録する</summary>
+        /// <param name="economy">確定前の網と所持品</param>
+        /// <returns>保存に成功した場合true</returns>
+        /// <example>自動網の捕獲周期が進んだときに呼ぶ</example>
+        private bool SaveNetProgress(EconomySnapshotData economy)
+            => !_restoringClock && !IsQuotaDue && SaveCurrent(0, economy: economy);
+
+        /// <summary>通知前の売上を含む進行を一度の書き込みで確定する</summary>
+        /// <param name="revenue">未通知の売上、通常保存では0</param>
+        /// <param name="rodCatch">竿の釣果確定時だけ初回昼の帰還を反映する</param>
+        /// <param name="economy">網の更新時に使う確定前の経済状態</param>
+        /// <returns>保存に成功した場合true</returns>
+        /// <example>通常保存ではSaveCurrent(0)を呼ぶ</example>
+        private bool SaveCurrent(int revenue, bool rodCatch = false, EconomySnapshotData economy = null)
         {
             if (_disposed) return false;
             var data = _save.LoadSaveData();
             if (data == null && _save.Exists) return false;
             data ??= new GameData { useDefaultAudioSettings = true };
 
-            var gameplay = CaptureSnapshot();
+            var gameplay = CaptureSnapshot(economy);
+            // 期限前に開始した釣りだけは、期限後の釣果を含めて再開時に判定する
+            gameplay.pendingFishingResult = rodCatch && IsQuotaDue;
+            if (rodCatch) _tutorial.PrepareFirstCatchSave(gameplay);
+            if (revenue > 0 && gameplay.hasQuota && _quota.CurrentQuota?.Type == QuotaData.QuotaType.EarnMoney)
+                gameplay.quotaProgress = (int)Math.Min(int.MaxValue, (long)gameplay.quotaProgress + revenue);
             data.hasGameplay = true;
             data.gameplay = gameplay;
             data.hasWeekStart = _weekStartState != null;
@@ -450,6 +525,33 @@ namespace SaveSettings
             return true;
         }
 
+        /// <summary>出発記録が欠けた旧セーブの現在進行から再挑戦地点を補う</summary>
+        /// <example>初回夜の途中で保存した旧形式を読み込んだときに呼ぶ</example>
+        private void RecoverRetryPoint()
+        {
+            // 旧形式では出発時の所持品を復元できないため、読み込んだ時点の所持品を保つ
+            _weekStartState = CaptureSnapshot();
+            if (_quotaWeek != 0) return;
+
+            var start = _weekStartState;
+            start.progress.gameSeconds = Math.Max(0f, _quotaDeadline - 12f * 3600f);
+            start.progress.captureReturnPending = false;
+            start.tutorial.step = (int)TutorialStep.GoNightFishing;
+            start.tutorial.nightFishingQuotaProgress = 0;
+            start.quotaProgress = 0;
+        }
+
+        /// <summary>練習を0週目として、本編と同じ保存欄に最初の出発を記録する</summary>
+        /// <returns>出発記録を保持または保存できた場合true</returns>
+        /// <example>練習ノルマの発行直後に呼ぶ</example>
+        internal bool CaptureTutorialStart()
+        {
+            if (!_hasQuota || _quotaWeek != 0) return false;
+            if (HasTutorialCheckpoint) return true;
+            _weekStartState = CaptureSnapshot();
+            return SaveCurrent();
+        }
+
         /// <summary>新しい週のノルマ発行直後を再挑戦点として保存する</summary>
         /// <returns>週初めの状態を記録できた場合はtrue</returns>
         /// <example>QuotaPresenterが1〜4週目の目標を発行した直後に呼ぶ</example>
@@ -458,20 +560,9 @@ namespace SaveSettings
             if (!_hasQuota || _quotaWeek < 1) return false;
 
             _rules?.BeginWeek(_quotaWeek);
-            var checkpoint = CaptureSnapshot();
-            var data = _save.LoadSaveData();
-            if (data == null && _save.Exists) return false;
-            data ??= new GameData { useDefaultAudioSettings = true };
-            data.hasGameplay = true;
-            data.hasWeekStart = true;
-            data.gameplay = Clone(checkpoint);
-            data.weekStart = Clone(checkpoint);
-            CopyEconomyToGameData(data, checkpoint.economy);
-            if (!_save.WriteSaveData(data)) return false;
-
-            _weekStartState = Clone(checkpoint);
-            _loadedCurrent = Clone(checkpoint);
-            return true;
+            // 書き込みに失敗しても、次の保存で前週の記録を使わない
+            _weekStartState = CaptureSnapshot();
+            return SaveCurrent();
         }
 
         /// <summary>週開始の保存点をディスクへ確定してから全ゲーム状態へ戻す</summary>
@@ -479,13 +570,29 @@ namespace SaveSettings
         /// <returns>保存点へ戻せた場合はtrue</returns>
         /// <example>週末の未達成からCampStageを再読み込みする前に呼ぶ</example>
         public bool TryRestoreWeekStart(out string error)
+            => TryRestoreCheckpoint(false, out error);
+
+        /// <summary>初回夜の出発時点を保存してから復元する</summary>
+        /// <param name="error">失敗の理由</param>
+        /// <returns>練習の復元に成功した場合true</returns>
+        /// <example>練習ノルマ未達の再挑戦時に呼ぶ</example>
+        internal bool TryRestoreTutorialStart(out string error)
+            => TryRestoreCheckpoint(true, out error);
+
+        /// <summary>現在のノルマと一致する再挑戦地点だけを適用する</summary>
+        /// <param name="tutorial">初回夜ならtrue、本編ならfalse</param>
+        /// <param name="error">失敗の理由</param>
+        /// <returns>保存と復元に成功した場合true</returns>
+        /// <example>週初めまたは初回夜へ戻すときに呼ぶ</example>
+        private bool TryRestoreCheckpoint(bool tutorial, out string error)
         {
-            error = "週の開始時点が保存されていない";
-            var data = _save.LoadSaveData();
-            var checkpoint = _weekStartState ?? (data?.hasWeekStart == true ? data.weekStart : null);
-            if (checkpoint == null || !checkpoint.hasQuota || checkpoint.quotaWeek < 1)
+            error = "現在のノルマに対応する再挑戦地点がない";
+            var checkpoint = _weekStartState;
+            if (!(tutorial ? HasTutorialCheckpoint : HasWeekStartCheckpoint)
+                || !checkpoint.hasQuota || checkpoint.pendingFishingResult || checkpoint.quotaDeadlineSeconds != _quotaDeadline)
                 return false;
             if (!IsValidSnapshot(checkpoint, out error)) return false;
+            var data = _save.LoadSaveData();
             if (data == null && _save.Exists)
             {
                 error = "既存セーブを読み込めない";
@@ -501,13 +608,13 @@ namespace SaveSettings
             CopyEconomyToGameData(data, checkpoint.economy);
             if (!_save.WriteSaveData(data))
             {
-                error = "週初めの復元を保存できない";
+                error = "再挑戦地点の復元を保存できない";
                 return false;
             }
 
             if (!TryApplySnapshot(checkpoint, out error))
             {
-                Debug.LogError($"保存済み週初めを適用できない: {error}");
+                Debug.LogError($"保存済みの再挑戦地点を適用できない: {error}");
                 return false;
             }
 
@@ -550,6 +657,8 @@ namespace SaveSettings
             _weekStartState = null;
             _loadedCurrent = null;
             _gameCleared = false;
+            _lastNightAutosaveDay = int.MinValue;
+            _nightRetryAt = 0f;
             SeabirdCooldownRemaining = 30f;
             SessionReset?.Invoke();
             return true;
@@ -599,7 +708,15 @@ namespace SaveSettings
             _fishLamp?.Restore(null);
             // 時計が変わる前に保存点の網へ戻して、捕獲処理に復元前の網を渡さない
             if (!_inventory.TryRestorePersistentData(data.economy, out error)) return false;
-            if (!_progress.TryRestorePersistentData(data.progress, out error)) return false;
+            // 時計の復元時に復元前の日次違反を新しい所持品へ適用しない
+            _rules?.Reset();
+            // 復元通知で網の周期が進んでも、掟やノルマが揃うまで書き込まない
+            _restoringClock = true;
+            try
+            {
+                if (!_progress.TryRestorePersistentData(data.progress, out error)) return false;
+            }
+            finally { _restoringClock = false; }
             if (!_tutorial.TryRestorePersistentData(data.tutorial, false, out error)) return false;
             if (!_effects.TryRestorePersistentData(data))
             {
@@ -639,6 +756,8 @@ namespace SaveSettings
 
             _hasQuota = data.hasQuota;
             _gameCleared = data.gameCleared;
+            _lastNightAutosaveDay = int.MinValue;
+            _nightRetryAt = 0f;
             _quotaWeek = data.hasQuota ? data.quotaWeek : -1;
             _quotaDeadline = data.hasQuota ? data.quotaDeadlineSeconds : 0f;
             error = null;
@@ -656,7 +775,10 @@ namespace SaveSettings
             if (data == null || !GameProgress.IsValidPersistentData(data.progress)
                 || !TutorialController.IsValidPersistentData(data.tutorial)
                 || !_inventory.CanRestoreEconomy(data.economy)
+                || _rules?.CanRestore(data.weeklyRules) == false
                 || !ConsumableEffects.IsValidPersistentData(data))
+                return false;
+            if (data.pendingFishingResult && (!data.hasQuota || data.progress.gameSeconds < data.quotaDeadlineSeconds))
                 return false;
             if (data.hasSeabirdCooldown && (float.IsNaN(data.seabirdCooldownRemaining)
                 || float.IsInfinity(data.seabirdCooldownRemaining)
@@ -672,7 +794,7 @@ namespace SaveSettings
                 if (data.quotaWeek < 0 || data.quotaWeek >= _quotaData.Length
                     || _quotaData[data.quotaWeek] == null || data.quotaProgress < 0
                     || float.IsNaN(data.quotaDeadlineSeconds) || float.IsInfinity(data.quotaDeadlineSeconds)
-                    || data.quotaDeadlineSeconds < data.progress.gameSeconds)
+                    || (!data.pendingFishingResult && data.quotaDeadlineSeconds < data.progress.gameSeconds))
                 {
                     error = "保存されたノルマの週、進捗、期限が無効";
                     return false;
@@ -684,9 +806,10 @@ namespace SaveSettings
         }
 
         /// <summary>各サービスの現状を同じ時点のGameplaySaveDataへ複製する</summary>
+        /// <param name="economy">網の更新時は確定前の状態、通常は現在の所持品を使う</param>
         /// <returns>保存と週初め復元で使う新しいデータ</returns>
         /// <example>SaveCurrentとCaptureWeekStartから呼ぶ</example>
-        private GameplaySaveData CaptureSnapshot()
+        private GameplaySaveData CaptureSnapshot(EconomySnapshotData economy = null)
         {
             var data = new GameplaySaveData
             {
@@ -694,7 +817,7 @@ namespace SaveSettings
                 gameCleared = _gameCleared,
                 progress = _progress.CapturePersistentData(),
                 tutorial = _tutorial.CapturePersistentData(),
-                economy = _inventory.CapturePersistentData(),
+                economy = economy ?? _inventory.CapturePersistentData(),
                 confirmedMorning = _dayStart.CaptureConfirmedMorning(),
                 hasQuota = _hasQuota,
                 quotaWeek = _hasQuota ? _quotaWeek : -1,
@@ -743,6 +866,7 @@ namespace SaveSettings
         {
             if (_disposed) return;
             _disposed = true;
+            _inventory.SaveNetProgress = null;
             _dayStart.MorningConfirmed -= SaveMorning;
             if (_rules != null) { _rules.SelectionConfirmed -= SaveRules; _rules.ProgressChanged -= SaveRules; }
             if (_fishLamp != null) _fishLamp.Accumulated -= SaveFishLamp;

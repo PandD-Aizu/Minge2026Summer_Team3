@@ -12,6 +12,7 @@ namespace Upgrades
     {
         public const int LargeFishingGearItemId = 4005;
         private readonly Inventory _inventory;
+        private readonly WeeklyRuleService _rules;
         private readonly IReadOnlyList<UpgradeDefinition> _definitions;
         public IReadOnlyList<UpgradeDefinition> Definitions => _definitions;
         public float MoveSpeedMultiplier => GetMultiplier(UpgradeEffect.MoveSpeed);
@@ -71,17 +72,21 @@ namespace Upgrades
 
         /// <summary>Rootの共有所持状態とAddressables内の強化定義を接続する</summary>
         /// <param name="inventory">取引と同じ保存状態</param>
+        /// <param name="rules">強化費用を補正する掟</param>
         /// <example>VContainerから生成する</example>
         /// <param name="assets">ロード済みの経済アセット</param>
         [Inject]
-        public UpgradeService(Inventory inventory, _Project.Scripts.Data.EconomyAssets assets) : this(inventory, assets.Upgrades) { }
+        public UpgradeService(Inventory inventory, _Project.Scripts.Data.EconomyAssets assets,
+            WeeklyRuleService rules = null) : this(inventory, assets.Upgrades, rules) { }
 
         /// <summary>指定した定義で強化サービスを作る</summary>
         /// <param name="inventory">共有状態</param><param name="definitions">正規の強化定義</param>
+        /// <param name="rules">未指定時は通常価格を使用する</param>
         /// <example>テストでは一時セーブのInventoryを渡す</example>
-        public UpgradeService(Inventory inventory, UpgradeDefinition[] definitions)
+        public UpgradeService(Inventory inventory, UpgradeDefinition[] definitions, WeeklyRuleService rules = null)
         {
             _inventory = inventory;
+            _rules = rules;
             var copy = (UpgradeDefinition[])definitions.Clone();
             Array.Sort(copy, (a, b) => (a != null ? a.Id : 0).CompareTo(b != null ? b.Id : 0));
             var ids = new HashSet<int>();
@@ -97,6 +102,12 @@ namespace Upgrades
         /// <example>一覧の段階表示に使用する</example>
         public int GetLevel(UpgradeDefinition definition) => _inventory.GetUpgradeLevel(definition.Id);
 
+        /// <summary>強化一覧と購入確定で使う掟適用後の価格を返す</summary>
+        /// <param name="baseCost">強化段階ごとの標準価格</param>
+        /// <returns>今回支払う貝の数</returns>
+        /// <example>UpgradeCost(stage.Price) で次の強化費用を確認する</example>
+        public int UpgradeCost(int baseCost) => _rules?.UpgradeCost(baseCost) ?? baseCost;
+
         /// <summary>画面で確認した段階が変わっていない場合だけ次の1段階を購入する</summary>
         /// <param name="definition">正規の強化定義</param><param name="expectedLevel">表示時の購入済み回数</param>
         /// <param name="error">失敗理由</param><returns>支払いと保存に成功した場合true</returns>
@@ -111,7 +122,7 @@ namespace Upgrades
             error = "強化は上限に達している";
             var stage = definition.GetNextStage(expectedLevel);
             if (stage == null) return false;
-            return _inventory.TryPurchaseUpgrade(definition.Id, expectedLevel, stage.Price, out error);
+            return _inventory.TryPurchaseUpgrade(definition.Id, expectedLevel, UpgradeCost(stage.Price), out error);
         }
 
         /// <summary>指定能力の基礎値に掛ける倍率を返す</summary>

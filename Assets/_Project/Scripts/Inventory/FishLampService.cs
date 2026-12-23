@@ -183,8 +183,15 @@ namespace InventoryData
                 while (state.nextSeconds > 0 && seconds >= state.nextSeconds && state.fishIds.Count < Capacity)
                 {
                     float due = state.nextSeconds;
-                    int? fish = SelectFish(state, due);
-                    if (fish.HasValue) state.fishIds.Add(fish.Value);
+
+                    // 早送り中も捕獲時点の掟を使い、出現禁止時は捕獲せず次の周期へ進む
+                    int attempts = _rules?.NoFishAt(due) == true ? 0 : _rules?.PassiveMultiplierAt(due) ?? 1;
+                    for (int i = 0; i < attempts && state.fishIds.Count < Capacity; i++)
+                    {
+                        int? fish = SelectFish(state, due);
+                        if (!fish.HasValue) break;
+                        state.fishIds.Add(fish.Value);
+                    }
                     state.nextSeconds = state.fishIds.Count == Capacity ? 0f : due + Interval;
                     changed = true;
                 }
@@ -198,13 +205,16 @@ namespace InventoryData
         private int? SelectFish(FishLampSaveData state, float seconds)
         {
             if (_rules?.ActiveItemAt(WeeklyRuleEffect.OnlyFish, seconds) is int forced && IsFish(forced)) return forced;
-            bool night = seconds % 86400f >= 19 * 3600f || seconds % 86400f < 4 * 3600f;
+            bool night = _rules?.NightFishAt(seconds) ?? (seconds % 86400f >= 19 * 3600f || seconds % 86400f < 4 * 3600f);
             int? excluded = _rules?.ActiveItemAt(WeeklyRuleEffect.ExcludeFish, seconds);
             var candidates = new List<FishDefinition>();
             foreach (int id in state.candidateIds)
-                if (id != excluded && _items.FindById(id) is FishDefinition fish && (night || !fish.IsAbnormal))
+                if (id != excluded && id != WeeklyRuleService.RedFishId
+                    && _items.FindById(id) is FishDefinition fish && (night || !fish.IsAbnormal))
                     candidates.Add(fish);
-            return candidates.Count == 0 ? null : candidates[FishSpawnLottery.DrawIndex(candidates)].ItemId;
+            if (candidates.Count == 0) return null;
+            int index = FishSpawnLottery.DrawIndex(candidates, _rules?.RarityMultiplierAt(seconds) ?? 1f);
+            return candidates[index].ItemId;
         }
 
         /// <summary>保存できる登録済みの魚IDか返す</summary>

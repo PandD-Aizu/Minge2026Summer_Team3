@@ -11,6 +11,42 @@ using UnityEngine;
 /// <summary>抽選、入力境界、魚の動きとゲージを描画なしで再現検証する</summary>
 public static class FishingMiniGameChecks
 {
+    /// <summary>実際のPrefabと設定からチームの原画が読み込めることを確認する</summary>
+    /// <param name="chart">矢印の盤面設定</param><param name="ripple">波紋の表示設定</param>
+    /// <example>ミニゲームの抽選検査と同時に実行する</example>
+    private static void VerifyArtwork(RouteMiniGameSettings chart, RippleMiniGameSettings ripple)
+    {
+        const string folder = "Assets/_Project/Prefab/Canvas/";
+        var rotation = AssetDatabase.LoadAssetAtPath<GameObject>(folder + "RotationMiniGameCanvas.prefab");
+        var gauge = AssetDatabase.LoadAssetAtPath<GameObject>(folder + "GaugeMiniGameCanvas.prefab");
+        var result = AssetDatabase.LoadAssetAtPath<GameObject>(folder + "MiniGameResultCanvas.prefab");
+        var sprites = rotation.GetComponentsInChildren<UnityEngine.UI.Image>(true)
+            .Concat(gauge.GetComponentsInChildren<UnityEngine.UI.Image>(true))
+            .Select(image => image.sprite).Where(sprite => sprite).ToArray();
+        foreach (string name in new[] { "mini_game_back", "mini_game_bar_001", "mini_game_bar_002", "yazirusi", "tile002", "waku" })
+            Check(sprites.Any(s => s.name == name && s.texture.filterMode == FilterMode.Point), "ドット絵の参照 " + name);
+        Check(chart.IsPlayable() && chart.Arrow.name == "yazirusi" && chart.Boot.name == "nagakutu"
+            && chart.Sun.name == "taiyou" && chart.Moon.name == "tuki" && chart.Focus.border.x > 0
+            && chart.MorningChart.name == "tile001" && chart.Chart.name == "tile002", "時間帯別の盤面と金枠");
+        Check(ripple.Water.name == "mini_game_back" && ripple.FishShadow.name == "sakana"
+            && ripple.BobberSprite == chart.Hook, "波紋の水面・魚影・ウキ");
+
+        // 連続した表示で背景が増えたり釣果画面に残ったりしないことを確認する
+        var instance = UnityEngine.Object.Instantiate(result);
+        try
+        {
+            var view = instance.GetComponent<_Project.Scripts.View.MiniGameResultView>();
+            view.GreatResult();
+            view.GoodResult();
+            view.MissResult();
+            var plate = instance.GetComponentsInChildren<UnityEngine.UI.Image>(true).Single(i => i.name == "ResultPlate");
+            Check(plate.sprite == chart.Chart && plate.gameObject.activeSelf, "成績背景の再利用");
+            view.HideResult();
+            Check(!plate.gameObject.activeSelf, "成績背景の非表示");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(instance); }
+    }
+
     /// <summary>固定乱数と時間刻みで釣りの主要な境界条件を検証する</summary>
     /// <returns>すべて成功した場合の検証結果</returns>
     /// <example>Tools/Fishing/Validate Mini Gamesから実行する</example>
@@ -24,6 +60,7 @@ public static class FishingMiniGameChecks
         {
             var registry = new MiniGameRegistry(new IMiniGameController[] { new Stub(MiniGameType.Rotation), new Stub(MiniGameType.Gauge), new RouteMiniGameController(null, null, null), new RippleMiniGameController(null, null) });
             var selector = new MiniGameSelector(registry);
+            VerifyMissCounting(registry, selector, fish, rotation, gauge);
             var data = new SerializedObject(fish);
             var legacy = data.FindProperty("_miniGameSettings");
             legacy.arraySize = 5;
@@ -159,6 +196,7 @@ public static class FishingMiniGameChecks
             }
             // 難易度は円の個数だけを変え、同じ道具なら帯の位置と通過時間は一致する
             var rippleBase = AssetDatabase.LoadAssetAtPath<RippleMiniGameSettings>("Assets/_Project/SO/MiniGame/SO_Ripple.asset");
+            VerifyArtwork(chart, rippleBase);
             foreach (_Project.Scripts.MiniGame.Difficulty rank in Enum.GetValues(typeof(_Project.Scripts.MiniGame.Difficulty)))
             foreach (float gear in new[] { 1f, 1.7f, 3f })
             {
@@ -222,6 +260,36 @@ public static class FishingMiniGameChecks
     private static void Check(bool condition, string message)
     { if (!condition) throw new Exception(message); }
 
+    /// <summary>完了したゲームの失敗だけを数え、成功や中断を除外する</summary>
+    /// <param name="registry">結果を固定した検証用の登録</param>
+    /// <param name="selector">ゲーム抽選処理</param>
+    /// <param name="fish">検証対象の魚</param>
+    /// <param name="success">成功する設定</param>
+    /// <param name="failure">失敗する設定</param>
+    /// <example>Runから3回目の失敗まで検査する</example>
+    private static void VerifyMissCounting(MiniGameRegistry registry, MiniGameSelector selector, FishDefinition fish,
+        MiniGameSettings success, MiniGameSettings failure)
+    {
+        var rule = AssetDatabase.LoadAssetAtPath<RuleData>("Assets/_Project/Scripts/Rule/Rule_HardMinigame.asset");
+        using var progress = new _Project.Scripts.Core.GameProgress();
+        using var menus = new Input.MenuInputService();
+        using var rules = new WeeklyRuleService(new[] { rule }, progress, menus, new Controller.ClockController(), null);
+        rules.BeginWeek(1);
+        Check(rules.Select(rule.RuleId), "失敗回数の掟を選ぶ");
+        var flow = new MiniGameFlowPresenter(registry, selector, rules);
+        flow.PlayConfiguredAsync(success, fish, CancellationToken.None).GetAwaiter().GetResult();
+        try { flow.PlayConfiguredAsync(failure, fish, new CancellationToken(true)).GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) { }
+        Check(rules.Capture().misses == 0, "成功か中断を失敗として数えた");
+
+        for (int i = 1; i <= 3; i++)
+        {
+            flow.PlayConfiguredAsync(failure, fish, CancellationToken.None).GetAwaiter().GetResult();
+            var state = rules.Capture();
+            Check(state.misses == i && state.effects.Count == (i == 3 ? 1 : 0), "ミニゲーム失敗の記録と違反予約");
+        }
+    }
+
     private sealed class Stub : IMiniGameController
     {
         public MiniGameType GameType { get; }
@@ -233,6 +301,6 @@ public static class FishingMiniGameChecks
         public bool CanPlay(MiniGameSettings settings) => settings.GameType == GameType;
         /// <inheritdoc />
         public UniTask<MiniGameResult> PlayAsync(MiniGameSettings settings, FishDefinition fish, CancellationToken cancellation)
-            => throw new NotSupportedException();
+            => UniTask.FromResult(GameType == MiniGameType.Gauge ? MiniGameResult.Miss : MiniGameResult.Good);
     }
 }

@@ -33,6 +33,10 @@ public class InventoryView : MonoBehaviour
 
     [Header("閉じるボタン")]
     [SerializeField] private Button closeButton;
+    [SerializeField] private TextMeshProUGUI controls;
+    private string _defaultControls;
+    private TMP_FontAsset _defaultFont;
+    private float _defaultFontSize;
 
     [Header("詳しく出す説明(DetailView)のパーツ")]
     [SerializeField] private GameObject detailView; // マスの下のはみ出し部屋(Empty)
@@ -48,6 +52,14 @@ public class InventoryView : MonoBehaviour
     /// <example>Prefabの生成時にUnityが呼ぶ</example>
     private void Awake()
     {
+        // 掟を選んでいない時はPrefabの操作説明をそのまま使う
+        if (controls != null)
+        {
+            _defaultControls = controls.text;
+            _defaultFont = controls.font;
+            _defaultFontSize = controls.fontSize;
+        }
+
         // 1. 各タブボタンが押された時の処理
         if (_navigation != null)
         {
@@ -119,7 +131,54 @@ public class InventoryView : MonoBehaviour
     /// <example>FまたはEscで閉じるときに呼ぶ</example>
     public void Hide()
     {
+        if (controls != null && _defaultControls != null)
+        {
+            controls.text = _defaultControls;
+            controls.font = _defaultFont;
+            controls.fontSize = _defaultFontSize;
+        }
+
         gameObject.SetActive(false);
+    }
+
+    /// <summary>掟の専用操作や危険度を既存の操作説明欄に表示する</summary>
+    /// <param name="message">所持品画面の案内文</param>
+    /// <param name="font">日本語が表示できる取引用フォント</param>
+    /// <example>魚を食べる前の確認で危険度を表示する</example>
+    public void ShowRuleHint(string message, TMP_FontAsset font)
+    {
+        if (controls == null) return;
+        controls.font = font;
+        controls.fontSize = 23;
+        controls.text = message + "\nF / Esc　閉じる";
+    }
+
+    /// <summary>掟で支給された赤い餌を通常の餌とは別の素材枠に表示する</summary>
+    /// <param name="bait">アイコンの元になる餌</param>
+    /// <param name="font">日本語のラベルを表示するフォント</param>
+    /// <param name="scatter">撒く操作の確定時に呼ぶ処理</param>
+    /// <example>赤い餌の掟を選択中、所持品一覧の作成時に呼ぶ</example>
+    public void AddRedBait(ItemDefinition bait, TMP_FontAsset font, UnityEngine.Events.UnityAction scatter)
+    {
+        var content = GetContent(scrollViewIngredient);
+        if (bait == null || content == null) return;
+        var slot = CreateItemSlot(bait, 1, content, false);
+        if (slot == null) return;
+
+        // 元のアイコンと所持数は変更せず、この枠だけを赤くする
+        slot.name = "RedBait";
+        var icon = FindIconImage(slot);
+        if (icon != null) icon.color = new Color32(255, 60, 70, 255);
+        var label = slot.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (label != null)
+        {
+            label.font = font;
+            label.color = new Color32(162, 15, 25, 255);
+            label.text = "赤い餌";
+        }
+
+        var button = slot.GetComponent<Button>() ?? slot.AddComponent<Button>();
+        button.onClick.AddListener(scatter);
     }
 
     // アイテムが選択されたときに、そのアイテムのデータをUIに流し込む（セットする）
@@ -131,7 +190,11 @@ public class InventoryView : MonoBehaviour
         if (detailView != null) detailView.SetActive(true);
 
         // 2. 各UIパーツにアイテムの情報を流し込む
-        if (detailIcon != null) detailIcon.sprite = definition.ItemImage;
+        if (detailIcon != null)
+        {
+            detailIcon.sprite = definition.ItemImage;
+            detailIcon.color = definition.IconTint;
+        }
         if (detailDescriptionText != null) detailDescriptionText.text = definition.Description; // 「よさ：〇〇」などを代入
         if (detailCountText != null) detailCountText.text = showCount ? count.ToString() : string.Empty;
         if (detailNameText != null) detailNameText.text = definition.ItemName;
@@ -222,6 +285,7 @@ public class InventoryView : MonoBehaviour
         if (icon != null)
         {
             icon.sprite = definition.ItemImage;
+            icon.color = definition.IconTint;
             icon.preserveAspect = true;
         }
 

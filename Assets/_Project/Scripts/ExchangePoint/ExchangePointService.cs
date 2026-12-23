@@ -14,6 +14,7 @@ namespace ExchangePoint
         private readonly Inventory _inventory;
         private readonly ItemCatalog _catalog;
         private readonly WeeklyRuleService _rules;
+        private readonly SaveSettings.GameSaveCoordinator _save;
         public AutoNets.AutoNetService Nets { get; }
         public bool GrassShopActive => _rules?.ActiveItem(WeeklyRuleEffect.GrassShop) != null;
         public Inventory Inventory => _inventory;
@@ -24,15 +25,47 @@ namespace ExchangePoint
         /// <param name="inventory">所持品</param><param name="catalog">商品定義</param>
         /// <param name="nets">自動網の設置先</param>
         /// <param name="rules">売買制限と魚の売却記録を管理する掟サービス</param>
+        /// <param name="save">本編で売上と進行を同時に保存するサービス</param>
         /// <example>Root Scopeから生成する</example>
         public ExchangePointService(Inventory inventory, ItemCatalog catalog,
-            AutoNets.AutoNetService nets = null, WeeklyRuleService rules = null)
+            AutoNets.AutoNetService nets = null, WeeklyRuleService rules = null,
+            SaveSettings.GameSaveCoordinator save = null)
         {
             _inventory = inventory;
             _catalog = catalog;
             Nets = nets;
             _rules = rules;
+            _save = save;
         }
+
+        /// <summary>掟による売値の補正と売却禁止を一覧・個別・一括の取引に反映する</summary>
+        /// <param name="item">売却する魚または素材</param>
+        /// <returns>売却可能な単価、売却不可なら0</returns>
+        /// <example>魚を選んだ時に SalePrice(fish) で単価を表示する</example>
+        public int SalePrice(ItemDefinition item)
+        {
+            if (item is MaterialDefinition material) return material.SellPrice;
+            if (!(item is FishDefinition fish)) return 0;
+            if (_rules?.ActiveItem(WeeklyRuleEffect.BlockSale) == fish.ItemId
+                || _rules?.SaleBlocked(fish) == true) return 0;
+            return _rules?.SalePrice(fish) ?? fish.SellPrice;
+        }
+
+        /// <summary>当日分の保留を除いて引き渡せる魚や素材の数を求める</summary>
+        /// <param name="item">引き渡す商品</param>
+        /// <returns>今すぐ消費できる数量</returns>
+        /// <example>調合では売却禁止中でも保留されていない魚を使用できる</example>
+        public int AvailableCount(ItemDefinition item)
+        {
+            int held = item is FishDefinition ? _rules?.HeldCount(item.ItemId) ?? 0 : 0;
+            return Math.Max(0, _inventory.GetCount(item.ItemId) - held);
+        }
+
+        /// <summary>保留と売却禁止の両方を考慮した数量を返す</summary>
+        /// <param name="item">売却候補の商品</param>
+        /// <returns>売れる数量</returns>
+        /// <example>数量選択の上限を求める</example>
+        public int SaleCount(ItemDefinition item) => SalePrice(item) > 0 ? AvailableCount(item) : 0;
 
         /// <summary>現在売れる魚と素材の数量と受取額を集計する</summary>
         /// <param name="counts">商品IDと所持数</param><param name="revenue">受取額</param>
@@ -41,18 +74,17 @@ namespace ExchangePoint
         {
             counts = new Dictionary<int, int>();
             revenue = 0;
-            int? blocked = _rules?.ActiveItem(WeeklyRuleEffect.BlockSale);
             foreach (var pair in _inventory.Items)
             {
                 var item = _catalog.FindById(pair.Key);
-                if (item is FishDefinition && blocked == pair.Key) continue;
-                int price = item is FishDefinition fish ? fish.SellPrice
-                    : item is MaterialDefinition material ? material.SellPrice : 0;
+                int price = SalePrice(item);
                 if (price <= 0) continue;
+                int count = AvailableCount(item);
+                if (count == 0) continue;
 
-                long amount = (long)price * pair.Value;
+                long amount = (long)price * count;
                 if (amount > long.MaxValue - revenue) return false;
-                counts.Add(pair.Key, pair.Value);
+                counts.Add(pair.Key, count);
                 revenue += amount;
             }
             return true;
@@ -71,10 +103,34 @@ namespace ExchangePoint
             long count = 0;
             foreach (var pair in counts) count += pair.Value;
             if (count != expectedCount) return false;
-            if (!_inventory.TrySellBatch(counts, revenue, out error)) return false;
+            return TryCommitSale(counts, revenue, out error);
+        }
 
-            foreach (var pair in counts)
-                if (_catalog.FindById(pair.Key) is FishDefinition) _rules?.RecordFishSold(pair.Key);
+        /// <summary>単品と一括の売却を同じ保存手順で確定する</summary>
+        /// <param name="counts">売却するID別の数量</param><param name="revenue">売上合計</param>
+        /// <param name="error">失敗した理由</param>
+        /// <returns>保存が成功し売上を通知した場合true</returns>
+        /// <example>売却数と価格を確認した後に呼ぶ</example>
+        private bool TryCommitSale(Dictionary<int, int> counts, long revenue, out string error)
+        {
+            // 保存失敗時は所持品と一緒に売却違反も取り消す
+            var before = _rules?.Capture();
+            bool saved = false;
+            try
+            {
+                foreach (int id in counts.Keys)
+                    if (_catalog.FindById(id) is FishDefinition) _rules?.RecordFishSold(id);
+
+                saved = _inventory.TrySellBatch(counts, revenue, out error,
+                    _save == null ? null : () => _save.TrySaveSale((int)revenue));
+                if (!saved) return false;
+            }
+            finally
+            {
+                if (!saved && before != null) _rules.Restore(before);
+            }
+
+            // ノルマ表示の更新は保存成功後に一度だけ通知する
             MoneyEarned?.Invoke((int)revenue);
             return true;
         }
@@ -87,19 +143,22 @@ namespace ExchangePoint
             error = "売却対象または数量が不正";
             if (fish == null || _catalog.FindById(fish.ItemId) != fish || quantity <= 0 || fish.SellPrice <= 0)
                 return false;
-            if (_rules?.ActiveItem(WeeklyRuleEffect.BlockSale) == fish.ItemId)
+            int price = SalePrice(fish);
+            if (price <= 0)
             {
                 error = "今日この魚は売れない";
                 return false;
             }
 
-            // 保存失敗・所持数不足・残高上限の場合には売上を通知しない
-            long revenue = (long)fish.SellPrice * quantity;
-            if (!_inventory.TryChange(fish.ItemId, -(long)quantity, 0, 0, revenue, out error)) return false;
+            if (quantity > AvailableCount(fish))
+            {
+                error = "売却できる魚が不足している";
+                return false;
+            }
 
-            MoneyEarned?.Invoke((int)revenue);
-            _rules?.RecordFishSold(fish.ItemId);
-            return true;
+            // 保存失敗・所持数不足・残高上限の場合には売上を通知しない
+            long revenue = (long)price * quantity;
+            return TryCommitSale(new Dictionary<int, int> { [fish.ItemId] = quantity }, revenue, out error);
         }
 
         /// <summary>売却価格を持つ素材を集荷所で売る</summary>
@@ -113,9 +172,7 @@ namespace ExchangePoint
                 return false;
 
             long revenue = (long)item.SellPrice * quantity;
-            if (!_inventory.TryChange(item.ItemId, -(long)quantity, 0, 0, revenue, out error)) return false;
-            MoneyEarned?.Invoke((int)revenue);
-            return true;
+            return TryCommitSale(new Dictionary<int, int> { [item.ItemId] = quantity }, revenue, out error);
         }
 
         /// <summary>魚以外の商品を残高で購入する</summary>
@@ -160,6 +217,12 @@ namespace ExchangePoint
                 || recipe.CostAmount <= 0 || recipe.RewardAmount <= 0
                 || _catalog.FindById(recipe.CostFish.ItemId) != recipe.CostFish
                 || _catalog.FindById(recipe.RewardItem.ItemId) != recipe.RewardItem) return false;
+
+            if ((long)recipe.CostAmount * quantity > AvailableCount(recipe.CostFish))
+            {
+                error = "交換できる魚が不足している";
+                return false;
+            }
             return _inventory.TryChange(recipe.CostFish.ItemId, -(long)recipe.CostAmount * quantity,
                 recipe.RewardItem.ItemId, (long)recipe.RewardAmount * quantity, 0, out error);
         }

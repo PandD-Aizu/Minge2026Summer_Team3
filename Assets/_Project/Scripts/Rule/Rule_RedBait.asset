@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d28f6b8f7a9667428c7f33046146922, type: 3}
+  m_Name: Rule_RedBait
+  m_EditorClassIdentifier: Assembly-CSharp::RuleData
+  ruleId: 25e1e6af99335483bb2d68b8dfded4f1
+  ruleName: 赤い餌を撒け
+  description: 毎夜、所持品のToolから赤い餌を使うと紅の魚が出現　忘れると翌日の昼は魚が消える
+  ruleType: 10
+  targetFish: {fileID: 0}
+  requireCount: 0
+  reward: 0
+  rewardMultiplier: 1
+  chance: 0.25

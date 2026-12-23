@@ -90,7 +90,7 @@ namespace _Project.Scripts.Fishing
         /// <summary>現在のチュートリアル段階と接近状態から魚影を操作できるかを返す</summary>
         public bool IsFishAvailable => isActiveAndEnabled && _isAvailable && _tutorial != null
             && _tutorial.CanCast && _shadow != null && _shadow.gameObject.activeInHierarchy
-            && (_targetProvider == null || !_targetProvider.IsSpecialSpot || _targetProvider.IsSpecialAvailable);
+            && (_targetProvider == null || _targetProvider.CanSpawn);
 
         public bool CanInteractShadow => IsFishAvailable && (!_isReserved || _isShadowReserved)
             && _currentTarget != null && _currentTarget.CanInteract;
@@ -396,8 +396,9 @@ namespace _Project.Scripts.Fishing
 
             do
             {
-                if (_targetProvider.IsSpecialSpot)
-                    await UniTask.WaitUntil(() => _targetProvider.IsSpecialAvailable, cancellationToken: cancellationToken);
+                // 掟で魚が消える時間帯は、既存の待ち時間を終えても出現を見送る
+                if (!_targetProvider.CanSpawn)
+                    await UniTask.WaitUntil(() => _targetProvider.CanSpawn, cancellationToken: cancellationToken);
                 bool isFirstCatch = _firstCatchSpot && _tutorial.IsFirstFishingPending;
                 _scooped = false;
                 PrepareShadow(isFirstCatch);
@@ -420,7 +421,7 @@ namespace _Project.Scripts.Fishing
                 else
                 {
                     float remaining = SampleSeconds(_visibleDuration, 0.01f);
-                    while (remaining > 0f && !_scooped)
+                    while (remaining > 0f && !_scooped && _targetProvider.CanSpawn)
                     {
                         await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
                         remaining -= Time.deltaTime;
@@ -442,7 +443,7 @@ namespace _Project.Scripts.Fishing
                 }
                 if (!_respawn) break;
 
-                await WaitAsync(_respawnDelay, 0.01f, cancellationToken);
+                await WaitAsync(_respawnDelay / _targetProvider.SpawnMultiplier, 0.01f, cancellationToken);
             } while (isActiveAndEnabled);
         }
 

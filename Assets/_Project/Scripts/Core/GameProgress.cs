@@ -7,6 +7,8 @@ namespace _Project.Scripts.Core
 {
     public class GameProgress : IDisposable
     {
+        // 共有時計に接続した本編の掟をシーン内の各処理から参照する
+        public WeeklyRuleService Rules { get; internal set; }
         /// <summary>時計・本編開始日・進行フラグ・最後の釣果と帰還予約を保持する</summary>
         public sealed class Snapshot
         {
@@ -272,6 +274,16 @@ namespace _Project.Scripts.Core
         public void AdvanceGameTimeHours(int hours, bool nextDay)
         {
             if (_isDisposed) throw new ObjectDisposedException(nameof(GameProgress));
+            AdvanceGameTimeSeconds(SecondsUntilHour(hours, nextDay));
+        }
+
+        /// <summary>時計を動かさずに指定時刻までの経過秒数を計算する</summary>
+        /// <param name="hours">目標の時、0から23</param>
+        /// <param name="nextDay">現在時刻に関係なく翌日を指定する場合true</param>
+        /// <returns>指定時刻までのゲーム内秒数</returns>
+        /// <example>初回釣果の保存時にSecondsUntilHour(17)を使う</example>
+        internal float SecondsUntilHour(int hours, bool nextDay = false)
+        {
             if (hours < 0 || hours > 23) throw new ArgumentOutOfRangeException(nameof(hours));
 
             // 同じ時間帯でも時刻を比較し、必要なら日付をまたいで前進する
@@ -279,7 +291,7 @@ namespace _Project.Scripts.Core
             double dayStart = Math.Floor(currentSeconds / SecondsPerDay) * SecondsPerDay;
             double targetSeconds = dayStart + hours * SecondsPerHour;
             if (nextDay || targetSeconds < currentSeconds) targetSeconds += SecondsPerDay;
-            AdvanceGameTimeSeconds((float)(targetSeconds - currentSeconds));
+            return (float)(targetSeconds - currentSeconds);
         }
 
         /// <summary>指定したゲーム内の経過時間だけ時計を早送りする</summary>

@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-/// <summary>本編の週初めに候補を表示し、選択中の入力と時計を管理する</summary>
+/// <summary>本編の毎朝に候補を表示し、選択中の入力と時計を管理する</summary>
 public sealed class WeeklyRuleSelectionView : MonoBehaviour
 {
     private WeeklyRuleService _rules;
@@ -54,7 +54,7 @@ public sealed class WeeklyRuleSelectionView : MonoBehaviour
         panel.transform.SetParent(_canvas.transform, false);
         Stretch((RectTransform)panel.transform, Vector2.zero, Vector2.one);
         panel.GetComponent<Image>().color = new Color(0.08f, 0.12f, 0.16f, 0.94f);
-        MakeText(panel.transform, "今週の掟を選ぶ  W/Sで選択  Jで決定",
+        MakeText(panel.transform, "今日追加する掟を選ぶ  W/Sで選択  Jで決定",
             new Vector2(.12f, .83f), new Vector2(.88f, .96f), 38);
 
         _ids = new string[_rules.Candidates.Count];

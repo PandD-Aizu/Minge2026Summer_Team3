@@ -28,6 +28,10 @@ public class TimeOfDayView : MonoBehaviour
     private float _transitionDuration = 2f;
 
     private static readonly int SunlightFadeId = Shader.PropertyToID("_SunlightFade");
+    private static readonly int BloodMoonId = Shader.PropertyToID("_BloodMoon");
+    private Renderer _ocean;
+    private MaterialPropertyBlock _oceanProperties;
+    private bool _bloodMoon;
     private MaterialPropertyBlock _sunlightProperties;
     private bool _initialized;
     private bool _isTransitioning;
@@ -56,14 +60,23 @@ public class TimeOfDayView : MonoBehaviour
 
     /// <summary>初回は時間帯を即時反映し、以降は太陽色と光の筋を滑らかに切り替える</summary>
     /// <param name="timeOfDay">適用する朝、夕方、夜、明け方の状態</param>
+    /// <param name="bloodMoon">七夜目の赤い月を有効にする場合はtrue</param>
     /// <example>ApplyTimeToSky(TimeOfDay.Night)</example>
-    public void ApplyTimeToSky(TimeOfDay timeOfDay)
+    public void ApplyTimeToSky(TimeOfDay timeOfDay, bool bloodMoon = false)
     {
         bool night = timeOfDay == TimeOfDay.Night;
         Color targetColor = night ? _nightLightColor : _dayLightColor;
         float targetVisibility = night ? 0f : 1f;
         Color targetSkyTint = night ? new Color(0.08f, 0.1f, 0.22f) : Color.white;
         _transitionDuration = Mathf.Max(0f, _settings.TransitionDuration);
+
+        // 七夜目は夜の明度を保ちつつ月光と雲を赤く染める
+        SetBloodMoon(night && bloodMoon);
+        if (_bloodMoon)
+        {
+            targetColor = new Color(0.46f, 0.07f, 0.085f);
+            targetSkyTint = new Color(0.58f, 0.045f, 0.08f);
+        }
 
         // 夕方は暖色と弱い光線にし、夜の暗さとは区別する
         if (timeOfDay == TimeOfDay.Evening)
@@ -104,6 +117,33 @@ public class TimeOfDayView : MonoBehaviour
         _startVisibility = _visibility;
         _elapsed = 0f;
         _isTransitioning = true;
+    }
+
+    /// <summary>このステージの海だけに月の映り込みを追加する</summary>
+    /// <param name="active">赤い月を映す場合はtrue</param>
+    /// <example>夜明けにSetBloodMoon(false)で通常の海へ戻す</example>
+    private void SetBloodMoon(bool active)
+    {
+        if (_bloodMoon == active) return;
+        _bloodMoon = active;
+
+        // 両ステージで共通の海の階層を探し、他のシーンの水面に干渉しない
+        if (active && _ocean == null)
+        {
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            {
+                var sea = root.name == "Sea" ? root.transform : root.transform.Find("Sea");
+                if (sea == null) continue;
+                var water = sea.Find("Ocean Visuals/Water Surface");
+                if (water != null && water.TryGetComponent(out _ocean)) break;
+            }
+        }
+        if (_ocean == null) return;
+
+        _oceanProperties ??= new MaterialPropertyBlock();
+        _ocean.GetPropertyBlock(_oceanProperties);
+        _oceanProperties.SetFloat(BloodMoonId, active ? 1f : 0f);
+        _ocean.SetPropertyBlock(_oceanProperties);
     }
 
     /// <summary>ゲーム時間に合わせて光を補間し、ポーズ中はフェードも停止する</summary>
@@ -184,6 +224,7 @@ public class TimeOfDayView : MonoBehaviour
     /// <example>シーン遷移でTimeOfDayViewが破棄されるときに呼ばれる</example>
     private void OnDestroy()
     {
+        SetBloodMoon(false);
         if (_runtimeSkybox == null) return;
 
         if (RenderSettings.skybox == _runtimeSkybox) RenderSettings.skybox = _originalSkybox;

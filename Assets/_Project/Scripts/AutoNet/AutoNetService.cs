@@ -68,7 +68,8 @@ namespace AutoNets
             _random = random;
 
             // 売値の順位は購入やゲーム時刻に依存しない
-            var fish = assets.Items.Items.OfType<FishDefinition>().Where(f => !f.IsSpecialFishingOnly);
+            var fish = assets.Items.Items.OfType<FishDefinition>()
+                .Where(f => !f.IsSpecialFishingOnly && f.ItemId != WeeklyRuleService.RedFishId);
             _day = new Pool(fish.Where(f => !f.IsAbnormal));
             _night = new Pool(fish.Where(f => f.IsAbnormal));
         }
@@ -106,6 +107,12 @@ namespace AutoNets
             return true;
         }
 
+        /// <summary>掟を反映した強化素材の必要数を返す</summary>
+        /// <param name="baseCost">元の必要数</param>
+        /// <returns>表示と支払いで共通の必要数</returns>
+        /// <example>UpgradeCost(stage.wood)で必要な木材の数を調べる</example>
+        public int UpgradeCost(int baseCost) => _clock.Rules?.UpgradeCost(baseCost) ?? baseCost;
+
         /// <summary>素材と表示時の段階を照合して全網を強化する</summary>
         /// <param name="expectedLevel">画面に表示した現在段階</param><param name="error">失敗理由</param>
         /// <returns>保存に成功すればtrue</returns><example>TryUpgrade(0, out error)</example>
@@ -118,7 +125,11 @@ namespace AutoNets
             if (expectedLevel != Level || stage == null) return false;
 
             // 素材と強化段階を同じスナップショットで確定する
-            var costs = new Dictionary<int, int> { [AutoNetSettings.WoodId] = -stage.wood, [AutoNetSettings.StoneId] = -stage.stone };
+            var costs = new Dictionary<int, int>
+            {
+                [AutoNetSettings.WoodId] = -UpgradeCost(stage.wood),
+                [AutoNetSettings.StoneId] = -UpgradeCost(stage.stone)
+            };
             var next = CopyState();
             next.level++;
             return _inventory.TryCommitNets(next, costs, 0, out error);
@@ -138,7 +149,19 @@ namespace AutoNets
             var next = CopyState();
             next.nets[index] = new AutoNetData { origin = net.origin, lastProcessed = net.lastProcessed };
             var result = net.fish.ToDictionary(f => (FishDefinition)_assets.Items.FindById(f.itemId), f => f.count);
-            if (!_inventory.TryCommitNets(next, net.fish.ToDictionary(f => f.itemId, f => f.count), 0, out _)) return false;
+
+            // 網の回収時だけ日次の釣果を加算し、保存できなかった場合は掟も元に戻す
+            var rules = _clock.Rules;
+            var before = rules?.Capture();
+            rules?.RecordPassiveUse();
+            foreach (var item in net.fish) rules?.RecordCatch(item.itemId, item.count);
+            var changes = net.fish.ToDictionary(f => f.itemId, f => f.count);
+            if (!_inventory.TryCommitNets(next, changes, 0, out _, rules?.Capture()))
+            {
+                if (before != null) rules.Restore(before);
+                return false;
+            }
+
             collected = result;
             _changed.OnNext(Unit.Default);
             return true;
@@ -152,18 +175,19 @@ namespace AutoNets
 
         /// <summary>時間帯の魚を重み付きで一匹選ぶ</summary>
         /// <param name="pool">時間帯の候補</param><param name="progress">当日の進行度</param>
+        /// <param name="rarity">捕獲時点の最高ランクの出現倍率</param>
         /// <returns>選ばれた魚</returns><example>到来した周期ごとに呼ぶ</example>
-        private FishDefinition Draw(Pool pool, double progress)
+        private FishDefinition Draw(Pool pool, double progress, float rarity)
         {
             double total = 0;
             for (int i = 0; i < pool.fish.Length; i++)
-                total += pool.fish[i].SpawnWeight * Weight(pool.ranks[i], progress, Settings.ValueBiasPerProgress);
+                total += FishSpawnLottery.Weight(pool.fish[i], rarity) * Weight(pool.ranks[i], progress, Settings.ValueBiasPerProgress);
 
             // 乱数がちょうど1でも最後の候補を返す
             double target = _random() * total;
             for (int i = 0; i < pool.fish.Length - 1; i++)
             {
-                target -= pool.fish[i].SpawnWeight * Weight(pool.ranks[i], progress, Settings.ValueBiasPerProgress);
+                target -= FishSpawnLottery.Weight(pool.fish[i], rarity) * Weight(pool.ranks[i], progress, Settings.ValueBiasPerProgress);
                 if (target < 0) return pool.fish[i];
             }
             return pool.fish[pool.fish.Length - 1];
@@ -206,14 +230,32 @@ namespace AutoNets
                 while (now - last >= Period)
                 {
                     last += Period;
+                    // 早送りでも各周期の時刻で魚種・匹数・違反効果を一度だけ確定する
+                    var rules = _clock.Rules;
+                    float seconds = (float)last;
+                    if (rules != null && (rules.NoFishAt(seconds) || rules.RollPassiveLossAt(seconds))) continue;
                     int hour = (int)(last % SecondsPerDay / 3600);
-                    var pool = GameProgress.GetTimeOfDay(hour) == TimeOfDay.Night ? _night : _day;
-                    if (pool.fish.Length == 0) continue;
-                    if ((long)total + amount > int.MaxValue) return false;
-                    total += amount;
-                    for (int j = 0; j < amount; j++)
+                    bool night = rules?.NightFishAt(seconds) ?? GameProgress.GetTimeOfDay(hour) == TimeOfDay.Night;
+                    var pool = night ? _night : _day;
+                // まとめて時間が進んだ場合も各捕獲時刻の魚種制限を使う
+                FishDefinition forced = null;
+                if (rules?.ActiveItemAt(WeeklyRuleEffect.OnlyFish, seconds) is int target)
+                {
+                    forced = _assets.Items.FindById(target) as FishDefinition;
+                    if (forced == null || forced.IsSpecialFishingOnly || target == WeeklyRuleService.RedFishId) continue;
+                }
+                else if (rules?.ActiveItemAt(WeeklyRuleEffect.ExcludeFish, seconds) is int excluded)
+                {
+                    pool = new Pool(pool.fish.Where(f => f.ItemId != excluded));
+                }
+                if (forced == null && pool.fish.Length == 0) continue;
+                    float rarity = rules?.RarityMultiplierAt(seconds) ?? 1f;
+                    long quantity = (long)amount * (rules?.PassiveMultiplierAt(seconds) ?? 1);
+                    if (total + quantity > int.MaxValue) return false;
+                    total += (int)quantity;
+                    for (int j = 0; j < quantity; j++)
                     {
-                        var fish = Draw(pool, progress);
+                    var fish = forced ?? Draw(pool, progress, rarity);
                         counts.TryGetValue(fish.ItemId, out int count);
                         counts[fish.ItemId] = count + 1;
                         (catches ??= new()).Add((i, fish));

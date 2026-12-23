@@ -4,6 +4,7 @@ using VContainer.Unity;
 using Controller;
 using R3;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using _Project.Scripts.Data.Fish;
 using SaveSettings;
 
@@ -18,6 +19,7 @@ namespace Quota
         public bool Succeeded => Current >= Target;
         public bool IsFinalWeek { get; }
         public int Week { get; }
+        public bool Transformed { get; }
 
         /// <summary>判定時点の目標と数量を保持する</summary>
         /// <param name="goal">達成目標の説明</param>
@@ -25,8 +27,9 @@ namespace Quota
         /// <param name="target">目標数量</param>
         /// <param name="isFinalWeek">本編4週目の期限判定ならtrue　練習や途中週はfalse</param>
         /// <example>期限判定から結果UIへ通知する</example>
-        public QuotaResult(string goal, int current, int target, bool isFinalWeek = false, int week = -1)
+        public QuotaResult(string goal, int current, int target, bool isFinalWeek = false, int week = -1, bool transformed = false)
         {
+            Transformed = transformed;
             Goal = goal;
             Current = current;
             Target = target;
@@ -78,7 +81,7 @@ namespace Quota
         private bool _isJudged;
         private bool _fishingInProgress;
         private bool _deadlinePending;
-        public bool CanStartFishing => !_deadlinePending && !_isJudged;
+        public bool CanStartFishing => !_deadlinePending && !_isJudged && _rules?.NeedsSelection != true;
 
         /// <summary>開始した釣りを期限判定の待機対象にする</summary>
         /// <returns>開始できた場合はtrue</returns>
@@ -86,6 +89,7 @@ namespace Quota
         {
             if (!CanStartFishing || _fishingInProgress) return false;
             _fishingInProgress = true;
+            if (_rules != null) _rules.FishingInProgress = true;
             return true;
         }
 
@@ -93,6 +97,7 @@ namespace Quota
         public void EndFishing()
         {
             _fishingInProgress = false;
+            if (_rules != null) _rules.FishingInProgress = false;
             if (!_deadlinePending) return;
             _deadlinePending = false;
             CheckMorningDeadline(_gameProgress.GameSeconds.CurrentValue);
@@ -149,7 +154,18 @@ namespace Quota
             _fishCaughtSubscription = _gameProgress.OnFishCaught.Subscribe(CheckQuotaFishCaught);
             _exchangePoint.MoneyEarned += CheckQuotaMoneyEarned;
             if (_gameSave != null) _gameSave.SessionReset += ResetForNewGame;
+            if (_rules != null) _rules.Transformation += OnTransformation;
             if (!RestoreQuotaFromSave()) OnTutorialStepChanged(_tutorialController.CurrentStep);
+        }
+
+        /// <summary>怪物化した場合はノルマの残り時間に関係なく週初めへ戻す</summary>
+        /// <example>捕食が確定し、所持品画面が閉じた後に呼ぶ</example>
+        private void OnTransformation()
+        {
+            if (_isJudged || _issuedWeek <= 0) return;
+            _isJudged = _isGameOver = _awaitingResult = true;
+            _quotaView.Hide();
+            _results.OnNext(new QuotaResult("怪物化", 0, 1, week: _issuedWeek, transformed: true));
         }
 
         /// <summary>保存済みノルマを二度目の発表なしで画面へ戻す</summary>
@@ -173,14 +189,30 @@ namespace Quota
             _quotaView.SetProgress(progress, _currentQuota.Value.QuotaAmount);
             _quotaView.Present(_currentQuota.Value.QuotaExplain,
                 week == 0 ? "明日の朝まで" : "一週間後の朝まで", false);
-            CheckMorningDeadline(_gameProgress.GameSeconds.CurrentValue);
+            // タイトルでは結果を開かず、朝のラジオで時計が停止していても拠点ロード時に判定する
+            SceneManager.sceneLoaded -= OnResumeSceneLoaded;
+            _deadlinePending = _gameProgress.GameSeconds.CurrentValue >= deadline;
+            if (_deadlinePending)
+            {
+                SceneManager.sceneLoaded += OnResumeSceneLoaded;
+            }
             return true;
+        }
+
+        /// <summary>再開先が読み込まれたら最後の釣果を含めて判定する</summary>
+        /// <param name="scene">ロードしたシーン</param><param name="mode">ロード方式</param>
+        /// <example>タイトルから続きの拠点を開いたときに呼ばれる</example>
+        private void OnResumeSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.name != "CampStage" && scene.name != "FishingStage") return;
+            CheckMorningDeadline(_gameProgress.GameSeconds.CurrentValue);
         }
 
         /// <summary>会話履歴を残したまま新規開始のノルマを初期化する</summary>
         /// <example>GameSaveCoordinator.SessionResetから呼ばれる</example>
         private void ResetForNewGame()
         {
+            SceneManager.sceneLoaded -= OnResumeSceneLoaded;
             _currentQuota.Value = null;
             _quotaService.StartQuota(null);
             _quotaView.Hide();
@@ -232,6 +264,8 @@ namespace Quota
             }
 
             // 通知が続いても判定を繰り返さず、この時点の進捗で結果を固定する
+            SceneManager.sceneLoaded -= OnResumeSceneLoaded;
+            _deadlinePending = false;
             _isJudged = true;
             if (_issuedWeek > 0) _rules?.EndWeek();
             _isGameOver = _quotaService.Progress < _currentQuota.Value.QuotaAmount;
@@ -288,6 +322,8 @@ namespace Quota
         {
             // 夜に発行した練習ノルマの期限は、翌暦日の朝7時
             IssueQuota(0, 1, "明日の朝まで", !_gameProgress.IsRetryReturnPending);
+            if (_gameSave != null && !_gameSave.CaptureTutorialStart())
+                Debug.LogError("初回夜釣りの再挑戦地点を保存できない");
         }
 
 
@@ -371,6 +407,7 @@ namespace Quota
         /// <example>VContainerがコンテナを破棄するときに呼ぶ</example>
         public void Dispose()
         {
+            SceneManager.sceneLoaded -= OnResumeSceneLoaded;
             _tutorialSubscription?.Dispose();
             _gameTimeSubscription?.Dispose();
             _quotaProgressSubscription?.Dispose();
@@ -378,6 +415,11 @@ namespace Quota
             _fishCaughtSubscription?.Dispose();
             _exchangePoint.MoneyEarned -= CheckQuotaMoneyEarned;
             if (_gameSave != null) _gameSave.SessionReset -= ResetForNewGame;
+            if (_rules != null)
+            {
+                _rules.FishingInProgress = false;
+                _rules.Transformation -= OnTransformation;
+            }
         }
 
     }

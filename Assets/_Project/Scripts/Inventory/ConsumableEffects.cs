@@ -139,25 +139,42 @@ namespace InventoryData
         /// <param name="id">選択したアイテムID</param>
         /// <returns>新たに発動した場合はtrue</returns>
         /// <example>インベントリの決定時にTryUse(PotionId)を呼ぶ</example>
-        public bool TryUse(int id)
+        public bool TryUse(int id) => TryUse(id, null);
+
+        /// <summary>消費と効果の期限を同時に保存し、失敗時は元に戻す</summary>
+        /// <param name="id">松明または薬のID</param>
+        /// <param name="saveProgress">進行の保存処理、経済単体ではnull</param>
+        /// <returns>消費と効果を確定できた場合true</returns>
+        /// <example>TryUse(PotionId, coordinator.SaveManual)</example>
+        public bool TryUse(int id, System.Func<bool> saveProgress)
         {
+            var before = CreateSnapshot();
             switch (id)
             {
                 case TorchId when !TorchLit:
-                    if (!_inventory.Remove(id)) return false;
                     _torchUntil = Time.time + 60f;
-                    return true;
+                    break;
 
                 case PotionId when !Cloaked:
-                    if (!_inventory.Remove(id)) return false;
                     // ゲーム時計で次の明け方（4時）を求め、深夜の日付変更をまたいで維持する
                     const float day = 24f * 3600f;
                     const float dawn = 4f * 3600f;
                     _cloakUntil = (Mathf.Floor((_clock.GameSeconds.CurrentValue - dawn) / day) + 1f) * day + dawn;
-                    return true;
+                    break;
 
                 default:
                     return false;
+            }
+
+            bool saved = false;
+            try
+            {
+                return saved = saveProgress == null ? _inventory.Remove(id)
+                    : _inventory.TryConsumeWithProgress(id, saveProgress);
+            }
+            finally
+            {
+                if (!saved) RestoreSnapshot(before);
             }
         }
     }

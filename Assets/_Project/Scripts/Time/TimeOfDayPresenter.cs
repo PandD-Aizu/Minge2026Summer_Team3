@@ -26,7 +26,7 @@ public class TimeOfDayPresenter : IInitializable, IDisposable
 
     private void ChangeTime(TimeOfDay timeOfDay)
     {
-        _timeOfDayView.ApplyTimeToSky(timeOfDay);
+        _timeOfDayView.ApplyTimeToSky(timeOfDay, _gameProgress.Rules?.IsBloodMoon == true);
     }
 
 

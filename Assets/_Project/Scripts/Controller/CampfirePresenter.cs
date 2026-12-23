@@ -71,7 +71,7 @@ namespace Campfire
         {
             if (_disposed || IsOpen || !_view.isActiveAndEnabled || !_connector.isActiveAndEnabled
                 || !_connector.IsPlayerNearby || !_input.CanStartGameplayAction
-                || !_tutorial.IsCompleted || _menu.WasReleasedThisFrame || !_menu.TryAcquire(this)) return;
+                || !_tutorial.IsCompleted || _progress.Rules?.NeedsSelection == true || _menu.WasReleasedThisFrame || !_menu.TryAcquire(this)) return;
 
             IsOpen = true;
             _pendingHour = null;
@@ -100,7 +100,7 @@ namespace Campfire
                 if (index == 2) Close();
                 else if (index is 0 or 1)
                 {
-                    _pendingHour = index == 0 ? 7 : 19;
+                    _pendingHour = GetRestHour(_progress, index == 0 ? 7 : 19);
                     _view.ShowConfirmation(_pendingHour.Value);
                 }
                 return;
@@ -118,15 +118,46 @@ namespace Campfire
             _committing = true;
             try
             {
-                int hour = _pendingHour.Value;
-                bool atTarget = _progress.GameSeconds.CurrentValue % (24f * 3600f) == hour * 3600f;
-                _progress.AdvanceGameTimeHours(hour, atTarget);
+                RestUntil(_progress, _pendingHour.Value);
             }
             finally
             {
                 Close();
                 _committing = false;
             }
+        }
+
+        /// <summary>焚火で選んだ時刻へ進み、夜のない日は明け方まで休む</summary>
+        /// <param name="progress">睡眠時間を反映する進行状態</param>
+        /// <param name="hour">朝なら7、夜なら19</param>
+        /// <example>夜まで休む場合はRestUntil(progress, 19)を呼ぶ</example>
+        public static void RestUntil(GameProgress progress, int hour)
+        {
+            if (progress.Rules?.NeedsSelection == true) return;
+            hour = GetRestHour(progress, hour);
+            float local = progress.GameSeconds.CurrentValue % 86400f;
+            if (hour == 19 && local >= 7 * 3600f && local < 19 * 3600f && progress.Rules?.NightSkipped == true)
+            {
+                // 同じ日の罰が確定済みなら夜の到来を通知せずに進める
+                progress.StartDawn();
+                return;
+            }
+
+            progress.AdvanceGameTimeHours(hour, local == hour * 3600f);
+
+            // 翌日の夜は時刻変更で日次精算した後で初めて罰が確定する
+            if (hour == 19 && progress.Rules?.NightSkipped == true) progress.StartDawn();
+        }
+
+        /// <summary>夜までの休憩が朝の選択を越える場合は朝7時を返す</summary>
+        /// <param name="progress">現在の時刻と週の状態</param><param name="hour">選んだ休憩先</param>
+        /// <returns>確認画面と時刻更新で使う休憩先</returns>
+        /// <example>本編の夜から次の夜を選ぶと、翌朝で一度止まる</example>
+        private static int GetRestHour(GameProgress progress, int hour)
+        {
+            float local = progress.GameSeconds.CurrentValue % 86400f;
+            return hour == 19 && progress.Rules?.HasWeek == true
+                && (local < 7 * 3600f || local >= 19 * 3600f) ? 7 : hour;
         }
 
         /// <summary>外部からパネルや焚火を無効化した場合にも所有権を返す</summary>

@@ -28,6 +28,9 @@ namespace _Project.Scripts.Fishing
         private ClockController _clock;
         private GameSaveCoordinator _save;
         private UpgradeService _upgrades;
+        private WeeklyRuleService _rules;
+        private float WaitSeconds => _upgrades.ShadowFishingWaitSeconds /
+            (_rules?.Is(RuleType.NoRod) == true ? _rules.PassiveMultiplier : 1);
         private FishingSpot[] _spots;
         private FishingSpot _target;
         private FishingSpot.ShadowReservation _reservation;
@@ -45,21 +48,23 @@ namespace _Project.Scripts.Fishing
         /// <param name="clock">停止中の時計</param>
         /// <param name="save">進行の保存先</param>
         /// <param name="upgrades">待機時間と成功確率を取得する強化サービス</param>
+        /// <param name="rules">分身の使用判定と獲得率を変更する掟</param>
         /// <example>ShadowFishingPresenterが分身を生成してから呼ぶ</example>
         public void Initialize(PlayerInputReader player, TutorialController tutorial, ClockController clock,
-            GameSaveCoordinator save, UpgradeService upgrades)
+            GameSaveCoordinator save, UpgradeService upgrades, WeeklyRuleService rules = null)
         {
             _player = player;
             _tutorial = tutorial;
             _clock = clock;
             _save = save;
             _upgrades = upgrades;
+            _rules = rules;
             _agent = GetComponent<NavMeshAgent>();
             _agent.enabled = false;
             _cast = GetComponent<FishingCastView>();
             _spots = System.Array.FindAll(FindObjectsByType<FishingSpot>(FindObjectsSortMode.None),
                 spot => spot.gameObject.scene == gameObject.scene);
-            _remaining = _upgrades.ShadowFishingWaitSeconds;
+            _remaining = WaitSeconds;
         }
 
         /// <summary>停止条件と歩行・釣りの状態を毎フレーム進める</summary>
@@ -267,6 +272,7 @@ namespace _Project.Scripts.Fishing
             _phase = Phase.Fishing;
             _remaining = _biteWaitDuration;
             _cast.BeginCast(castPosition);
+            _rules?.RecordPassiveUse();
         }
 
         /// <summary>一度だけ成否を抽選し、魚影を確保したまま引き上げた場合に釣果を保存する</summary>
@@ -279,7 +285,7 @@ namespace _Project.Scripts.Fishing
             _retrieveCancellation = cancellation;
             var fish = _fish;
             float rate = _upgrades.ShadowFishingSuccessRate;
-            bool caught = rate >= 1f || Random.value < rate;
+            bool caught = (rate >= 1f || Random.value < rate) && _rules?.RollPassiveLoss() != true;
 
             try
             {
@@ -311,7 +317,7 @@ namespace _Project.Scripts.Fishing
             _fish = null;
             _target = null;
             _phase = Phase.Waiting;
-            _remaining = _upgrades.ShadowFishingWaitSeconds;
+            _remaining = WaitSeconds;
         }
 
         /// <summary>無効化されたときに移動と釣りを終了する</summary>
