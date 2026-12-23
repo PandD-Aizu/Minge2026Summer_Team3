@@ -11,30 +11,29 @@ public class FishJump : MonoBehaviour
     public float minWaitTime = 3f;
     public float maxWaitTime = 6f;
 
+    [Header("自然な動き")]
+    [Range(0f, 0.45f)]
+    public float pauseAtTop = 0.12f; // 頂点付近で止まる割合
+    public float rotationAngle = 25f; // ジャンプ中の傾き
+
     private Vector3 startPosition;
+    private Quaternion startRotation;
+    private Renderer[] renderers;
 
-    private float jumpTimer = 0f;
-    private float waitTimer = 0f;
+    private float jumpTimer;
+    private float waitTimer;
     private float nextJumpTime;
+    private bool isJumping;
 
-    private bool isJumping = false;
-
-    // 魚本体と子オブジェクトのSpriteRendererを全部取得
-    private MeshRenderer _renderer;
-
-    void Start()
-    {
-        // 最初の位置を記憶
+    void Start() {
         startPosition = transform.position;
+        startRotation = transform.rotation;
 
-        // 自分自身＋子オブジェクトのSpriteRendererを取得
-        _renderer = GetComponent<MeshRenderer>();
+        // MeshRenderer と SpriteRenderer の両方に対応
+        renderers = GetComponentsInChildren<Renderer>(true);
+        SetFishVisible(false);
 
-        // 最初のジャンプまでの時間
-        nextJumpTime = Random.Range(
-            minWaitTime,
-            maxWaitTime
-        );
+        SetNextJumpTime();
     }
 
     void Update()
@@ -48,9 +47,7 @@ public class FishJump : MonoBehaviour
         waitTimer += Time.deltaTime;
 
         if (waitTimer >= nextJumpTime)
-        {
             StartJump();
-        }
     }
 
     void StartJump()
@@ -58,11 +55,8 @@ public class FishJump : MonoBehaviour
         isJumping = true;
         jumpTimer = 0f;
         waitTimer = 0f;
-
-        // 最初の位置からジャンプ
         transform.position = startPosition;
-
-        // 魚を表示
+        transform.rotation = startRotation;
         SetFishVisible(true);
     }
 
@@ -70,40 +64,40 @@ public class FishJump : MonoBehaviour
     {
         jumpTimer += Time.deltaTime;
 
-        float t = jumpTimer / jumpDuration;
+        float t = Mathf.Clamp01(jumpTimer / jumpDuration);
 
-        // 斜め上 → 斜め下
-        float horizontal = t * jumpDistance;
+        // 頂点付近の動きをゆるめて、着水側は速くする
+        float easedT = Mathf.SmoothStep(0f, 1f, t);
+        float horizontal = easedT * jumpDistance;
         float height = Mathf.Sin(t * Mathf.PI) * jumpHeight;
 
-        transform.position = new Vector3(
-            startPosition.x + horizontal,
-            startPosition.y + height,
-            startPosition.z
-        );
+        transform.position = startPosition +
+            new Vector3(horizontal, height, 0f);
 
-        // 着水
+        // 上昇中は頭を上げ、下降中は頭を下げる
+        float tilt = Mathf.Lerp(rotationAngle, -rotationAngle, t);
+        transform.rotation = startRotation * Quaternion.Euler(0f, 0f, tilt);
+
         if (t >= 1f)
         {
-            // 最初の位置に戻す
             transform.position = startPosition;
-
+            transform.rotation = startRotation;
             isJumping = false;
             jumpTimer = 0f;
 
-            // 魚を非表示
             SetFishVisible(false);
-
-            // 次のジャンプまで待つ
-            nextJumpTime = Random.Range(
-                minWaitTime,
-                maxWaitTime
-            );
+            SetNextJumpTime();
         }
+    }
+
+    void SetNextJumpTime()
+    {
+        nextJumpTime = Random.Range(minWaitTime, maxWaitTime);
     }
 
     void SetFishVisible(bool visible)
     {
-        _renderer.enabled = visible;
+        foreach (Renderer r in renderers)
+            r.enabled = visible;
     }
 }
