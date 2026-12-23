@@ -3467,6 +3467,26 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合: 1ファイル、SHA-256 `db952b7845bceda6deb5faf9272464e4c3240efa4aaa96103dc953cb0b8f9e30`
 
+#### 9-2ct. 持ち物UIブランチのフォント・画像配置競合を解消
+
+【対象】2026-12-23 JST、hitomi/feature/add-changeUI-153のHEAD acefdf7へorigin/main aadcb72を未コミットでマージした　開始時の作業ツリーはクリーンだった
+【裁定】ユーザー指定に従いTradeFont.assetはmain版を採用した　追加された木枠画像2枚と各metaはGraphics/G_UI/ClockWood_TempからGraphics/UI/HUD/Clockへ配置した　競合エントリーは0件
+【静的検証】フォントはindexとorigin/mainのblobが一致した　画像2枚とmeta2件はHEADの移動元blobと作業ツリーの移動先blobがすべて一致した　GUID fe577aef770504247b638a6e29f1ad35 と d2dfa17f85090b342b76904f921478a9 はそれぞれ1つのmetaだけに存在し、InventoryUI.prefabの8参照を維持した　InventoryUI.prefabは自動マージ結果を維持した
+【Unity確認】Unity 6000.6.0f1で外部変更によるシーン再読み込み確認を処理し、アセットを更新した　再コンパイル成功、現在のコンソールエラー0件　AssetDatabaseから移動先の画像2枚をSpriteとして読み込め、InventoryUI.prefabの8つのImageが同じSpriteを参照することを確認した　読み込み中の確認ダイアログとドメイン再読み込みに伴うCLIタイムアウト・切断は復旧済み　Play操作と見た目の比較は未実施
+【差分検査】git diff --checkは作業ツリー追加差分なし　index全体のdiff --checkはmainから取り込んだUnity生成YAML等の既存空白を報告したため、無関係な一括整形は実施していない　検査出力はTemp/merge-ui-whitespace-check.txtへ退避した
+【配送】コミット・pushは未実施　検証コードはTemp/ValidateInventoryUiMerge.csのみでAssets配下には追加していない　今回の検証はunity-cliのversion-control.md、unity-pipelineの既読手順とComputer Useのguidance.md・api.md・confirmations.mdを参照した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/AddressableAssets/Economy/TradeFont.asset` | `dccb4948ca88ba795eca32b137a359f2869765f7eea7699f836e651297ff83e9` | 2026-12-23 JST | フォントmain採用と画像参照を照合 | 改修済 |
+| `Assets/_Project/Graphics/UI/HUD/Clock/big_ki_no_waku_kamiari.png` | `e22ddfa828dc0985c57baf9d0f006c7b3fb3715496e5704b0453122f743ad819` | 2026-12-23 JST | フォントmain採用と画像参照を照合 | 改修済 |
+| `Assets/_Project/Graphics/UI/HUD/Clock/big_ki_no_waku_kamiari.png.meta` | `6bf991c87fe0cb198f1bc0e7251e1e39d04becbbf1a185adda5f7141701e9269` | 2026-12-23 JST | フォントmain採用と画像参照を照合 | 改修済 |
+| `Assets/_Project/Graphics/UI/HUD/Clock/ki_no_waku_nasi.png` | `75df309ce9209a094734cf3b0a1ed7d54f3008725a0b9015494ca1bd021ae737` | 2026-12-23 JST | フォントmain採用と画像参照を照合 | 改修済 |
+| `Assets/_Project/Graphics/UI/HUD/Clock/ki_no_waku_nasi.png.meta` | `040d6d960446ec4937b4ec9813d414df7647c9f05977b5cbc9b834d54760d290` | 2026-12-23 JST | フォントmain採用と画像参照を照合 | 改修済 |
+| `Assets/_Project/Prefab/Canvas/InventoryUI.prefab` | `59c61549c4e5b8e1e5ae484a23bd6d1b6ac99fa57cfb15afb6a8a962c73579f4` | 2026-12-23 JST | フォントmain採用と画像参照を照合 | 改修済 |
+
+対象集合: 6ファイル、SHA-256 `3f5d6301631bbb1d02a387c809a52e477f851b0ef2a7e30deac8902a4cf3771a`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |
