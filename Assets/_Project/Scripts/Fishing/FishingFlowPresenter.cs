@@ -78,7 +78,27 @@ namespace _Project.Scripts.Fishing
         /// <example>インタラクト時にStartFishing(fish, spot)を呼ぶ</example>
         public void StartFishing(FishDefinition fish, FishingSpot spot, FishingTargetProvider targets = null)
         {
-            if (_disposed || IsFishing || !_reader.CanStartGameplayAction || !_tutorial.CanCast
+            StartFishingInternal(fish, spot, targets, false);
+        }
+
+        /// <summary>魚影への接近と食いつき待ちを省いてデバッグ用の釣りを開始する</summary>
+        /// <param name="fish">テストする魚</param>
+        /// <param name="spot">確保する釣り場</param>
+        /// <example>StartFishingForDebug(testFish, testSpot)</example>
+        public void StartFishingForDebug(FishDefinition fish, FishingSpot spot)
+        {
+            StartFishingInternal(fish, spot, null, true);
+        }
+
+        /// <summary>通常とデバッグで共通の制限を確認し、釣りセッションを確保する</summary>
+        /// <param name="fish">対象魚</param>
+        /// <param name="spot">確保する釣り場</param>
+        /// <param name="targets">通常の釣果に使う抽選元</param>
+        /// <param name="forceHooked">接近判定・チュートリアル制限・食いつき待ちを省くか</param>
+        /// <example>通常入力ではforceHookedをfalseにして呼ぶ</example>
+        private void StartFishingInternal(FishDefinition fish, FishingSpot spot, FishingTargetProvider targets, bool forceHooked)
+        {
+            if (_disposed || IsFishing || !_reader.CanStartGameplayAction || (!forceHooked && !_tutorial.CanCast)
                 || fish == null || spot == null) return;
             if (_cast == null || !_cast.IsConfigured)
             { Debug.LogError("釣り道具の参照を設定してください"); return; }
@@ -103,7 +123,7 @@ namespace _Project.Scripts.Fishing
                 return;
             }
 
-            var reservation = spot.TryReserve();
+            var reservation = forceHooked ? spot.TryReserveForDebug() : spot.TryReserve();
             if (reservation == null) return;
             if (!_quota.TryBeginFishing())
             {
@@ -111,14 +131,22 @@ namespace _Project.Scripts.Fishing
                 return;
             }
             _session = CancellationTokenSource.CreateLinkedTokenSource(_reader.GetCancellationTokenOnDestroy(), spot.GetCancellationTokenOnDestroy());
-            RunWithQuotaAsync(fish, spot, reservation, _session, targets).Forget();
+            RunWithQuotaAsync(fish, spot, reservation, _session, targets, forceHooked).Forget();
         }
 
         /// <summary>釣果と操作の復元が終わってから期限判定へ制御を渡す</summary>
+        /// <param name="fish">対象魚</param>
+        /// <param name="spot">対象の釣り場</param>
+        /// <param name="reservation">魚影の確保解除</param>
+        /// <param name="session">この釣りが所有する中断元</param>
+        /// <param name="targets">通常釣果の抽選元</param>
+        /// <param name="forceHooked">デバッグ用に食いつきを確定させるか</param>
+        /// <returns>釣り終了とノルマ判定の解放までの待機</returns>
+        /// <example>開始処理から一度だけ呼ぶ</example>
         private async UniTask RunWithQuotaAsync(FishDefinition fish, FishingSpot spot, IDisposable reservation,
-            CancellationTokenSource session, FishingTargetProvider targets)
+            CancellationTokenSource session, FishingTargetProvider targets, bool forceHooked)
         {
-            try { await RunAsync(fish, spot, reservation, session, targets); }
+            try { await RunAsync(fish, spot, reservation, session, targets, forceHooked); }
             finally { _quota.EndFishing(); }
         }
 
@@ -127,9 +155,11 @@ namespace _Project.Scripts.Fishing
         /// <param name="spot">対象スポット</param>
         /// <param name="reservation">魚影の確保解除</param>
         /// <param name="session">この実行が所有する中断元</param>
+        /// <param name="targets">通常釣果の抽選元</param>
+        /// <param name="forceHooked">デバッグ用に食いつきを確定させるか</param>
         /// <returns>釣りと後始末の完了までの待機</returns>
         /// <example>StartFishingから一度だけ実行する</example>
-        private async UniTask RunAsync(FishDefinition fish, FishingSpot spot, IDisposable reservation, CancellationTokenSource session, FishingTargetProvider targets)
+        private async UniTask RunAsync(FishDefinition fish, FishingSpot spot, IDisposable reservation, CancellationTokenSource session, FishingTargetProvider targets, bool forceHooked)
         {
             var token = session.Token;
             var specialTargets = spot.TargetProvider;
@@ -151,7 +181,8 @@ namespace _Project.Scripts.Fishing
                 _mode.SwitchToMiniGame();
                 State = FishingState.Casting;
                 var castPosition = spot.CastPosition;
-                using var encounterShot = firstNightCast ? _firstNightEncounter.BeginCast(castPosition) : null;
+                // デバッグ釣りは初回夜の襲撃演出を省いてミニゲームへ進む
+                using var encounterShot = !forceHooked && firstNightCast ? _firstNightEncounter.BeginCast(castPosition) : null;
                 _se.PlayOneShot(FMODEventPath.SE_FISH_ROD_SWING.Reference);
                 _cast.BeginCast(castPosition);
                 _rules?.RecordCast();
@@ -166,7 +197,16 @@ namespace _Project.Scripts.Fishing
                 }
 
                 State = FishingState.Waiting;
-                bool hooked = await _bite.PlayAsync(_cast, spot, () => State = FishingState.Biting, token);
+                bool hooked;
+                if (forceHooked)
+                {
+                    State = FishingState.Biting;
+                    hooked = true;
+                }
+                else
+                {
+                    hooked = await _bite.PlayAsync(_cast, spot, () => State = FishingState.Biting, token);
+                }
                 token.ThrowIfCancellationRequested();
                 MiniGameResult result = MiniGameResult.Miss;
                 if (hooked)

@@ -3435,6 +3435,38 @@ Unity 6000.6.0f1で AutoNetChecks、UpgradeChecks、WeeklyRuleChecks、GameSaveC
 
 対象集合10件のSHA-256　5d5a6c941f530350e261ef372d2dc93ecbec6b2f280454c39600ff7de592f6e0
 
+#### 9-2cr. 連打ミニゲームの競合調査と通常釣り場への統合
+
+【調査】2026-12-23 JST、ブランチHEAD ee5edeb と origin/main 1ccf8d5、共通祖先678d1e1を比較した　merge-treeでFishingFlowPresenter.csのみ9ブロックの競合を再現した　連打側のデバッグ開始・強制食いつきと、main側の掟制限（PR #175）・初回釣果中の時計停止（PR #177）が衝突していた
+【統合】mainを未コミットでマージし、mainの釣り進行へデバッグ用予約・初回夜演出スキップ・強制食いつきを組み込んだ　掟の注入・竿制限・キャスト記録・初回釣果中の時計停止を維持した　競合エントリーは0件
+【シーン】FishingStageForMashingGameのMashingMiniGame UIだけをFishingStageへ複製した　元UIで未設定だったCanvas・ゲージ・ボタン・次キー文字の参照とFishingSceneLifetimeScopeのView参照を接続した　Canvasは初期非表示、sortingOrder=50、ゲージはRadial360のFilledにした　テスト用魚影・デバッグトリガーは通常シーンへ追加していない
+【検証】Unity 6000.6.0f1でコンパイル成功　通常FishingStageのPlay ModeでDI構築・通常抽選器からの連打選択・実際のInput SystemイベントによるJ/F交互入力75回・Fからの開始拒否・長押しの一回計上・Great完了時とキャンセル時の非表示を確認した　RectTransformはすべて正のサイズで、1280×720の画面合成キャプチャでゲージ・次キー表示を確認した　実行後のコンソールエラーは0件　途中のmain未統合時に出た依存API不足のコンパイルエラーは解消済み
+【限界】プレイヤーの実キーによるキャストから釣果保存までの通し操作と配布ビルドは未確認　入力検証はミニゲーム共通フローを直接呼び、釣果を保存していない　元テストシーン・魚の抽選重み・難易度アセットは今回変更していない
+【復元・配送】作業前ファイルと統合途中のファイルはTemp/restore配下にコピーしSHA-256一致を確認した　検査・移植コードと画面確認画像はTemp配下、製品コードへの検査処理追加はなし　コミット・pushは未実施
+【参照】Unityスキルのusing-unity、create-uiのuGUIガイド、unity-cli、unity-pipeline、および導入済みPackageのUICanvas.md、script-CanvasScaler.md、commands/scripts.md、commands/editor-lifecycle-and-observability.md、commands/capture.mdを確認した　Unity 6000.7向けUIガイドの新APIは導入せず既存6000.6のuGUIを移植した
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scenes/FishingStage.unity` | `27a03e88f93f2195c4a318b21a17cf08b63aa083cb3fba9af7dbb81af15970e3` | 2026-12-23 JST | 通常釣り場への接続と競合統合を確認 | 分析済 |
+| `Assets/_Project/Scenes/FishingStageForMashingGame.unity` | `dba6efcbbb3404aad756e7b23eb9b968690b77026c22f2252ce9f7bee796977e` | 2026-12-23 JST | 通常釣り場への接続と競合統合を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingFlowPresenter.cs` | `4de102d01d2cbfaf6fa8ea8a800bc56899a9220e979b43c6917b5fbc5108004f` | 2026-12-23 JST | 通常釣り場への接続と競合統合を確認 | 分析済 |
+| `Assets/_Project/Scripts/Fishing/FishingSpot.cs` | `cd007f0051271835b6559131a09f2db344d7e51cc2378bd133e3a0bf24ed5e82` | 2026-12-23 JST | 通常釣り場への接続と競合統合を確認 | 分析済 |
+| `Assets/_Project/Scripts/LifetimeScopes/FishingSceneLifetimeScope.cs` | `46e200fd6f055f4e94f50d293414ec3770b42f1f5b35074a4bcc45993bb4b25b` | 2026-12-23 JST | 通常釣り場への接続と競合統合を確認 | 分析済 |
+| `ProjectSettings/EditorBuildSettings.asset` | `29e996a3d3ba513b9fc28be749185608afcccca70c01a5c4d92c83354a8d1d24` | 2026-12-23 JST | 通常釣り場への接続と競合統合を確認 | 分析済 |
+
+対象集合: 6ファイル、SHA-256 `520561788005a14150f0eb9c711c7671078425512af87d2af6dbcc08dc564440`
+
+#### 9-2cs. Lキーのカメラ揺れデバッグ入力を停止
+
+【変更】2026-12-23 JST、CameraShaker.UpdateからLキーの押下判定を削除した　演出側が呼び出すTriggerShakeとTriggerBigShake、およびゲームパッド南ボタンの既存デバッグ入力は維持した
+【検証】Assets/_Project内のC#とinputactionsでlKey・Key.L・KeyCode.L・KeyboardのLバインドが残っていないことを確認した　Unity 6000.6.0f1のコンパイル成功、確認開始後のコンソールエラー0件　変更はキー判定の削除だけのため専用テストは追加していない　Playでの実キー操作は未実施
+
+| 相対パス | SHA-256 | 分析日時 | 判断根拠・結果 | 状態 |
+| --- | --- | --- | --- | --- |
+| `Assets/_Project/Scripts/camerashake/camerashake.cs` | `fc9db889aeb8ddd5811bcdd34b17917f364d9dfeb9cb5105dfa4aff719720256` | 2026-12-23 JST | Lキーからの揺れ発生を削除 | 改修済 |
+
+対象集合: 1ファイル、SHA-256 `db952b7845bceda6deb5faf9272464e4c3240efa4aaa96103dc953cb0b8f9e30`
+
 ### 9-3. 未解決所見・検証限界
 
 | ID | 分類 | 根拠・影響 | 確定手段 |

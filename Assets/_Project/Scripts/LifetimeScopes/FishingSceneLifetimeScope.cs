@@ -31,6 +31,7 @@ namespace LifetimeScopes
         [SerializeField] private TimeOfDayLightingSettings _timeOfDayLighting = new();
         [SerializeField] private PauseMenuView _pauseMenuView;
         [SerializeField] private Transform _firstFishApproach;
+        [SerializeField] private MashingMiniGameView _mashingMiniGameView;
         [SerializeField, Tooltip("初回釣果後に案内するCampStageへのワープ地点")]
         private Transform _firstCatchReturnTarget;
         [SerializeField] private View.NavigationArrowView _navigationView;
@@ -40,6 +41,7 @@ namespace LifetimeScopes
         private StudioEventEmitter _shorelineWaves;
         [SerializeField, InspectorName("初回遭遇の振り向き時間")]
         private FirstNightEncounterTiming _firstNightEncounterTiming = new();
+        [SerializeField] private FishingDebugTrigger _fishingDebugTrigger;
 
         protected override void Configure(IContainerBuilder builder)
         {
@@ -50,6 +52,7 @@ namespace LifetimeScopes
             builder.RegisterInstance(_fishingBiteSettings);
             builder.RegisterComponent(_miniGameResultView);
             builder.RegisterComponent(_timeOfDayView);
+            builder.RegisterComponent(_mashingMiniGameView);
 
             // CampStageと同じ時計・日付表示を進行データへ接続する
             builder.RegisterComponentInHierarchy<GameTimeView>();
@@ -72,6 +75,7 @@ namespace LifetimeScopes
             builder.RegisterEntryPoint<SeabirdFlight>().AsSelf();
             builder.RegisterEntryPoint<FishScoopPresenter>();
             builder.Register<FishingFlowPresenter>(Lifetime.Singleton);
+            builder.Register<MashingMiniGame>(Lifetime.Singleton).AsSelf().As<IMiniGameController>();
 
             // ミニゲーム全体の進行と結果表示を登録
             builder.Register<MiniGameResultPresenter>(Lifetime.Singleton);
@@ -159,6 +163,12 @@ namespace LifetimeScopes
 
             // シーンに置いた独り言Presenterへ会話と進行を注入する
             builder.RegisterBuildCallback(container => container.Inject(_fishingMonologuePresenter));
+
+            // テスト用
+            if (_fishingDebugTrigger != null)
+            {
+                builder.RegisterComponent(_fishingDebugTrigger);
+            }
         }
 
         /// <summary>現在のFishingStageに配置された掟画面を取得する</summary>
@@ -203,4 +213,7 @@ namespace LifetimeScopes
             return null;
         }
     }
+
+
+
 }
