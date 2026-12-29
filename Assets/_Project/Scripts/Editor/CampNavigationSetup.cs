@@ -134,7 +134,7 @@ public static class CampNavigationSetup
         settings.FindProperty("_fishingStageTarget").objectReferenceValue = target;
         settings.ApplyModifiedPropertiesWithoutUndo();
 
-        // 本番のPresenterでラジオ会話完了直後の切り替えと初回交換後の消灯を確認する
+        // 本番のPresenterで出発先と、初回交換後に必要なラジオへの切り替えを確認する
         var service = new NavigationArrowService(player, radio.position, target.position);
         using var tutorial = new TutorialController(new _Project.Scripts.Core.GameProgress(), new Controller.ClockController());
         var view = scope.GetComponent<NavigationArrowView>();
@@ -160,13 +160,13 @@ public static class CampNavigationSetup
             tutorial.NotifyExchangeCompleted();
             presenter.LateTick();
             var particles = view.GetComponentInChildren<ParticleSystem>();
-            if (particles != null && (particles.isPlaying || particles.particleCount > 0))
-                throw new InvalidOperationException("Navigation remained after first exchange");
+            if (service.TargetPosition != radio.position || particles == null || !particles.isPlaying)
+                throw new InvalidOperationException("Radio guidance missing after first exchange");
             tutorial.NotifyRadioDialogueCompleted(true, null);
             presenter.LateTick();
             if (service.TargetPosition != target.position || particles == null || !particles.isPlaying)
                 throw new InvalidOperationException("Night fishing did not resume exit guidance");
-            Debug.Log($"FishingStage navigation validated: radio -> {target.position}, first exchange -> hidden, night fishing -> exit");
+            Debug.Log($"FishingStage navigation validated: radio -> {target.position}, first exchange -> radio, night fishing -> exit");
         }
         finally
         {

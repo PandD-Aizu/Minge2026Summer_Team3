@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using View;
 
-/// <summary>初回釣果後の帰還ワープと無人集荷場への案内を設定する</summary>
+/// <summary>初回釣果後の帰還ワープと、ラジオの説明後に向かう集荷場への案内を設定する</summary>
 public static class FirstCatchReturnNavigationSetup
 {
     /// <summary>開いているゲームシーンへ帰還先を登録し、進行による切り替えを確認して保存する</summary>
@@ -85,7 +85,8 @@ public static class FirstCatchReturnNavigationSetup
         try
         {
             presenter.LateTick();
-            if (service.TargetPosition != target.position || !service.TryCalculatePath(out var path))
+            var expected = fishing != null ? target.position : initial.position;
+            if (service.TargetPosition != expected || !service.TryCalculatePath(out var path))
                 throw new InvalidOperationException("Return navigation did not reach the configured destination");
             for (var i = 1; i < path.Length; i++)
             {
@@ -101,10 +102,15 @@ public static class FirstCatchReturnNavigationSetup
                 tutorial.NotifyRadioInteracted();
                 new NavigationArrowPresenter(view, service, tutorial).LateTick();
                 var particles = view.GetComponentInChildren<ParticleSystem>();
-                if (particles == null || !particles.isPlaying) throw new InvalidOperationException("Collection guidance missing before exchange");
+                if (service.TargetPosition != target.position || particles == null || !particles.isPlaying)
+                    throw new InvalidOperationException("Collection guidance missing before exchange");
                 tutorial.NotifyCollectionAccessed();
                 presenter.LateTick();
-                if (particles.isPlaying || particles.particleCount > 0) throw new InvalidOperationException("Guidance remained after collection access");
+                if (!particles.isPlaying) throw new InvalidOperationException("Collection access hid guidance before exchange completed");
+                tutorial.NotifyExchangeCompleted();
+                presenter.LateTick();
+                if (service.TargetPosition != initial.position || !particles.isPlaying)
+                    throw new InvalidOperationException("Radio guidance missing after exchange completed");
             }
             Debug.Log($"First catch return validated: {scope.gameObject.scene.name}, target={target.position}, points={path.Length}");
         }

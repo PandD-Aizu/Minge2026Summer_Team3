@@ -27,28 +27,14 @@ namespace Presentation
             _tutorial = tutorial;
         }
 
-        /// <summary>釣りへの出発、初回の魚、釣果を持ち帰る無人集荷場を進行に合わせて案内する</summary>
+        /// <summary>現在の進行に必要なラジオ、集荷所、釣り地点、帰還先への光る経路を更新する</summary>
         /// <example>VContainerがLateUpdateで呼ぶ</example>
         public void LateTick()
         {
             if (_view == null) return;
 
             // 現在のシーンと進行段階から案内先を選ぶ
-            var step = _tutorial.CurrentStep;
-            var guideRadio = !_service.GuideFirstFish
-                && (step == TutorialStep.TalkToRadioFirst
-                    || step == TutorialStep.FirstNightEncounterReturned
-                    || step == TutorialStep.TalkToRadioAfterFirstNightPreparation);
-            var guideFirstFish = _service.GuideFirstFish && _tutorial.IsFirstFishingPending;
-            var guideFishingStage = !_service.GuideFirstFish
-                && (step == TutorialStep.CatchDayFish || step == TutorialStep.GoNightFishing);
-            var guideReturn = !_tutorial.IsFirstCollectionAccessed
-                && (step == TutorialStep.ReturnToCollectionAtNight
-                    || (!_service.GuideFirstFish && (step == TutorialStep.TalkToRadioBeforeFirstExchange
-                        || step == TutorialStep.ExchangeFirstFish)));
-            Vector3? destination = guideRadio || guideFirstFish ? _service.RadioPosition
-                : guideFishingStage ? _service.FishingStagePosition
-                : guideReturn ? _service.FirstCatchReturnPosition : null;
+            var destination = GetDestination();
             if (!_view.CanUpdate || !_service.CanUpdate
                 || !destination.HasValue)
             {
@@ -72,6 +58,38 @@ namespace Presentation
 
             if (_service.TryCalculatePath(out var corners)) _view.ShowPath(corners);
             else _view.Hide();
+        }
+
+        /// <summary>現在のシーンと進行段階から、次に向かう地点を選ぶ</summary>
+        /// <returns>案内する地点、強制帰還中やチュートリアル完了後はnull</returns>
+        /// <example>LateTickから呼び、夜のノルマ達成時には釣り地点から帰還先へ切り替える</example>
+        private Vector3? GetDestination()
+        {
+            // 釣り場では昼夜とも同じ岸上の接近地点を使い、釣果が揃ったら帰還を案内する
+            if (_service.GuideFirstFish)
+            {
+                return _tutorial.CurrentStep switch
+                {
+                    TutorialStep.CatchDayFish or TutorialStep.SeeUpperBeing => _service.RadioPosition,
+                    TutorialStep.CatchNightFish => _tutorial.IsNightFishingQuotaCompleted
+                        ? _service.FirstCatchReturnPosition : _service.RadioPosition,
+                    TutorialStep.ReturnToCollectionAtNight or TutorialStep.ReturnFromNightFishing
+                        => _service.FirstCatchReturnPosition,
+                    _ => null
+                };
+            }
+
+            // キャンプでは会話を優先し、集荷所を調べたことがあっても売却完了までは案内する
+            return _tutorial.CurrentStep switch
+            {
+                TutorialStep.TalkToRadioFirst or TutorialStep.TalkToRadioBeforeFirstExchange
+                    or TutorialStep.TalkToRadioAfterFirstExchange or TutorialStep.FirstNightEncounterReturned
+                    or TutorialStep.TalkToRadioAfterFirstNightPreparation or TutorialStep.TalkToRadioAfterNightFishing
+                    => _service.RadioPosition,
+                TutorialStep.CatchDayFish or TutorialStep.GoNightFishing => _service.FishingStagePosition,
+                TutorialStep.ExchangeFirstFish => _service.FirstCatchReturnPosition,
+                _ => null
+            };
         }
     }
 }

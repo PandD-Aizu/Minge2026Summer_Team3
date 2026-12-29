@@ -23,6 +23,10 @@ namespace Controller
         public bool IsFirstCollectionAccessed { get; private set; }
         public RuleData SelectedFirstNightRule { get; private set; }
 
+        /// <summary>初回夜のノルマが発行済みで、目標の釣果数に達しているかを返す</summary>
+        public bool IsNightFishingQuotaCompleted => _nightFishingQuotaTarget > 0
+            && _nightFishingQuotaProgress >= _nightFishingQuotaTarget;
+
         /// <summary>現在のチュートリアル段階と初回ノルマを保存形式へ写す</summary>
         /// <returns>後から同じ案内段階へ戻せるデータ</returns>
         /// <example>GameSaveCoordinatorが朝やポーズで保存する</example>
@@ -320,7 +324,7 @@ namespace Controller
             if (CurrentStep == TutorialStep.CatchNightFish)
             {
                 // 達成後の帰還だけを夜釣り完了とし、未達なら同じ夜へ戻れるよう状態を保つ
-                if (_nightFishingQuotaTarget <= 0 || _nightFishingQuotaProgress < _nightFishingQuotaTarget)
+                if (!IsNightFishingQuotaCompleted)
                     return false;
 
                 _gameProgress.SetStoryFlag(StoryFlag.FirstNightFishingCompleted);
